@@ -1,0 +1,21 @@
+{
+	"title": "Emergency Semiconductor Export Controls & Frontier AI Compute Crisis",
+	"briefing": "Following a classified intelligence assessment on foreign frontier AI training clusters and gray-market GPU diversion, the White House and Senate leadership are preparing an emergency 48-hour package combining strict tiered chip export licensing with mandatory pre-deployment safety audits for large-scale training runs. Industry leaders and lawmakers have convened on Agora to debate where national security ends and economic self-sabotage begins.",
+	"objectives": {
+		"huang": "Protect NVIDIA's global data-center software and hardware ecosystem from sweeping export bans or mandatory hardware kill-switches that would drive allied developers to competing architectures, while projecting constructive partnership on targeted, predictable licensing.",
+		"amodei": "Secure binding federal pre-deployment evaluations and compute-threshold reporting for frontier models without allowing the crisis to trigger an indiscriminate moratorium on responsible U.S. labs or regulatory capture by chip incumbents.",
+		"rubio": "Keep the conversation anchored on national security, supply-chain sovereignty, and verifiable deterrence against adversarial military AI, pressing both CEOs to make concrete public commitments on compliance and domestic manufacturing rather than lobbying for loopholes."
+	},
+	"events": [
+		{
+			"round": 2,
+			"headline": "Draft Commerce & Treasury Interim Rule Leaked",
+			"detail": "Reuters reports a draft interim final rule would cap next-generation accelerator shipments to overseas cloud intermediaries unless hardware-level location verification is enabled within 90 days."
+		},
+		{
+			"round": 3,
+			"headline": "Unverified Overseas Open-Weight Frontier Model Released",
+			"detail": "An overseas research consortium publishes model weights claiming parity with leading U.S. reasoning systems, allegedly trained on a mix of domestic silicon and diverted accelerators, prompting bipartisan calls for an immediate floor vote."
+		}
+	]
+}
