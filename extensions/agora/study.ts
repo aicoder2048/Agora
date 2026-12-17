@@ -1,12 +1,8 @@
 /** 学习模式课后产出：根据节目文字稿与参考资料生成结构化学习笔记（study-notes.md）与自测题（quiz.md）。 */
-import { spawn } from "node:child_process";
-import { resolve } from "node:path";
-import { createInterface } from "node:readline";
-import { DEFAULT_JUDGE_MODEL } from "./judge.ts";
 import { formatSourceContext, formatSourcesMarkdown, type SourceBundle } from "./sources.ts";
+import { DEFAULT_UTILITY_MODEL, runUtilityPrompt } from "./utility-runner.ts";
 
-export const DEFAULT_STUDY_MODEL = DEFAULT_JUDGE_MODEL;
-const TIMEOUT_MS = 5 * 60_000;
+export const DEFAULT_STUDY_MODEL = DEFAULT_UTILITY_MODEL;
 
 export interface QuizQuestion {
 	question: string;
@@ -263,72 +259,6 @@ export function formatQuizMarkdown(topic: string, pack: StudyPack): string {
 	].join("\n\n");
 }
 
-interface PiAssistantMessage {
-	role?: string;
-	stopReason?: string;
-	errorMessage?: string;
-	content?: Array<{ type: string; text?: string }>;
-}
-
-async function runPiPrompt(
-	root: string,
-	systemPromptRelPath: string,
-	model: string,
-	prompt: string,
-	signal: AbortSignal | undefined,
-): Promise<string> {
-	const args = [
-		"-p", "--mode", "json", "--no-session",
-		"--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-tools",
-		"--model", model,
-		"--thinking", "low",
-		"--system-prompt", resolve(root, systemPromptRelPath),
-	];
-	const timeout = AbortSignal.timeout(TIMEOUT_MS);
-	const proc = spawn("pi", args, {
-		cwd: root,
-		stdio: ["pipe", "pipe", "pipe"],
-		signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-	});
-	proc.stdin.on("error", () => {});
-	proc.stdin.end(prompt);
-
-	let stderr = "";
-	let final: PiAssistantMessage | undefined;
-	proc.stderr.on("data", (chunk) => (stderr += chunk));
-	const exited = new Promise<number | null>((done, fail) => {
-		proc.on("error", fail);
-		proc.on("close", done);
-	});
-	const read = (async () => {
-		for await (const line of createInterface({ input: proc.stdout })) {
-			if (!line.startsWith("{")) continue;
-			const event = JSON.parse(line);
-			if (event.type === "message_end" && event.message?.role === "assistant") {
-				final = event.message;
-			}
-		}
-	})();
-
-	let code: number | null;
-	try {
-		[code] = await Promise.all([exited, read]);
-	} catch (error) {
-		if (timeout.aborted) throw new Error(`Study pack generator (${model}) timed out after ${TIMEOUT_MS / 60_000} minutes`);
-		throw error;
-	}
-	const text = (final?.content ?? [])
-		.flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : []))
-		.join("")
-		.trim();
-	if (code !== 0 || !final || final.stopReason === "error" || !text) {
-		throw new Error(
-			`Study pack generator (${model}) failed: ${final?.errorMessage || stderr.trim() || `exit code ${code}`}`,
-		);
-	}
-	return text;
-}
-
 /** 运行学习笔记与自测题生成器，返回结构化 StudyPack。 */
 export async function generateStudyPack(
 	root: string,
@@ -337,10 +267,13 @@ export async function generateStudyPack(
 	transcript: string,
 	options?: StudyOptions,
 ): Promise<StudyPack> {
-	const model = options?.model ?? DEFAULT_STUDY_MODEL;
 	const prompt = buildStudyPrompt(topic, guest, transcript, options?.sourceBundle);
 	const raw = options?.runner
 		? await options.runner(prompt)
-		: await runPiPrompt(root, "prompts/study-notes.md", model, prompt, options?.signal);
+		: await runUtilityPrompt(root, "prompts/study-notes.md", prompt, {
+				label: "Study pack generator",
+				model: options?.model,
+				signal: options?.signal,
+			});
 	return parseStudyPack(raw);
 }

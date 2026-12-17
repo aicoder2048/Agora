@@ -1,13 +1,10 @@
 /** 多集播客课程生成器：规划结构化课程大纲、生成连续性上下文与 Markdown 课程手册。 */
-import { spawn } from "node:child_process";
-import { resolve } from "node:path";
-import { createInterface } from "node:readline";
+import { DEFAULT_UTILITY_MODEL, runUtilityPrompt } from "./utility-runner.ts";
 
-export const DEFAULT_COURSE_MODEL = "openai-codex/gpt-6.2-sol";
+export const DEFAULT_COURSE_MODEL = DEFAULT_UTILITY_MODEL;
 export const DEFAULT_COURSE_COUNT = 6;
 export const MIN_COURSE_COUNT = 2;
 export const MAX_COURSE_COUNT = 12;
-const TIMEOUT_MS = 5 * 60_000;
 
 export interface CourseEpisodeSpec {
 	number: number;
@@ -33,6 +30,25 @@ export interface CompletedEpisodeRecap {
 	mp3Path?: string;
 	notesPath?: string;
 	quizPath?: string;
+}
+
+export type EpisodeStatus = "pending" | "completed" | "failed";
+
+export interface EpisodeProgressRecord {
+	number: number;
+	status: EpisodeStatus;
+	episodeDir?: string;
+	recap?: CompletedEpisodeRecap;
+	error?: string;
+	updatedAt?: string;
+}
+
+export interface EpisodeProgressUpdate {
+	status: EpisodeStatus;
+	episodeDir?: string;
+	recap?: CompletedEpisodeRecap;
+	error?: string;
+	updatedAt?: string;
 }
 
 export interface CoursePlanPromptOptions {
@@ -261,8 +277,14 @@ function padEpisodeNumber(num: number): string {
 	return String(num).padStart(2, "0");
 }
 
-function formatArtifactLinks(recap: CompletedEpisodeRecap | undefined): string {
-	if (!recap) return "Pending";
+function formatArtifactLinks(
+	recap: CompletedEpisodeRecap | undefined,
+	record?: EpisodeProgressRecord,
+): string {
+	if (!recap) {
+		if (record?.status === "failed") return "Failed";
+		return "Pending";
+	}
 	const links: string[] = [];
 	if (recap.transcriptPath) links.push(`[Transcript](${recap.transcriptPath})`);
 	if (recap.mp3Path) links.push(`[MP3](${recap.mp3Path})`);
@@ -275,23 +297,29 @@ function formatArtifactLinks(recap: CompletedEpisodeRecap | undefined): string {
 export function formatSyllabusMarkdown(
 	syllabus: CourseSyllabus,
 	completed?: CompletedEpisodeRecap[],
+	progress?: EpisodeProgressRecord[],
 ): string {
 	const completedMap = new Map<number, CompletedEpisodeRecap>();
 	for (const item of completed ?? []) {
 		completedMap.set(item.number, item);
+	}
+	const progressMap = new Map<number, EpisodeProgressRecord>();
+	for (const item of progress ?? []) {
+		progressMap.set(item.number, item);
 	}
 
 	const rows = syllabus.episodes.map((ep) => {
 		const num = padEpisodeNumber(ep.number);
 		const guest = ep.suggestedGuest ? escapeCell(ep.suggestedGuest) : "—";
 		const goals = ep.learningGoals.map(escapeCell).join("; ");
-		const artifacts = formatArtifactLinks(completedMap.get(ep.number));
+		const artifacts = formatArtifactLinks(completedMap.get(ep.number), progressMap.get(ep.number));
 		return `| ${num} | ${escapeCell(ep.title)} | ${guest} | ${goals} | ${artifacts} |`;
 	});
 
 	const details = syllabus.episodes.map((ep) => {
 		const num = padEpisodeNumber(ep.number);
 		const recap = completedMap.get(ep.number);
+		const record = progressMap.get(ep.number);
 		const block: string[] = [
 			`### Episode ${num}: ${ep.title}`,
 			"",
@@ -308,7 +336,9 @@ export function formatSyllabusMarkdown(
 			block.push(`- ${goal}`);
 		}
 		if (recap) {
-			block.push("", `**Artifacts:** ${formatArtifactLinks(recap)}`);
+			block.push("", `**Artifacts:** ${formatArtifactLinks(recap, record)}`);
+		} else if (record?.status === "failed") {
+			block.push("", `**Status:** Failed${record.error ? ` (${record.error})` : ""}`);
 		}
 		return block.join("\n");
 	});
@@ -352,72 +382,152 @@ export function buildPriorContext(completed: CompletedEpisodeRecap[]): string {
 	return lines.join("\n");
 }
 
-interface PiAssistantMessage {
-	role?: string;
-	stopReason?: string;
-	errorMessage?: string;
-	content?: Array<{ type: string; text?: string }>;
+/** 从课程大纲初始化每集的进度记录（默认全部为 pending）。 */
+export function initCourseProgress(syllabus: CourseSyllabus): EpisodeProgressRecord[] {
+	return [...syllabus.episodes]
+		.sort((a, b) => a.number - b.number)
+		.map((ep) => ({
+			number: ep.number,
+			status: "pending" as const,
+		}));
 }
 
-async function runPiPrompt(
-	root: string,
-	systemPromptRelPath: string,
-	model: string,
-	prompt: string,
-	signal: AbortSignal | undefined,
-): Promise<string> {
-	const args = [
-		"-p", "--mode", "json", "--no-session",
-		"--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-tools",
-		"--model", model,
-		"--thinking", "low",
-		"--system-prompt", resolve(root, systemPromptRelPath),
-	];
-	const timeout = AbortSignal.timeout(TIMEOUT_MS);
-	const proc = spawn("pi", args, {
-		cwd: root,
-		stdio: ["pipe", "pipe", "pipe"],
-		signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-	});
-	proc.stdin.on("error", () => {});
-	proc.stdin.end(prompt);
+/** 将已保存的进度记录（或旧版仅含 completed 的状态）与课程大纲对齐规范化。 */
+export function normalizeCourseProgress(
+	syllabus: CourseSyllabus,
+	progress?: EpisodeProgressRecord[],
+	completed?: CompletedEpisodeRecap[],
+): EpisodeProgressRecord[] {
+	const completedMap = new Map<number, CompletedEpisodeRecap>();
+	for (const recap of completed ?? []) {
+		completedMap.set(recap.number, recap);
+	}
 
-	let stderr = "";
-	let final: PiAssistantMessage | undefined;
-	proc.stderr.on("data", (chunk) => (stderr += chunk));
-	const exited = new Promise<number | null>((done, fail) => {
-		proc.on("error", fail);
-		proc.on("close", done);
-	});
-	const read = (async () => {
-		for await (const line of createInterface({ input: proc.stdout })) {
-			if (!line.startsWith("{")) continue;
-			const event = JSON.parse(line);
-			if (event.type === "message_end" && event.message?.role === "assistant") {
-				final = event.message;
+	const progressMap = new Map<number, EpisodeProgressRecord>();
+	for (const record of progress ?? []) {
+		progressMap.set(record.number, record);
+	}
+
+	return initCourseProgress(syllabus).map((base) => {
+		const existing = progressMap.get(base.number);
+		const fallbackRecap = completedMap.get(base.number);
+
+		if (existing) {
+			const normalized: EpisodeProgressRecord = {
+				number: base.number,
+				status: existing.status,
+			};
+			if (existing.episodeDir) normalized.episodeDir = existing.episodeDir;
+			if (existing.recap) {
+				normalized.recap = existing.recap;
+			} else if (existing.status === "completed" && fallbackRecap) {
+				normalized.recap = fallbackRecap;
 			}
+			if (existing.status === "failed" && existing.error) {
+				normalized.error = existing.error;
+			}
+			if (existing.updatedAt) normalized.updatedAt = existing.updatedAt;
+			return normalized;
 		}
-	})();
 
-	let code: number | null;
-	try {
-		[code] = await Promise.all([exited, read]);
-	} catch (error) {
-		if (timeout.aborted) {
-			throw new Error(`Course planner (${model}) timed out after ${TIMEOUT_MS / 60_000} minutes`);
+		if (fallbackRecap) {
+			return {
+				number: base.number,
+				status: "completed",
+				recap: fallbackRecap,
+			};
 		}
-		throw error;
+
+		return base;
+	});
+}
+
+/** 不可变更新单集进度状态（completed 时清除历史 error，failed 时记录 error）。 */
+export function updateEpisodeProgress(
+	progress: EpisodeProgressRecord[],
+	episodeNumber: number,
+	update: EpisodeProgressUpdate,
+): EpisodeProgressRecord[] {
+	const updatedAt = update.updatedAt ?? new Date().toISOString();
+	let found = false;
+
+	const buildRecord = (prev?: EpisodeProgressRecord): EpisodeProgressRecord => {
+		const next: EpisodeProgressRecord = {
+			number: episodeNumber,
+			status: update.status,
+			updatedAt,
+		};
+		if (update.status === "completed") {
+			const episodeDir = update.episodeDir ?? prev?.episodeDir;
+			const recap = update.recap ?? prev?.recap;
+			if (episodeDir) next.episodeDir = episodeDir;
+			if (recap) next.recap = recap;
+		} else if (update.status === "failed") {
+			const episodeDir = update.episodeDir ?? prev?.episodeDir;
+			if (episodeDir) next.episodeDir = episodeDir;
+			if (update.error !== undefined) next.error = update.error;
+		}
+		return next;
+	};
+
+	const result = progress.map((record) => {
+		if (record.number !== episodeNumber) return record;
+		found = true;
+		return buildRecord(record);
+	});
+
+	if (!found) {
+		result.push(buildRecord());
+		result.sort((a, b) => a.number - b.number);
 	}
-	const text = (final?.content ?? [])
-		.flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : []))
-		.join("")
-		.trim();
-	if (code !== 0 || !final || final.stopReason === "error" || !text) {
-		throw new Error(
-			`Course planner (${model}) failed: ${final?.errorMessage || stderr.trim() || `exit code ${code}`}`,
-		);
+
+	return result;
+}
+
+/** 计算仍需执行的集数编号（包含 pending 与 failed，跳过 completed，按课程顺序返回）。 */
+export function getRemainingEpisodeNumbers(
+	syllabus: CourseSyllabus,
+	progress: EpisodeProgressRecord[],
+): number[] {
+	const statusMap = new Map<number, EpisodeStatus>();
+	for (const record of progress) {
+		statusMap.set(record.number, record.status);
 	}
-	return text;
+
+	return [...syllabus.episodes]
+		.sort((a, b) => a.number - b.number)
+		.filter((ep) => statusMap.get(ep.number) !== "completed")
+		.map((ep) => ep.number);
+}
+
+/** 从进度记录中提取按集数升序排列的 CompletedEpisodeRecap[]，供 buildPriorContext 与 formatSyllabusMarkdown 使用。 */
+export function extractCompletedRecaps(
+	progress: EpisodeProgressRecord[],
+	syllabus?: CourseSyllabus,
+): CompletedEpisodeRecap[] {
+	const specMap = new Map<number, CourseEpisodeSpec>();
+	for (const ep of syllabus?.episodes ?? []) {
+		specMap.set(ep.number, ep);
+	}
+
+	const recaps: CompletedEpisodeRecap[] = [];
+	for (const record of progress) {
+		if (record.status !== "completed") continue;
+		if (record.recap) {
+			recaps.push(record.recap);
+			continue;
+		}
+		const spec = specMap.get(record.number);
+		if (spec) {
+			recaps.push({
+				number: spec.number,
+				title: spec.title,
+				summary: spec.summary,
+			});
+		}
+	}
+
+	return recaps.sort((a, b) => a.number - b.number);
 }
 
 /** 调用课程规划师（或注入的 runner）生成结构化 N 集课程大纲。 */
@@ -428,11 +538,14 @@ export async function planCourse(
 	options?: PlanCourseOptions,
 ): Promise<CourseSyllabus> {
 	const parsed = parseCourseArgs(topic, count);
-	const model = options?.model ?? DEFAULT_COURSE_MODEL;
 	const prompt = buildCoursePlanPrompt(parsed.topic, parsed.count, options);
 	const raw = options?.runner
 		? await options.runner(prompt)
-		: await runPiPrompt(root, "prompts/course-planner.md", model, prompt, options?.signal);
+		: await runUtilityPrompt(root, "prompts/course-planner.md", prompt, {
+				label: "Course planner",
+				model: options?.model,
+				signal: options?.signal,
+			});
 	const syllabus = parseCourseSyllabus(raw, parsed.topic, parsed.count);
 	return {
 		...syllabus,

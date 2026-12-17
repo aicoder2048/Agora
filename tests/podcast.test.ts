@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Episode } from "../extensions/debate/episode.ts";
+import { Episode } from "../extensions/agora/episode.ts";
 import {
 	assertCanInterview,
 	buildGuestMessage,
@@ -14,8 +14,8 @@ import {
 	nextPodcastStep,
 	parsePodcastArgs,
 	type Podcast,
-} from "../extensions/debate/podcast.ts";
-import { parseCast, parseFormat, parseGuest, type SpeakerId } from "../extensions/debate/speakers.ts";
+} from "../extensions/agora/podcast.ts";
+import { parseCast, parseFormat, parseGuest, type SpeakerId } from "../extensions/agora/speakers.ts";
 
 const podcast = (turns: number, count: number, guest: SpeakerId = "huang"): Podcast => ({
 	topic: "算力变便宜之后",
@@ -56,7 +56,7 @@ test("选择播客嘉宾与格式校验，辩论名单仍拒绝单人", () => {
 
 test("播客环境变量只激活单嘉宾名单", () => {
 	const result = Bun.spawnSync([process.execPath, "-e", `
-		import { FORMAT, SPEAKER_IDS } from "./extensions/debate/speakers.ts";
+		import { FORMAT, SPEAKER_IDS } from "./extensions/agora/speakers.ts";
 		console.log(JSON.stringify([FORMAT, SPEAKER_IDS]));
 	`], {
 		cwd: new URL("..", import.meta.url).pathname,

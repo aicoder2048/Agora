@@ -2,7 +2,7 @@
 /** Agora 多集播客课程运行器：规划 N 集课程大纲并依次生成连贯剧集。 */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -11,18 +11,24 @@ import {
 	type CompletedEpisodeRecap,
 	type CourseEpisodeSpec,
 	type CourseSyllabus,
+	type EpisodeProgressRecord,
+	extractCompletedRecaps,
 	formatSyllabusMarkdown,
+	getRemainingEpisodeNumbers,
+	initCourseProgress,
+	normalizeCourseProgress,
 	parseCourseArgs,
 	planCourse,
 	slugifyCourse,
-} from "../extensions/debate/course.ts";
+	updateEpisodeProgress,
+} from "../extensions/agora/course.ts";
 import {
 	assertHostNotInParticipants,
 	buildHostAppendPrompt,
 	loadSpeakers,
 	resolveHost,
 	type SpeakerConfig,
-} from "../extensions/debate/speakers.ts";
+} from "../extensions/agora/speakers.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const EPISODE_TIMEOUT_MS = 30 * 60_000;
@@ -126,11 +132,11 @@ async function runLearnEpisodeRpc(options: {
 		"--mode", "rpc",
 		"--no-session",
 		"--no-extensions",
-		"--extension", "extensions/debate/index.ts",
+		"--extension", "extensions/agora/index.ts",
 		"--no-skills",
 		"--no-prompt-templates",
 		"--no-mcp",
-		"--tools", "speak",
+		"--tools", "speak,search_source,stage_control,whiteboard,verify_claim",
 		"--model", options.model,
 		"--thinking", "medium",
 		"--system-prompt", "prompts/learn-host.md",
@@ -208,33 +214,121 @@ async function runLearnEpisodeRpc(options: {
 	}
 }
 
-async function saveCourseState(
+export type CourseCliArgs =
+	| { mode: "new"; topic: string; count: number }
+	| { mode: "resume"; courseDir: string };
+
+export interface CourseRunConfig {
+	host?: string;
+	guest?: string;
+	level?: string;
+	duration?: string;
+	style?: string;
+	background?: string;
+	source?: string;
+}
+
+export interface CourseStateFile {
+	syllabus: CourseSyllabus;
+	completed: CompletedEpisodeRecap[];
+	progress: EpisodeProgressRecord[];
+	config?: CourseRunConfig;
+}
+
+export function parseCourseCliArgs(argv: string[]): CourseCliArgs {
+	const resumeIdx = argv.findIndex((arg) => arg === "--resume" || arg.startsWith("--resume="));
+	if (resumeIdx !== -1) {
+		const token = argv[resumeIdx]!;
+		const rawDir = token.startsWith("--resume=")
+			? token.slice("--resume=".length).trim()
+			: (argv[resumeIdx + 1] ?? "").trim();
+		if (!rawDir || rawDir.startsWith("--")) {
+			throw new Error("缺少课程目录：请使用 --resume <course-dir>");
+		}
+		return { mode: "resume", courseDir: rawDir };
+	}
+
+	const { topic, count } = parseCourseArgs(argv[0] ?? "", argv[1]);
+	return { mode: "new", topic, count };
+}
+
+function resolveCourseDirPath(rawDir: string, root: string): string {
+	const fromCwd = resolve(rawDir);
+	if (existsSync(fromCwd)) return fromCwd;
+	const fromRoot = resolve(root, rawDir);
+	if (existsSync(fromRoot)) return fromRoot;
+	return fromCwd;
+}
+
+export async function loadCourseState(courseDir: string): Promise<CourseStateFile> {
+	const statePath = join(courseDir, "course.json");
+	if (!existsSync(statePath)) {
+		throw new Error(`找不到课程状态文件：${statePath}`);
+	}
+
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(await readFile(statePath, "utf8"));
+	} catch (error) {
+		throw new Error(
+			`无法解析课程状态文件 ${statePath}：${error instanceof Error ? error.message : String(error)}`,
+		);
+	}
+
+	if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+		throw new Error(`无效的课程状态文件：${statePath}`);
+	}
+	const raw = parsed as Record<string, unknown>;
+	const syllabus = raw.syllabus as CourseSyllabus | undefined;
+	if (!syllabus || !Array.isArray(syllabus.episodes) || syllabus.episodes.length === 0) {
+		throw new Error(`课程状态文件缺少有效的 syllabus.episodes：${statePath}`);
+	}
+
+	const rawCompleted = Array.isArray(raw.completed) ? (raw.completed as CompletedEpisodeRecap[]) : [];
+	const rawProgress = Array.isArray(raw.progress) ? (raw.progress as EpisodeProgressRecord[]) : undefined;
+	const progress = normalizeCourseProgress(syllabus, rawProgress, rawCompleted);
+	const completed = extractCompletedRecaps(progress, syllabus);
+	const config =
+		raw.config && typeof raw.config === "object" && !Array.isArray(raw.config)
+			? (raw.config as CourseRunConfig)
+			: undefined;
+
+	return { syllabus, completed, progress, ...(config ? { config } : {}) };
+}
+
+export async function saveCourseState(
 	courseDir: string,
 	syllabus: CourseSyllabus,
-	completed: CompletedEpisodeRecap[],
-): Promise<void> {
+	progress: EpisodeProgressRecord[],
+	config?: CourseRunConfig,
+): Promise<CompletedEpisodeRecap[]> {
+	const completed = extractCompletedRecaps(progress, syllabus);
+	const payload: CourseStateFile = {
+		syllabus,
+		completed,
+		progress,
+		...(config ? { config } : {}),
+	};
 	await writeFile(
 		join(courseDir, "course.json"),
-		JSON.stringify({ syllabus, completed }, null, 2) + "\n",
+		JSON.stringify(payload, null, 2) + "\n",
 	);
 	await writeFile(
 		join(courseDir, "syllabus.md"),
-		formatSyllabusMarkdown(syllabus, completed) + "\n",
+		formatSyllabusMarkdown(syllabus, completed, progress) + "\n",
 	);
+	return completed;
 }
 
 async function main(): Promise<void> {
-	const rawTopic = process.argv[2] ?? "";
-	const rawCount = process.argv[3];
-	const { topic, count } = parseCourseArgs(rawTopic, rawCount);
+	const cli = parseCourseCliArgs(process.argv.slice(2));
 
-	const fixedGuest = process.env.AGORA_GUEST?.trim();
-	const level = process.env.AGORA_LEVEL?.trim() || "intermediate";
-	const duration = process.env.AGORA_DURATION?.trim() || "30";
-	const turns = durationToTurns(duration);
-	const style = process.env.AGORA_STYLE?.trim() || "socratic";
-	const background = process.env.AGORA_BACKGROUND?.trim() || undefined;
-	const sourceSpec = process.env.AGORA_SOURCE?.trim() || undefined;
+	const envFixedGuest = process.env.AGORA_GUEST?.trim();
+	const envLevel = process.env.AGORA_LEVEL?.trim();
+	const envDuration = process.env.AGORA_DURATION?.trim();
+	const envStyle = process.env.AGORA_STYLE?.trim();
+	const envBackground = process.env.AGORA_BACKGROUND?.trim() || undefined;
+	const envSourceSpec = process.env.AGORA_SOURCE?.trim() || undefined;
 	const record = process.env.AGORA_RECORD?.trim() || "on";
 	const voice = process.env.DEBATE_VOICE?.trim() || "on";
 	const planOnly = (process.env.AGORA_PLAN_ONLY?.trim() || "off").toLowerCase();
@@ -244,18 +338,107 @@ async function main(): Promise<void> {
 		throw new Error(`无效的 AGORA_PLAN_ONLY "${planOnly}"：请设置 on 或 off`);
 	}
 
-	// Step 1: Optional source grounding
-	let sourceContext: string | undefined;
-	if (sourceSpec) {
-		console.log(`正在加载参考资料：${sourceSpec}`);
-		const sourcesMod = await import("../extensions/debate/sources.ts");
-		const bundle = await sourcesMod.loadSources(sourceSpec, { cwd: ROOT });
-		sourceContext = sourcesMod.formatSourceContext(bundle);
+	const speakers = loadSpeakers();
+
+	let courseDir: string;
+	let syllabus: CourseSyllabus;
+	let progress: EpisodeProgressRecord[];
+	let completed: CompletedEpisodeRecap[];
+	let fixedGuest: string | undefined;
+	let level: string;
+	let duration: string;
+	let style: string;
+	let background: string | undefined;
+	let sourceSpec: string | undefined;
+	let hostIdInput: string | undefined;
+
+	if (cli.mode === "resume") {
+		courseDir = resolveCourseDirPath(cli.courseDir, ROOT);
+		const loaded = await loadCourseState(courseDir);
+		syllabus = loaded.syllabus;
+		progress = loaded.progress;
+		completed = loaded.completed;
+
+		hostIdInput = process.env.AGORA_HOST?.trim() || loaded.config?.host;
+		fixedGuest = envFixedGuest || loaded.config?.guest;
+		level = envLevel || loaded.config?.level || syllabus.level || "intermediate";
+		duration = envDuration || loaded.config?.duration || "30";
+		style = envStyle || loaded.config?.style || syllabus.style || "socratic";
+		background = envBackground || loaded.config?.background;
+		sourceSpec = envSourceSpec || loaded.config?.source;
+	} else {
+		hostIdInput = process.env.AGORA_HOST?.trim();
+		fixedGuest = envFixedGuest;
+		level = envLevel || "intermediate";
+		duration = envDuration || "30";
+		style = envStyle || "socratic";
+		background = envBackground;
+		sourceSpec = envSourceSpec;
+
+		// Step 1: Optional source grounding
+		let sourceContext: string | undefined;
+		if (sourceSpec) {
+			console.log(`正在加载参考资料：${sourceSpec}`);
+			const sourcesMod = await import("../extensions/agora/sources.ts");
+			const bundle = await sourcesMod.loadSources(sourceSpec, { cwd: ROOT });
+			sourceContext = sourcesMod.formatSourceContext(bundle);
+		}
+
+		// Step 2: Plan course syllabus
+		const host = resolveHost(hostIdInput, speakers);
+		if (fixedGuest && fixedGuest.toLowerCase() !== "auto") {
+			if (!Object.hasOwn(speakers, fixedGuest)) {
+				throw new Error(`未知嘉宾 "${fixedGuest}"，可选：${Object.keys(speakers).join(", ")}`);
+			}
+			assertHostNotInParticipants(host.id, [fixedGuest]);
+		}
+		const availableGuests = Object.entries(speakers)
+			.filter(([id]) => host.id === "sorkin" || id !== host.id)
+			.map(([id, cfg]) => ({
+				id,
+				name: cfg.name,
+			}));
+
+		console.log(`正在规划 ${cli.count} 集课程大纲：「${cli.topic}」（${level} / ${style}）...`);
+		syllabus = await planCourse(ROOT, cli.topic, cli.count, {
+			model,
+			level,
+			style,
+			background,
+			availableGuests,
+			sourceContext,
+		});
+
+		const timestamp = new Date().toISOString().replaceAll(":", "-");
+		courseDir = resolve(ROOT, "courses", `${timestamp}-${slugifyCourse(syllabus.topic)}`);
+		await mkdir(courseDir, { recursive: true });
+
+		progress = initCourseProgress(syllabus);
+		const runConfig: CourseRunConfig = {
+			host: host.id,
+			...(fixedGuest ? { guest: fixedGuest } : {}),
+			level,
+			duration,
+			style,
+			...(background ? { background } : {}),
+			...(sourceSpec ? { source: sourceSpec } : {}),
+		};
+		completed = await saveCourseState(courseDir, syllabus, progress, runConfig);
+
+		const syllabusPath = join(courseDir, "syllabus.md");
+		console.log("");
+		console.log(formatSyllabusMarkdown(syllabus, completed, progress));
+		console.log("");
+		console.log(`课程大纲已保存：${syllabusPath}`);
+
+		// Step 3: Stop early in plan-only mode
+		if (planOnly === "on") {
+			console.log("已启用 AGORA_PLAN_ONLY=on，审阅大纲后可关闭该选项或使用 `just course-resume` 开始生成剧集。");
+			return;
+		}
 	}
 
-	// Step 2: Plan course syllabus
-	const speakers = loadSpeakers();
-	const host = resolveHost(process.env.AGORA_HOST, speakers);
+	const host = resolveHost(hostIdInput, speakers);
 	if (fixedGuest && fixedGuest.toLowerCase() !== "auto") {
 		if (!Object.hasOwn(speakers, fixedGuest)) {
 			throw new Error(`未知嘉宾 "${fixedGuest}"，可选：${Object.keys(speakers).join(", ")}`);
@@ -263,43 +446,34 @@ async function main(): Promise<void> {
 		assertHostNotInParticipants(host.id, [fixedGuest]);
 	}
 	const hostAppendPrompt = buildHostAppendPrompt(ROOT, host);
-	const availableGuests = Object.entries(speakers)
-		.filter(([id]) => host.id === "sorkin" || id !== host.id)
-		.map(([id, cfg]) => ({
-			id,
-			name: cfg.name,
-		}));
-
-	console.log(`正在规划 ${count} 集课程大纲：「${topic}」（${level} / ${style}）...`);
-	const syllabus = await planCourse(ROOT, topic, count, {
-		model,
+	const turns = durationToTurns(duration);
+	const runConfig: CourseRunConfig = {
+		host: host.id,
+		...(fixedGuest ? { guest: fixedGuest } : {}),
 		level,
+		duration,
 		style,
-		background,
-		availableGuests,
-		sourceContext,
-	});
-
-	const timestamp = new Date().toISOString().replaceAll(":", "-");
-	const courseDir = resolve(ROOT, "courses", `${timestamp}-${slugifyCourse(syllabus.topic)}`);
-	await mkdir(courseDir, { recursive: true });
-
-	const completed: CompletedEpisodeRecap[] = [];
-	await saveCourseState(courseDir, syllabus, completed);
+		...(background ? { background } : {}),
+		...(sourceSpec ? { source: sourceSpec } : {}),
+	};
 
 	const syllabusPath = join(courseDir, "syllabus.md");
-	console.log("");
-	console.log(formatSyllabusMarkdown(syllabus, completed));
-	console.log("");
-	console.log(`课程大纲已保存：${syllabusPath}`);
+	const remainingNumbers = new Set(getRemainingEpisodeNumbers(syllabus, progress));
+	const remainingEpisodes = syllabus.episodes.filter((ep) => remainingNumbers.has(ep.number));
 
-	// Step 3: Stop early in plan-only mode
-	if (planOnly === "on") {
-		console.log("已启用 AGORA_PLAN_ONLY=on，审阅大纲后可关闭该选项开始生成剧集。");
+	if (cli.mode === "resume") {
+		console.log(`正在恢复课程：「${syllabus.topic}」（${courseDir}）`);
+		console.log(
+			`已完成 ${completed.length}/${syllabus.episodes.length} 集，待生成 ${remainingEpisodes.length} 集。`,
+		);
+	}
+
+	if (remainingEpisodes.length === 0) {
+		console.log(`全部 ${syllabus.episodes.length} 集课程均已完成！课程手册：${syllabusPath}`);
 		return;
 	}
 
-	// Step 4: Sequentially generate episodes 01..N
+	// Step 4: Sequentially generate remaining episodes
 	const episodesRoot = resolve(ROOT, "episodes");
 	const sharedEnv: Record<string, string> = {
 		AGORA_HOST: host.id,
@@ -312,7 +486,7 @@ async function main(): Promise<void> {
 	if (background) sharedEnv.AGORA_BACKGROUND = background;
 	if (sourceSpec) sharedEnv.AGORA_SOURCE = sourceSpec;
 
-	for (const episode of syllabus.episodes) {
+	for (const episode of remainingEpisodes) {
 		const epNum = String(episode.number).padStart(2, "0");
 		const guest = resolveEpisodeGuest(fixedGuest, episode, speakers, host.id);
 		const priorContext = buildPriorContext(completed);
@@ -322,27 +496,45 @@ async function main(): Promise<void> {
 		);
 
 		const beforeDirs = await listEpisodeDirs(episodesRoot);
-		await runLearnEpisodeRpc({
-			root: ROOT,
-			model,
-			guest,
-			turns,
-			episode,
-			priorContext,
-			hostAppendPrompt,
-			env: sharedEnv,
-		});
+		try {
+			await runLearnEpisodeRpc({
+				root: ROOT,
+				model,
+				guest,
+				turns,
+				episode,
+				priorContext,
+				hostAppendPrompt,
+				env: sharedEnv,
+			});
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			progress = updateEpisodeProgress(progress, episode.number, {
+				status: "failed",
+				error: message,
+			});
+			completed = await saveCourseState(courseDir, syllabus, progress, runConfig);
+			const relCourseDir = toPosixRelPath(ROOT, courseDir);
+			throw new Error(
+				`${message}\n进度已保存至 ${join(courseDir, "course.json")}，可使用以下命令恢复：\n  just course-resume "${relCourseDir}"`,
+			);
+		}
 
 		const episodeDir = await findNewEpisodeDir(episodesRoot, beforeDirs);
 		const artifacts = collectEpisodeArtifacts(courseDir, episodeDir);
-		completed.push({
+		const recap: CompletedEpisodeRecap = {
 			number: episode.number,
 			title: episode.title,
 			summary: episode.summary,
 			...artifacts,
+		};
+		progress = updateEpisodeProgress(progress, episode.number, {
+			status: "completed",
+			episodeDir: episodeDir ? toPosixRelPath(courseDir, episodeDir) : undefined,
+			recap,
 		});
 
-		await saveCourseState(courseDir, syllabus, completed);
+		completed = await saveCourseState(courseDir, syllabus, progress, runConfig);
 		console.log(`已完成第 ${epNum} 集，已更新：${syllabusPath}`);
 	}
 

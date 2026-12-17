@@ -1,5 +1,6 @@
 /** Agora 扩展：支持 `/debate`、`/podcast`、`/boardroom`、`/pitch`、`/learn`、`/salon`，以及观众提问、场景与突发事件、实时事实核查、独立 AI 评委、资料溯源学习笔记与语音。 */
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,6 +9,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { Text } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { AudienceQueue, formatHostHint, formatTranscriptSection, parseAudienceInput } from "./audience.ts";
+import { evaluateConvergence, formatCriticHint, shouldStopSession } from "./critic.ts";
 import {
 	assertCanSpeak, buildDebaterMessage, currentRound, type Debate, isFinished, nextStep, parseDebateArgs, type Speech,
 } from "./debate.ts";
@@ -71,12 +73,12 @@ import {
 	renderQuestion,
 	renderSpeech,
 	salonProgressLine,
+	type SessionTelemetrySummary,
 } from "./render.ts";
-import { runDebater } from "./run.ts";
+import { composeSpeakerMessage, runDebater } from "./run.ts";
 import {
 	drainRoundEvents,
 	formatBreakingNews,
-	formatPrivateObjectivePrompt,
 	getPrivateObjective,
 	injectBreakingEvent,
 	loadScenario,
@@ -87,6 +89,9 @@ import { formatSourceContext, formatSourcesMarkdown, isSourceSpec, loadSources, 
 import { FORMAT, type Format, MODERATOR, SPEAKERS, SPEAKER_IDS, type SpeakerId } from "./speakers.ts";
 import { formatQuizMarkdown, formatStudyNotesMarkdown, generateStudyPack, type StudyPack } from "./study.ts";
 import { VoicePlayer } from "./voice.ts";
+import { SourceIndex, writeSourceIndexFile } from "./source-index.ts";
+import { StageController } from "./stage-control.ts";
+import { Whiteboard } from "./whiteboard.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const START = "debate-start";
@@ -123,11 +128,86 @@ type Session =
 
 const roster = SPEAKER_IDS.map((id) => `${id} = ${SPEAKERS[id].name}`).join(", ");
 
+type UsageLike = {
+	input?: number;
+	output?: number;
+	inputTokens?: number;
+	outputTokens?: number;
+	totalTokens?: number;
+	cost?: number | { total?: number; input?: number; output?: number; cacheRead?: number; cacheWrite?: number };
+};
+
+function emptyTelemetry(): SessionTelemetrySummary {
+	return { turns: 0, totalTokens: 0, totalCost: 0, totalLatencyMs: 0 };
+}
+
+function extractUsageMetrics(usage: unknown): {
+	inputTokens?: number;
+	outputTokens?: number;
+	totalTokens?: number;
+	cost?: number;
+} {
+	if (!usage || typeof usage !== "object") return {};
+	const u = usage as UsageLike;
+	const num = (v: unknown): number | undefined =>
+		typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined;
+
+	const inputTokens = num(u.inputTokens) ?? num(u.input);
+	const outputTokens = num(u.outputTokens) ?? num(u.output);
+	const totalTokens =
+		num(u.totalTokens) ??
+		(inputTokens !== undefined || outputTokens !== undefined
+			? (inputTokens ?? 0) + (outputTokens ?? 0)
+			: undefined);
+
+	let cost: number | undefined;
+	if (typeof u.cost === "number") {
+		cost = num(u.cost);
+	} else if (u.cost && typeof u.cost === "object") {
+		cost = num(u.cost.total);
+		if (cost === undefined) {
+			const parts = [num(u.cost.input), num(u.cost.output), num(u.cost.cacheRead), num(u.cost.cacheWrite)].filter(
+				(x): x is number => x !== undefined,
+			);
+			if (parts.length > 0) cost = parts.reduce((sum, x) => sum + x, 0);
+		}
+	}
+
+	return {
+		...(inputTokens !== undefined ? { inputTokens } : {}),
+		...(outputTokens !== undefined ? { outputTokens } : {}),
+		...(totalTokens !== undefined ? { totalTokens } : {}),
+		...(cost !== undefined ? { cost } : {}),
+	};
+}
+
 function resolveScenarioPath(input: string): string {
 	if (isAbsolute(input)) return input;
 	const fromCwd = resolve(process.cwd(), input);
 	if (existsSync(fromCwd)) return fromCwd;
 	return resolve(ROOT, input);
+}
+
+function parseExitCriteria(raw: string | undefined): string[] {
+	const trimmed = raw?.trim();
+	if (!trimmed) return [];
+	if (trimmed.startsWith("[")) {
+		try {
+			const parsed = JSON.parse(trimmed);
+			if (Array.isArray(parsed)) {
+				return parsed
+					.filter((item): item is string => typeof item === "string")
+					.map((item) => item.trim())
+					.filter((item) => item.length > 0);
+			}
+		} catch {
+			// Fallback to ||-delimited parsing below
+		}
+	}
+	return trimmed
+		.split("||")
+		.map((item) => item.trim())
+		.filter((item) => item.length > 0);
 }
 
 function isSessionFinished(current: Session): boolean {
@@ -233,8 +313,13 @@ export default function (pi: ExtensionAPI) {
 	let factCheckResults: FactCheckResult[] = [];
 	let judgeVerdicts: JudgeVerdict[] = [];
 	let activeSourceBundle: SourceBundle | undefined;
+	let sourceIndex: SourceIndex | undefined;
+	let sourceIndexFile: string | undefined;
+	let stageController = new StageController();
+	let whiteboard = new Whiteboard();
 	let generatedStudyPack: StudyPack | undefined;
 	let lastEpisodeDir: string | undefined;
+	let sessionTelemetry: SessionTelemetrySummary = emptyTelemetry();
 
 	const voice = new VoicePlayer((message) => {
 		ui?.ui.notify(message, "warning");
@@ -246,7 +331,37 @@ export default function (pi: ExtensionAPI) {
 		voice.say(text, person.voice, episode?.record(person.name, text));
 	}
 
+	function currentSessionRound(current: Session): number {
+		switch (current.format) {
+			case "podcast":
+				return currentTurn(current.state);
+			case "boardroom":
+				return currentBoardroomRound(current.state);
+			case "pitch":
+				return pitchStage(current.state).round;
+			case "learn":
+				return currentLearnTurn(current.state);
+			case "salon":
+				return currentSalonRound(current.state);
+			default:
+				return currentRound(current.state);
+		}
+	}
+
+	function cleanupSourceIndexFile() {
+		if (sourceIndexFile) {
+			try {
+				rmSync(sourceIndexFile, { force: true });
+			} catch {}
+		}
+		sourceIndexFile = undefined;
+	}
+
 	function resetRunState() {
+		cleanupSourceIndexFile();
+		sourceIndex = undefined;
+		stageController = new StageController();
+		whiteboard = new Whiteboard();
 		audience = new AudienceQueue();
 		factCheckResults = [];
 		judgeVerdicts = [];
@@ -254,6 +369,7 @@ export default function (pi: ExtensionAPI) {
 		activeSourceBundle = undefined;
 		generatedStudyPack = undefined;
 		lastEpisodeDir = undefined;
+		sessionTelemetry = emptyTelemetry();
 		if (scenario) {
 			for (const event of scenario.events) event.triggered = false;
 			activeEvents.push(...drainRoundEvents(scenario, 1));
@@ -327,25 +443,35 @@ export default function (pi: ExtensionAPI) {
 		}
 	}
 
+	let finishingEpisode: Promise<void> | undefined;
+
 	async function finishEpisode() {
+		if (finishingEpisode) return finishingEpisode;
 		const current = episode;
 		if (!current) return;
 		episode = undefined;
-		try {
-			const audienceSection = formatTranscriptSection(audience.all());
-			if (audienceSection) current.addSection(audienceSection);
-			const fcSection = formatFactCheckMarkdown(factCheckResults);
-			if (fcSection) current.addSection(fcSection);
-			const judgeSection = formatVerdictMarkdown(judgeVerdicts);
-			if (judgeSection) current.addSection(judgeSection);
+		finishingEpisode = (async () => {
+			try {
+				const audienceSection = formatTranscriptSection(audience.all());
+				if (audienceSection) current.addSection(audienceSection);
+				const fcSection = formatFactCheckMarkdown(factCheckResults);
+				if (fcSection) current.addSection(fcSection);
+				const judgeSection = formatVerdictMarkdown(judgeVerdicts);
+				if (judgeSection) current.addSection(judgeSection);
+				const whiteboardSection = whiteboard.formatMarkdown();
+				if (whiteboardSection) current.addSection(whiteboardSection);
 
-			await voice.idle();
-			const folder = await current.finish();
-			lastEpisodeDir = folder;
-			ui?.ui.notify(`已保存${current.hasAudio ? "录音和文字稿" : "文字稿"} · ${folder}`, "info");
-		} catch (error) {
-			ui?.ui.notify(`导出失败：${error}`, "warning");
-		}
+				await voice.idle();
+				const folder = await current.finish();
+				lastEpisodeDir = folder;
+				ui?.ui.notify(`已保存${current.hasAudio ? "录音和文字稿" : "文字稿"} · ${folder}`, "info");
+			} catch (error) {
+				ui?.ui.notify(`导出失败：${error}`, "warning");
+			} finally {
+				finishingEpisode = undefined;
+			}
+		})();
+		return finishingEpisode;
 	}
 
 	function showProgress() {
@@ -354,22 +480,22 @@ export default function (pi: ExtensionAPI) {
 		if (session) {
 			switch (session.format) {
 				case "podcast":
-					line = podcastProgressLine(session.state, voice.enabled, ui.ui.theme);
+					line = podcastProgressLine(session.state, voice.enabled, ui.ui.theme, sessionTelemetry);
 					break;
 				case "boardroom":
-					line = boardroomProgressLine(session.state, voice.enabled, ui.ui.theme);
+					line = boardroomProgressLine(session.state, voice.enabled, ui.ui.theme, sessionTelemetry);
 					break;
 				case "pitch":
-					line = pitchProgressLine(session.state, voice.enabled, ui.ui.theme);
+					line = pitchProgressLine(session.state, voice.enabled, ui.ui.theme, sessionTelemetry);
 					break;
 				case "learn":
-					line = learnProgressLine(session.state, voice.enabled, ui.ui.theme);
+					line = learnProgressLine(session.state, voice.enabled, ui.ui.theme, sessionTelemetry);
 					break;
 				case "salon":
-					line = salonProgressLine(session.state, voice.enabled, ui.ui.theme);
+					line = salonProgressLine(session.state, voice.enabled, ui.ui.theme, sessionTelemetry);
 					break;
 				case "debate":
-					line = progressLine(session.state, voice.enabled, ui.ui.theme);
+					line = progressLine(session.state, voice.enabled, ui.ui.theme, sessionTelemetry);
 					break;
 			}
 		}
@@ -438,6 +564,9 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_start", async (_event, ctx) => {
 		voice.playback = ctx.mode === "tui";
 		voice.enabled = (voice.playback || process.env.AGORA_RECORD === "on") && process.env.DEBATE_VOICE !== "off";
+		if (voice.enabled && process.env.DEBATE_VOICE === "qwen") {
+			voice.prewarm([MODERATOR.voice.slot, ...SPEAKER_IDS.map((id) => SPEAKERS[id].voice.slot)]);
+		}
 		restore(ctx);
 		const scenarioPath = process.env.AGORA_SCENARIO?.trim();
 		if (scenarioPath) {
@@ -454,9 +583,14 @@ export default function (pi: ExtensionAPI) {
 		await finishEpisode();
 		restore(ctx);
 	});
-	pi.on("session_shutdown", () => {
-		voice.stop();
-		return finishEpisode();
+	pi.on("session_shutdown", async () => {
+		if (voice.playback) voice.stop();
+		try {
+			await finishEpisode();
+		} finally {
+			voice.stop();
+			cleanupSourceIndexFile();
+		}
 	});
 	pi.on("agent_settled", async (event) => {
 		if (event.aborted) {
@@ -529,7 +663,7 @@ export default function (pi: ExtensionAPI) {
 				} catch (error) {
 					return ctx.ui.notify((error as Error).message, "error");
 				}
-				voice.stop();
+				if (session) voice.stop();
 				await finishEpisode();
 				resetRunState();
 				session = { format: "debate", state: { ...start, speeches: [] } };
@@ -559,7 +693,7 @@ export default function (pi: ExtensionAPI) {
 				} catch (error) {
 					return ctx.ui.notify((error as Error).message, "error");
 				}
-				voice.stop();
+				if (session) voice.stop();
 				await finishEpisode();
 				resetRunState();
 				const guest = SPEAKER_IDS[0];
@@ -590,7 +724,7 @@ export default function (pi: ExtensionAPI) {
 				} catch (error) {
 					return ctx.ui.notify((error as Error).message, "error");
 				}
-				voice.stop();
+				if (session) voice.stop();
 				await finishEpisode();
 				resetRunState();
 				const cast = [...SPEAKER_IDS];
@@ -621,7 +755,7 @@ export default function (pi: ExtensionAPI) {
 				} catch (error) {
 					return ctx.ui.notify((error as Error).message, "error");
 				}
-				voice.stop();
+				if (session) voice.stop();
 				await finishEpisode();
 				resetRunState();
 				const cast = [...SPEAKER_IDS];
@@ -654,7 +788,7 @@ export default function (pi: ExtensionAPI) {
 				} catch (error) {
 					return ctx.ui.notify((error as Error).message, "error");
 				}
-				voice.stop();
+				if (session) voice.stop();
 				await finishEpisode();
 				resetRunState();
 				const cast = [...SPEAKER_IDS];
@@ -709,10 +843,18 @@ export default function (pi: ExtensionAPI) {
 					return ctx.ui.notify(`加载参考资料失败：${(error as Error).message}`, "error");
 				}
 
-				voice.stop();
+				if (session) voice.stop();
 				await finishEpisode();
 				resetRunState();
 				activeSourceBundle = bundle;
+				try {
+					sourceIndex = new SourceIndex(bundle);
+					sourceIndexFile = join(tmpdir(), `agora-source-index-${process.pid}-${Date.now()}.json`);
+					await writeSourceIndexFile(bundle, sourceIndexFile);
+				} catch (error) {
+					sourceIndexFile = undefined;
+					ctx.ui.notify(`构建资料索引失败：${(error as Error).message}`, "warning");
+				}
 
 				const guest = SPEAKER_IDS[0];
 				const stages = buildStagePlan(parsed.turns);
@@ -877,16 +1019,32 @@ export default function (pi: ExtensionAPI) {
 		async execute(_id, { speaker, question }, signal, onUpdate) {
 			let message: string;
 			let details: (text: string) => SpeechDetails;
-			let runOptions: { appendSystemPrompt?: string } | undefined;
+			let runOptions: { appendSystemPrompt?: string; sourceIndexPath?: string } | undefined;
+			if (stageController.isConcluded()) {
+				throw new Error("节目已由 stage_control(conclude) 提前结束，不要再调用 speak，请直接进入收尾总结。 / Session was concluded early; do not call speak again — give your closing summary instead.");
+			}
+			// 主持人授予的反驳机会：允许该发言者绕过常规轮次检查。
+			const guardSpeak = (who: string, check: () => void) => {
+				const rebuttal = stageController.pendingRebuttal();
+				try {
+					check();
+				} catch (error) {
+					if (rebuttal?.speaker !== who) throw error;
+				}
+				if (rebuttal?.speaker === who) stageController.consumeRebuttal();
+			};
+			const noSession = () => new Error("没有进行中的场次。");
 			let round: number;
+			let rounds: number;
 			let topic: string;
 			let recordAndNext: (speech: Speech) => { hint: string; nextRound: number; finished: boolean };
 
 			if (FORMAT === "podcast") {
 				const current = session?.format === "podcast" ? session.state : undefined;
-				assertCanInterview(current, speaker);
+				guardSpeak(speaker, () => assertCanInterview(current, speaker));
+				if (!current) throw noSession();
 				round = currentTurn(current);
-				const rounds = current.turns;
+				rounds = current.turns;
 				topic = current.topic;
 				message = buildGuestMessage(current, question);
 				runOptions = FORMAT_META.podcast.guestPrompt ? { appendSystemPrompt: FORMAT_META.podcast.guestPrompt } : undefined;
@@ -901,9 +1059,10 @@ export default function (pi: ExtensionAPI) {
 				};
 			} else if (FORMAT === "boardroom") {
 				const current = session?.format === "boardroom" ? session.state : undefined;
-				assertCanBoardroomSpeak(current, speaker);
+				guardSpeak(speaker, () => assertCanBoardroomSpeak(current, speaker));
+				if (!current) throw noSession();
 				round = currentBoardroomRound(current);
-				const rounds = current.rounds;
+				rounds = current.rounds;
 				topic = current.topic;
 				message = buildBoardroomMessage(current, speaker, question);
 				details = (text) => ({ speaker, question, text, round, rounds, format: "boardroom" });
@@ -917,9 +1076,11 @@ export default function (pi: ExtensionAPI) {
 				};
 			} else if (FORMAT === "pitch") {
 				const current = session?.format === "pitch" ? session.state : undefined;
-				assertCanPitchSpeak(current, speaker);
+				guardSpeak(speaker, () => assertCanPitchSpeak(current, speaker));
+				if (!current) throw noSession();
 				const stage = pitchStage(current);
 				round = stage.round;
+				rounds = stage.rounds;
 				topic = current.topic;
 				message = buildPitchMessage(current, speaker, question);
 				runOptions = FORMAT_META.pitch.guestPrompt ? { appendSystemPrompt: FORMAT_META.pitch.guestPrompt } : undefined;
@@ -942,9 +1103,10 @@ export default function (pi: ExtensionAPI) {
 				};
 			} else if (FORMAT === "learn") {
 				const current = session?.format === "learn" ? session.state : undefined;
-				assertCanLearnSpeak(current, speaker);
+				guardSpeak(speaker, () => assertCanLearnSpeak(current, speaker));
+				if (!current) throw noSession();
 				round = currentLearnTurn(current);
-				const rounds = current.turns;
+				rounds = current.turns;
 				const stage = currentLearnStage(current);
 				topic = current.topic;
 				message = buildLearnGuestMessage(current, question);
@@ -968,9 +1130,10 @@ export default function (pi: ExtensionAPI) {
 				};
 			} else if (FORMAT === "salon") {
 				const current = session?.format === "salon" ? session.state : undefined;
-				assertCanSalonSpeak(current, speaker);
+				guardSpeak(speaker, () => assertCanSalonSpeak(current, speaker));
+				if (!current) throw noSession();
 				round = currentSalonRound(current);
-				const rounds = current.rounds;
+				rounds = current.rounds;
 				topic = current.topic;
 				message = buildSalonMessage(current, speaker, question);
 				runOptions = { appendSystemPrompt: SALON_GUEST_PROMPT };
@@ -993,9 +1156,10 @@ export default function (pi: ExtensionAPI) {
 				};
 			} else {
 				const current = session?.format === "debate" ? session.state : undefined;
-				assertCanSpeak(current, speaker);
+				guardSpeak(speaker, () => assertCanSpeak(current, speaker));
+				if (!current) throw noSession();
 				round = currentRound(current);
-				const rounds = current.rounds;
+				rounds = current.rounds;
 				topic = current.topic;
 				message = buildDebaterMessage(current, speaker, question);
 				details = (text) => ({ speaker, question, text, round, rounds });
@@ -1009,32 +1173,40 @@ export default function (pi: ExtensionAPI) {
 				};
 			}
 
-			// 仅向当前发言者注入已触发的突发事件和该角色专属私密目标（私密目标不共享给他人，也不写入公开记录）。
-			const speakerMessageParts = [message];
-			if (activeEvents.length > 0) {
-				const news = formatBreakingNews(activeEvents);
-				if (news) speakerMessageParts.push(news);
-			}
+			// 仅向当前发言者注入已触发的突发事件（<breaking_news> 放入 user 槽位）；
+			// 角色专属私密目标属于整场恒定的行为指令，经 --append-system-prompt 放入 system 槽位（不共享给他人，也不写入公开记录）。
+			const breakingNews = activeEvents.length > 0 ? formatBreakingNews(activeEvents) : undefined;
+			const speakerMessage = composeSpeakerMessage(message, breakingNews);
 			const privateObjective = getPrivateObjective(scenario, speaker);
-			if (privateObjective) {
-				const objectivePrompt = formatPrivateObjectivePrompt(privateObjective);
-				if (objectivePrompt) speakerMessageParts.push(objectivePrompt);
-			}
-			const speakerMessage = speakerMessageParts.join("\n\n");
 
 			const stopVoice = () => voice.stop();
 			signal?.addEventListener("abort", stopVoice, { once: true });
 			try {
 				say(question, MODERATOR);
 				onUpdate?.({ content: [], details: details("") });
+				const startedAt = Date.now();
 				const { text, usage } = await runDebater(
 					ROOT,
 					speaker,
 					speakerMessage,
 					signal,
 					(partial) => onUpdate?.({ content: [{ type: "text", text: partial }], details: details(partial) }),
-					runOptions,
+					{ ...runOptions, sourceIndexPath: sourceIndexFile, privateObjective },
 				);
+				const latencyMs = Math.max(0, Date.now() - startedAt);
+				const metrics = extractUsageMetrics(usage);
+				sessionTelemetry.turns += 1;
+				sessionTelemetry.totalLatencyMs += latencyMs;
+				sessionTelemetry.totalTokens += metrics.totalTokens ?? 0;
+				sessionTelemetry.totalCost += metrics.cost ?? 0;
+				episode?.addTelemetry({
+					speaker,
+					speakerName: SPEAKERS[speaker].name,
+					model: SPEAKERS[speaker].model,
+					round,
+					latencyMs,
+					...metrics,
+				});
 				// 先开始合成，再等主持人问完才往下走，这样文字最多比声音领先一次发言。
 				const asked = voice.idle();
 				say(text, SPEAKERS[speaker]);
@@ -1063,8 +1235,43 @@ export default function (pi: ExtensionAPI) {
 					}
 				}
 
-				// 2) 触发下一轮场景事件或即时注入的突发事件
-				if (!finished && scenario) {
+				// 2) 目标收敛评估（可选，由 AGORA_CONVERGENCE=on 启用；失败不中断节目）
+				const convergenceEnabled = process.env.AGORA_CONVERGENCE === "on";
+				if (convergenceEnabled && !finished && nextRound > round && !stageController.isConcluded() && session) {
+					const goal = process.env.AGORA_GOAL?.trim() || topic;
+					const exitCriteria = parseExitCriteria(process.env.AGORA_EXIT_CRITERIA);
+					try {
+						const assessment = await evaluateConvergence(
+							ROOT,
+							{
+								goal,
+								format: FORMAT,
+								exitCriteria,
+								round,
+								maxRounds: rounds,
+								transcript: buildSessionTranscript(session),
+								whiteboardSummary: whiteboard.formatMarkdown() || undefined,
+							},
+							{ signal },
+						);
+						const decision = shouldStopSession(assessment, round, rounds);
+						if (decision.stop) {
+							stageController.conclude(decision.reason);
+							ui?.ui.notify(`收敛达成：${decision.reason}`, "info");
+							extraHints.push(
+								`[Goal Converged — Conclude Now] ${decision.reason} The session goal's exit criteria are met. Do NOT call speak again; deliver your closing summary now.`,
+							);
+						} else {
+							extraHints.push(formatCriticHint(assessment));
+						}
+					} catch (error) {
+						if ((error as Error)?.name === "AbortError") throw error;
+						ui?.ui.notify(`目标收敛评估失败：${(error as Error).message}`, "warning");
+					}
+				}
+
+				// 3) 触发下一轮场景事件或即时注入的突发事件
+				if (!finished && !stageController.isConcluded() && scenario) {
 					const newlyTriggered = drainRoundEvents(scenario, nextRound);
 					if (newlyTriggered.length > 0) {
 						activeEvents.push(...newlyTriggered);
@@ -1076,8 +1283,8 @@ export default function (pi: ExtensionAPI) {
 					}
 				}
 
-				// 3) 取出下一条待提问的观众问题
-				if (!finished) {
+				// 4) 取出下一条待提问的观众问题
+				if (!finished && !stageController.isConcluded()) {
 					const audienceQuestion = audience.consumeNext();
 					if (audienceQuestion) {
 						const targetName = audienceQuestion.target ? SPEAKERS[audienceQuestion.target]?.name : undefined;
@@ -1104,6 +1311,121 @@ export default function (pi: ExtensionAPI) {
 				return new Text(theme.fg("error", message), 1, 0);
 			}
 			return renderSpeech(details, isPartial, theme);
+		},
+	});
+
+	const textResult = (text: string, details: Record<string, unknown> = {}) => ({
+		content: [{ type: "text" as const, text }],
+		details,
+	});
+
+	pi.registerTool({
+		name: "search_source",
+		label: "Search Source",
+		description: "Search the loaded reference sources (BM25) and return the top matching [S#] chunks.",
+		parameters: Type.Object({
+			query: Type.String({ minLength: 1 }),
+			topK: Type.Optional(Type.Integer({ minimum: 1, maximum: 8 })),
+		}),
+		async execute(_id, { query, topK }) {
+			if (!sourceIndex) return textResult("No reference sources are loaded for this session.");
+			const hits = sourceIndex.search(query, topK ?? 3);
+			if (hits.length === 0) return textResult(`No matching source passages for "${query}".`);
+			return textResult(sourceIndex.formatHits(hits), { hits: hits.length });
+		},
+	});
+
+	pi.registerTool({
+		name: "stage_control",
+		label: "Stage Control",
+		description:
+			"Showrunner controls: grant_rebuttal (speaker + reason), call_straw_poll (question), inject_pivot (headline + detail), conclude (reason; ends the show early).",
+		parameters: Type.Object({
+			action: StringEnum(["grant_rebuttal", "call_straw_poll", "inject_pivot", "conclude"]),
+			speaker: Type.Optional(Type.String()),
+			reason: Type.Optional(Type.String()),
+			question: Type.Optional(Type.String()),
+			headline: Type.Optional(Type.String()),
+			detail: Type.Optional(Type.String()),
+		}),
+		async execute(_id, args) {
+			let directive: string;
+			switch (args.action) {
+				case "grant_rebuttal":
+					if (!args.speaker) throw new Error("grant_rebuttal requires speaker");
+					directive = stageController.grantRebuttal(args.speaker, args.reason ?? "", SPEAKER_IDS).directive;
+					break;
+				case "call_straw_poll":
+					if (!args.question?.trim()) throw new Error("call_straw_poll requires question");
+					directive = stageController.callStrawPoll(args.question).directive;
+					break;
+				case "inject_pivot": {
+					if (!args.headline?.trim()) throw new Error("inject_pivot requires headline");
+					directive = stageController.injectPivot(args.headline, args.detail).directive;
+					activeEvents.push({ headline: args.headline.trim(), detail: (args.detail ?? "").trim(), triggered: true });
+					break;
+				}
+				case "conclude":
+					directive = stageController.conclude(args.reason ?? "Host concluded the session").directive;
+					break;
+			}
+			ui?.ui.notify(`⏭️ 舞台控制：${args.action}`, "info");
+			return textResult(directive, { action: args.action });
+		},
+	});
+
+	pi.registerTool({
+		name: "whiteboard",
+		label: "Whiteboard",
+		description:
+			"Shared live whiteboard: add_claim, log_tradeoff, record_vote, mark_open_question (text, optional speaker), resolve_question (id), summary.",
+		parameters: Type.Object({
+			action: StringEnum(["add_claim", "log_tradeoff", "record_vote", "mark_open_question", "resolve_question", "summary"]),
+			text: Type.Optional(Type.String()),
+			speaker: Type.Optional(Type.String()),
+			id: Type.Optional(Type.String()),
+		}),
+		async execute(_id, { action, text, speaker, id }) {
+			const categories = {
+				add_claim: "claim",
+				log_tradeoff: "tradeoff",
+				record_vote: "vote",
+				mark_open_question: "question",
+			} as const;
+			let out: string;
+			if (action === "summary") {
+				out = whiteboard.formatMarkdown() || "Whiteboard is empty.";
+			} else if (action === "resolve_question") {
+				if (!id) throw new Error("resolve_question requires id");
+				const entry = whiteboard.resolve(id);
+				out = `Resolved ${entry.id}: ${entry.text}`;
+			} else {
+				if (!text?.trim()) throw new Error(`${action} requires text`);
+				const entry = whiteboard.add(categories[action], text, speaker);
+				out = `Added ${entry.id} (${entry.category}${entry.speaker ? `, ${entry.speaker}` : ""}): ${entry.text}`;
+			}
+			const compact = whiteboard.formatCompactSummary();
+			if (compact) ui?.ui.notify(compact, "info");
+			return textResult(out, { action });
+		},
+	});
+
+	pi.registerTool({
+		name: "verify_claim",
+		label: "Verify Claim",
+		description: "Fact-check a specific claim immediately and return the verdict and rating.",
+		parameters: Type.Object({
+			claim: Type.String({ minLength: 1 }),
+			speaker: Type.Optional(Type.String()),
+		}),
+		async execute(_id, { claim, speaker }, signal) {
+			const round = session ? currentSessionRound(session) : 0;
+			const result = await checkSpeechClaims(ROOT, session?.state.topic ?? "Live session", speaker ?? "Speaker", round, claim, { signal });
+			factCheckResults.push(result);
+			const hint = formatFactCheckHint(result);
+			if (hint) ui?.ui.notify(`事实核查提示：${speaker ?? "Speaker"} 发现存疑声明`, "warning");
+			const lines = result.items.map((item) => `- [${item.rating.toUpperCase()}] "${item.claim}"${item.note ? ` — ${item.note}` : ""}`);
+			return textResult(lines.length ? lines.join("\n") : "No checkable claims found.", { items: result.items.length });
 		},
 	});
 }

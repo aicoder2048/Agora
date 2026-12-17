@@ -19,6 +19,7 @@ from whisper_normalizer.english import EnglishTextNormalizer
 VOICES = Path(__file__).resolve().parents[2] / "voices"
 RATE = 24000
 normalize_text = EnglishTextNormalizer()
+_EMBEDDING_CACHE: dict[tuple[str, int, int], np.ndarray] = {}
 
 
 @cache
@@ -117,6 +118,48 @@ def normalize(audio, output):
                    input=data, check=True, capture_output=True)
 
 
+def load_audio(wav: Path):
+    import soundfile as sf
+
+    samples, sr = sf.read(wav, dtype="float32", always_2d=True)
+    return resample_poly(samples.mean(axis=1), RATE, sr)
+
+
+def reference_embedding(tts, wav: Path):
+    """按 (绝对路径, st_mtime_ns, st_size) 缓存每个 slot 的参考说话人 embedding。"""
+    stat = wav.stat()
+    key = (str(wav.resolve()), stat.st_mtime_ns, stat.st_size)
+    cached = _EMBEDDING_CACHE.get(key)
+    if cached is not None:
+        return cached
+    vec = embedding(tts, load_audio(wav))
+    _EMBEDDING_CACHE[key] = vec
+    return vec
+
+
+def warmup(slots=None):
+    """预加载所需模型，并为已有参考录音的 slot 预缓存 speaker embedding。"""
+    slot_list = list(slots or [])
+    if not slot_list:
+        model("CustomVoice")
+        return {"ok": True, "warmed": True}
+
+    needs_custom = False
+    tts_base = None
+    for slot in slot_list:
+        wav = VOICES / f"{slot}.wav"
+        txt = VOICES / f"{slot}.txt"
+        if wav.is_file() and txt.is_file():
+            if tts_base is None:
+                tts_base = model("Base")
+            reference_embedding(tts_base, wav)
+        else:
+            needs_custom = True
+    if needs_custom:
+        model("CustomVoice")
+    return {"ok": True, "warmed": True}
+
+
 def synthesize(text, slot, voice, output):
     wav = VOICES / f"{slot}.wav"
     txt = VOICES / f"{slot}.txt"
@@ -127,11 +170,8 @@ def synthesize(text, slot, voice, output):
         transcript = txt.read_text(encoding="utf-8").strip()
         if not transcript:
             raise ValueError(f"请填写 voices/{slot}.txt 的录音原文")
-        import soundfile as sf
-
-        samples, sr = sf.read(wav, dtype="float32", always_2d=True)
         tts = model("Base")
-        reference = embedding(tts, resample_poly(samples.mean(axis=1), RATE, sr))
+        reference = reference_embedding(tts, wav)
         options = dict(ref_audio=str(wav), ref_text=transcript)
     else:
         tts = model("CustomVoice")
@@ -156,12 +196,18 @@ def synthesize(text, slot, voice, output):
     return attempts
 
 
+def handle_request(request):
+    if request.get("warmup"):
+        return warmup(request.get("slots"))
+    attempts = synthesize(**request)
+    return {"ok": True, "attempts": attempts}
+
+
 if __name__ == "__main__":
     for line in sys.stdin:
         try:
             with redirect_stdout(sys.stderr):
-                attempts = synthesize(**json.loads(line))
-            reply = {"ok": True, "attempts": attempts}
+                reply = handle_request(json.loads(line))
         except Exception as error:
             reply = {"error": str(error) or type(error).__name__}
         print(json.dumps(reply), flush=True)

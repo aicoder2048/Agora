@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agora v2.0 — Multi-Agent Pi Studio Technical Paper</title>
+  <style>
+    :root {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", Roboto, system-ui, sans-serif;
+      --font-display: "Iowan Old Style", "Palatino Linotype", Georgia, "Songti SC", "Noto Serif SC", serif;
+      --font-mono: "SF Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --ease: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    [data-theme="light"] {
+      --bg: #fafaf9;
+      --surface: #ffffff;
+      --surface-soft: #f4f4f2;
+      --terminal: #12151c;
+      --border: #e6e5e0;
+      --border-strong: #d2d0c8;
+      --ink: #18181b;
+      --muted: #52525b;
+      --dim: #71717a;
+      --gold: #a67418;
+      --gold-soft: rgba(166, 116, 24, 0.09);
+      --gold-border: rgba(166, 116, 24, 0.32);
+      --green: #15803d;
+      --green-soft: rgba(21, 128, 61, 0.09);
+      --red: #b91c1c;
+      --red-soft: rgba(185, 28, 28, 0.09);
+      --blue: #1d4ed8;
+      --blue-soft: rgba(29, 78, 216, 0.09);
+      --hero-glow: radial-gradient(70% 55% at 50% 0%, rgba(166, 116, 24, 0.08), transparent 75%);
+      --shadow: 0 10px 30px rgba(24, 24, 27, 0.05);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-soft: #171e2c;
+      --terminal: #07090e;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #f1f5f9;
+      --muted: #9aa6ba;
+      --dim: #6b788e;
+      --gold: #d6a846;
+      --gold-soft: rgba(214, 168, 70, 0.13);
+      --gold-border: rgba(214, 168, 70, 0.38);
+      --green: #4ade80;
+      --green-soft: rgba(74, 222, 128, 0.11);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.12);
+      --blue: #60a5fa;
+      --blue-soft: rgba(96, 165, 250, 0.12);
+      --hero-glow: radial-gradient(70% 55% at 50% 0%, rgba(214, 168, 70, 0.13), transparent 75%);
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+    }
+
+    [data-theme="ink"] {
+      --bg: #efe9dc;
+      --surface: #f7f3e8;
+      --surface-soft: #e7dfd0;
+      --terminal: #191d20;
+      --border: #d4cab7;
+      --border-strong: #bdb19b;
+      --ink: #1c1f21;
+      --muted: #4f5559;
+      --dim: #70777c;
+      --gold: #9e2a22;
+      --gold-soft: rgba(158, 42, 34, 0.10);
+      --gold-border: rgba(158, 42, 34, 0.36);
+      --green: #2d5a4c;
+      --green-soft: rgba(45, 90, 76, 0.11);
+      --red: #9e2a22;
+      --red-soft: rgba(158, 42, 34, 0.11);
+      --blue: #2b4c7e;
+      --blue-soft: rgba(43, 76, 126, 0.11);
+      --hero-glow: radial-gradient(70% 55% at 50% 0%, rgba(158, 42, 34, 0.08), transparent 75%);
+      --shadow: 0 10px 28px rgba(28, 31, 33, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      background-image: var(--hero-glow);
+      background-repeat: no-repeat;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.72;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color var(--ease), color var(--ease);
+    }
+
+    #progress {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2.5px; width: 0%;
+      background: var(--gold);
+      z-index: 100;
+    }
+
+    /* Minimal floating header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+      letter-spacing: -0.01em;
+    }
+    .brand-dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--gold);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .link-btn {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: all var(--ease);
+    }
+    .link-btn:hover { color: var(--ink); border-color: var(--gold-border); }
+
+    /* Spacious editorial grid */
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 48px 28px 96px 28px;
+      display: grid;
+      grid-template-columns: 185px minmax(0, 1fr);
+      gap: 56px;
+      align-items: start;
+    }
+
+    /* Borderless minimalist TOC rail */
+    aside.rail {
+      position: sticky;
+      top: 84px;
+      font-size: 13px;
+    }
+    .rail-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--dim);
+      margin-bottom: 12px;
+    }
+    .rail nav { display: flex; flex-direction: column; gap: 4px; }
+    .rail a {
+      color: var(--dim);
+      text-decoration: none;
+      padding: 5px 0 5px 12px;
+      border-left: 2px solid transparent;
+      transition: all var(--ease);
+    }
+    .rail a:hover { color: var(--ink); }
+    .rail a.active {
+      color: var(--gold);
+      border-left-color: var(--gold);
+      font-weight: 600;
+    }
+
+    /* Main editorial column */
+    article { max-width: 780px; min-width: 0; }
+
+    .hero { margin-bottom: 56px; }
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 4.2vw, 44px);
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin: 0 0 18px 0;
+    }
+    .lede {
+      font-size: 18px;
+      line-height: 1.62;
+      color: var(--muted);
+      margin: 0 0 28px 0;
+    }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .metric { padding: 4px 0; }
+    .metric-val {
+      font-family: var(--font-display);
+      font-size: 24px;
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--ink);
+    }
+    .metric-lbl { font-size: 12px; color: var(--dim); margin-top: 2px; }
+
+    /* Sections */
+    section {
+      margin-top: 64px;
+      scroll-margin-top: 84px;
+    }
+    .sec-num {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--gold);
+      margin-bottom: 6px;
+      display: block;
+    }
+    h2 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      font-weight: 600;
+      line-height: 1.25;
+      margin: 0 0 14px 0;
+      letter-spacing: -0.015em;
+    }
+    .sec-intro {
+      color: var(--muted);
+      font-size: 16px;
+      margin: 0 0 26px 0;
+    }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: var(--surface-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    /* Clean interactive card */
+    .canvas {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    /* Module 1: 4-step pipeline stepper */
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .step-node {
+      appearance: none;
+      text-align: left;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 14px 12px 14px;
+      cursor: pointer;
+      transition: all var(--ease);
+      color: var(--ink);
+    }
+    .step-node:hover { border-color: var(--gold-border); transform: translateY(-1px); }
+    .step-node.active {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+    }
+    .step-idx {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+    .step-name {
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .step-sub {
+      font-size: 12px;
+      color: var(--dim);
+      margin-top: 2px;
+    }
+
+    .code-panel {
+      background: var(--terminal);
+      color: #e5e7eb;
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      overflow-x: auto;
+      position: relative;
+      margin-top: 14px;
+    }
+    .code-panel code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      white-space: pre;
+      display: block;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      font-size: 11.5px;
+      padding: 4px 9px;
+      cursor: pointer;
+      transition: background var(--ease);
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    /* Module 2: Four Cornerstones Pill Switcher */
+    .pillar-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+    .pill-tab {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    .pill-tab:hover { color: var(--ink); border-color: var(--border-strong); }
+    .pill-tab.active {
+      background: var(--ink);
+      color: var(--bg);
+      border-color: var(--ink);
+    }
+
+    .pillar-pane { display: none; }
+    .pillar-pane.active { display: block; animation: fadeUp 180ms ease; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Clean minimalist table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      margin: 12px 0 4px 0;
+    }
+    th {
+      text-align: left;
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--dim);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    td {
+      padding: 11px 10px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .tag-gold { background: var(--gold-soft); color: var(--gold); }
+    .tag-green { background: var(--green-soft); color: var(--green); }
+    .tag-red { background: var(--red-soft); color: var(--red); }
+    .tag-blue { background: var(--blue-soft); color: var(--blue); }
+
+    /* Sleek Prompt Studio */
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+    .chip-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dim);
+      margin-right: 4px;
+    }
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    .chip.on {
+      background: var(--gold-soft);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .prompt-preview {
+      background: var(--terminal);
+      color: #e2e8f0;
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.62;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .p-sec {
+      display: block;
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    .p-src  { background: rgba(56, 189, 248, 0.12); border-left: 3px solid #38bdf8; color: #bae6fd; }
+    .p-news { background: rgba(251, 191, 36, 0.12); border-left: 3px solid #fbbf24; color: #fde68a; }
+    .p-priv { background: rgba(248, 113, 113, 0.14); border-left: 3px solid #f87171; color: #fecaca; }
+
+    /* Collapsible deep-dive drawers */
+    details {
+      margin-top: 16px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--gold);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "▸"; transition: transform var(--ease); display: inline-block; }
+    details[open] summary::before { transform: rotate(90deg); }
+    .drawer-body {
+      margin-top: 12px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    /* Module 3: Data Shelf */
+    .shelf-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .shelf-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      transition: border-color var(--ease);
+    }
+    .shelf-card:hover { border-color: var(--gold-border); }
+    .shelf-card h3 {
+      font-size: 15px;
+      margin: 0 0 6px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .shelf-card p { font-size: 13.8px; color: var(--muted); margin: 0; line-height: 1.58; }
+
+    /* Module 4: Authentic Terminal Window */
+    .term-window {
+      background: var(--terminal);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 14px;
+    }
+    .term-bar {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-r { background: #ff5f56; }
+    .dot-y { background: #ffbd2e; }
+    .dot-g { background: #27c93f; }
+    .term-title {
+      margin-left: 8px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #8b95a5;
+    }
+    .term-body {
+      padding: 18px 20px;
+      font-family: var(--font-mono);
+      font-size: 12.4px;
+      line-height: 1.58;
+      color: #e2e8f0;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; gap: 24px; padding: 28px 18px 64px 18px; }
+      aside.rail { display: none; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+      .shelf-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page {
+        size: Letter;
+        margin: 0.65in 0.65in 0.8in 0.65in;
+        @bottom-left {
+          content: "Agora: Architecture and Engineering of a Multi-Agent Pi Studio (v2.0)";
+          font-size: 8.5pt; color: #6b7280; border-top: 0.5pt solid #d8dee9; padding-top: 6pt; vertical-align: top;
+        }
+        @bottom-right {
+          content: "Page " counter(page) " of " counter(pages);
+          font-size: 8.5pt; color: #4b5563; border-top: 0.5pt solid #d8dee9; padding-top: 6pt; vertical-align: top;
+        }
+      }
+      #progress, .topbar, aside.rail, .copy-btn, .chip-row, .pillar-tabs, .stepper { display: none !important; }
+      body { background: #fff; color: #111; font-size: 10.5pt; }
+      .shell { display: block; padding: 0; max-width: none; }
+      .pillar-pane { display: block !important; margin-bottom: 20px; }
+      .canvas { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div id="progress"></div>
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot"></span><span>Agora Technical Paper · v2.0</span></div>
+    <div class="controls">
+      <div class="seg-group" role="group" aria-label="Theme">
+        <button class="seg-btn active" data-theme-set="light" type="button">Light</button>
+        <button class="seg-btn" data-theme-set="dark" type="button">Dark</button>
+        <button class="seg-btn" data-theme-set="ink" type="button">Ink</button>
+      </div>
+      <a class="link-btn" href="agora-technical-paper.zh.html">中文</a>
+      <a class="link-btn" href="agora-technical-paper.pdf" target="_blank">PDF</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="rail" aria-label="Chapters">
+      <div class="rail-label">Chapters</div>
+      <nav id="toc">
+        <a href="#workflow">01 · Workflow</a>
+        <a href="#cornerstones">02 · Four Cornerstones</a>
+        <a href="#data">03 · Data &amp; Voices</a>
+        <a href="#tui">04 · Terminal UI</a>
+        <a href="#studio">05 · Autonomous Studio</a>
+        <a href="#docs">06 · Docs &amp; Tests</a>
+      </nav>
+    </aside>
+
+    <article>
+      <div class="hero">
+        <div class="eyebrow">Architecture White Paper · v2.0 · December 2026</div>
+        <h1>Agora: Multi-Agent Pi Studio</h1>
+        <p class="lede">
+          One long-lived Host Pi Agent with a governed 5-tool studio belt. Stateless Speaker subagents with 2 strictly read-only tools. Zero-tool utility evaluators, cached MLX voice cloning, and goal-driven Autonomous Studio production.
+        </p>
+        <div class="metrics">
+          <div class="metric"><div class="metric-val">6 + Studio</div><div class="metric-lbl">Formats &amp; autonomous mode</div></div>
+          <div class="metric"><div class="metric-val">5 / 2 / 0</div><div class="metric-lbl">Host / Speaker / Eval tools</div></div>
+          <div class="metric"><div class="metric-val">33</div><div class="metric-lbl">System prompts in prompts/</div></div>
+          <div class="metric"><div class="metric-val">245</div><div class="metric-lbl">Automated tests</div></div>
+        </div>
+      </div>
+
+      <!-- SECTION 1 -->
+      <section id="workflow">
+        <span class="sec-num">01 / EXECUTION WORKFLOW</span>
+        <h2>From <code>just</code> to governed subagents</h2>
+        <p class="sec-intro">
+          Agora separates orchestration from generation across OS process boundaries. Select any stage below to inspect how control flows from <code>justfile</code> into the 5-tool Host Pi session, read-only Speaker subagents, cached MLX voice synthesis, resumable courses, and Autonomous Studio runs.
+        </p>
+
+        <div class="canvas">
+          <div class="stepper" role="tablist">
+            <button class="step-node active" data-step="0" type="button">
+              <div class="step-idx">STEP 01</div>
+              <div class="step-name">justfile</div>
+              <div class="step-sub">Validate &amp; exec pi</div>
+            </button>
+            <button class="step-node" data-step="1" type="button">
+              <div class="step-idx">STEP 02</div>
+              <div class="step-name">Host Pi</div>
+              <div class="step-sub">5-tool studio belt</div>
+            </button>
+            <button class="step-node" data-step="2" type="button">
+              <div class="step-idx">STEP 03</div>
+              <div class="step-name">Subagent</div>
+              <div class="step-sub">Read-only stdin turn</div>
+            </button>
+            <button class="step-node" data-step="3" type="button">
+              <div class="step-idx">STEP 04</div>
+              <div class="step-name">Voice &amp; RPC</div>
+              <div class="step-sub">Prewarm, courses, studio</div>
+            </button>
+          </div>
+
+          <div id="step-title" style="font-weight:700;font-size:15.5px;margin-bottom:6px;"></div>
+          <p id="step-desc" style="font-size:14.5px;color:var(--muted);margin:0;"></p>
+          <div class="code-panel">
+            <button class="copy-btn" id="copy-step" type="button">Copy</button>
+            <code id="step-code"></code>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 2 -->
+      <section id="cornerstones">
+        <span class="sec-num">02 / FOUR CORNERSTONES OF A PI AGENT</span>
+        <h2>Model, Prompt, Context, and Tools</h2>
+        <p class="sec-intro">
+          Every Pi process in Agora is governed by four explicit contracts. Switch pillars below to inspect model precedence, simulate dynamic user prompt construction, review context hygiene, or audit v2.0 tool governance.
+        </p>
+
+        <div class="canvas">
+          <div class="pillar-tabs" role="tablist">
+            <button class="pill-tab active" data-pillar="prompt" type="button">Prompt Studio</button>
+            <button class="pill-tab" data-pillar="model" type="button">Model Precedence</button>
+            <button class="pill-tab" data-pillar="context" type="button">Context Hygiene</button>
+            <button class="pill-tab" data-pillar="tools" type="button">Tool Governance</button>
+          </div>
+
+          <!-- PILLAR: PROMPT -->
+          <div class="pillar-pane active" data-pane="prompt">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 16px 0;">
+              All <strong>33 files</strong> in <code>prompts/</code> are cross-turn invariant <strong>system prompts</strong> (maximizing Prompt Caching and isolating untrusted data). On every turn, <code>index.ts</code> performs <strong>Context Materialization</strong>—serializing public transcript, sources, and state alongside the active question into the LLM wire <code>user</code> slot via <code>proc.stdin.end(message)</code>.
+            </p>
+
+            <div class="chip-row" id="fmt-chips">
+              <span class="chip-label">Format</span>
+              <button class="chip on" data-fmt="learn" type="button">learn</button>
+              <button class="chip" data-fmt="debate" type="button">debate</button>
+              <button class="chip" data-fmt="podcast" type="button">podcast</button>
+              <button class="chip" data-fmt="boardroom" type="button">boardroom</button>
+              <button class="chip" data-fmt="pitch" type="button">pitch</button>
+              <button class="chip" data-fmt="salon" type="button">salon</button>
+            </div>
+            <div class="chip-row" id="toggle-chips">
+              <span class="chip-label">Inject</span>
+              <button class="chip on" data-opt="sources" type="button">[S1..Sn] Sources</button>
+              <button class="chip on" data-opt="news" type="button">Breaking News</button>
+              <button class="chip on" data-opt="priv" type="button">Isolated Private Objective</button>
+            </div>
+
+            <div class="prompt-preview" id="prompt-live"></div>
+
+            <details>
+              <summary>System prompt layering rules (33 prompts in prompts/)</summary>
+              <div class="drawer-body">
+                <ul>
+                  <li><strong>Host:</strong> <code>prompts/&lt;format&gt;-host.md</code> as base; non-Sorkin hosts append <code>buildHostAppendPrompt()</code> (<code>prompts/hosts/&lt;id&gt;.md</code> or speaker persona).</li>
+                  <li><strong>Speakers:</strong> <code>SPEAKERS[id].promptText ?? prompts/&lt;id&gt;.md</code> as base; <code>podcast</code>, <code>pitch</code>, <code>learn</code>, and <code>salon</code> append their format guest overlay (<code>prompts/&lt;format&gt;-guest.md</code>).</li>
+                  <li><strong>8 Background Utility Subagents:</strong> <code>judge.md</code>, <code>factchecker.md</code>, <code>study-notes.md</code>, <code>course-planner.md</code>, <code>producer.md</code>, <code>goal-critic.md</code>, <code>researcher.md</code>, and <code>publisher.md</code> (assembled uniformly via <code>utility-runner.ts</code>).</li>
+                </ul>
+              </div>
+            </details>
+            <details>
+              <summary>Expert Rules: What Belongs in system (Prompt Caching) vs. Other Roles (Anti-Injection)</summary>
+              <div class="drawer-body">
+                <ul>
+                  <li><strong>Put in <code>system</code>:</strong> Cross-turn invariant persona, format rules, JSON schemas, and trust-boundary declarations. A stable prefix preserves <strong>Prompt Caching</strong> hits and reduces TTFT and input token costs.</li>
+                  <li><strong>Never put in <code>system</code>:</strong> Per-turn growing transcripts, external PDF/web text, other panelists' speeches, or breaking news. Interpolating them into <code>system</code> thrashes prefix cache every turn and elevates untrusted text to root instruction authority (<strong>Indirect Prompt Injection</strong> risk).</li>
+                  <li><strong>Implemented hardening (ADR-0001):</strong> Role-isolated private objectives (<code>&lt;private_objective&gt;</code>) and <code>SPEAKER_TRUST_BOUNDARY_PROMPT</code> now ship via <code>buildSpeakerSystemAppend()</code> in <code>--append-system-prompt</code> (<code>system</code> slot), and all 6 format builders wrap <code>user</code> payloads in explicit XML tags (<code>&lt;session_state&gt;</code>, <code>&lt;transcript&gt;</code>, <code>&lt;sources&gt;</code>, <code>&lt;breaking_news&gt;</code>, <code>&lt;current_question&gt;</code>).</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+
+          <!-- PILLAR: MODEL -->
+          <div class="pillar-pane" data-pane="model">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 12px 0;">
+              Heterogeneous model families reduce stylistic convergence across panelists. Resolution follows a strict override chain.
+            </p>
+            <table>
+              <thead>
+                <tr><th>Role</th><th>Default Model</th><th>Thinking</th><th>Override Chain</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Host (4 + speaker-as-host)</strong></td>
+                  <td><code>openai-codex/gpt-6.3-astra</code></td>
+                  <td><code>medium</code></td>
+                  <td><code>moderator_model</code> / <code>AGORA_MODERATOR_MODEL</code> (blocked from <code>AGORA_MODELS</code>)</td>
+                </tr>
+                <tr>
+                  <td><strong>Built-in Speakers (13)</strong></td>
+                  <td>6× <code>deepseek-flash</code> · 7× <code>gpt-6.3-astra</code></td>
+                  <td><code>medium</code></td>
+                  <td><code>BUILTIN_SPEAKERS</code> → <code>personas.json</code> → <code>AGORA_MODELS</code></td>
+                </tr>
+                <tr>
+                  <td><strong>Custom &amp; Inline Personas</strong></td>
+                  <td><code>deepseek/deepseek-flash</code></td>
+                  <td><code>medium</code></td>
+                  <td>JSON / <code>StudioPlan.inlinePersonas</code> → <code>AGORA_MODELS</code></td>
+                </tr>
+                <tr>
+                  <td><strong>8 Background Utility Subagents</strong><br/><span style="font-size:12.5px;color:var(--dim)">judge · factcheck · study · course · producer · critic · researcher · publisher</span></td>
+                  <td><code>openai-codex/gpt-6.3-astra</code></td>
+                  <td><code>medium</code></td>
+                  <td>Unified in <code>utility-runner.ts</code>: <code>options.model / thinking</code> → <code>AGORA_UTILITY_MODEL / AGORA_UTILITY_THINKING</code> → <code>DEFAULT_UTILITY_MODEL</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- PILLAR: CONTEXT -->
+          <div class="pillar-pane" data-pane="context">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 14px 0;">
+              LLM wire protocols have <strong>no dedicated <code>context</code> role</strong>—only <code>system</code>, <code>user</code>, <code>assistant</code>, and <code>tool</code>. Agora maps each context artifact to the wire slot matching its stability and trust level while keeping windows compact:
+            </p>
+            <table>
+              <thead>
+                <tr><th>Wire Slot / Mechanism</th><th>Where</th><th>Context Carried &amp; Window Effect</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong><code>system</code> · Compact <code>AGENTS.md</code></strong></td><td>Repo root</td><td>Auto-loaded by Pi even with <code>--no-extensions --no-skills</code>; kept concise and invariant to preserve Prompt Cache hits.</td></tr>
+                <tr><td><strong><code>user</code> · Stateless Materialization</strong></td><td><code>run.ts</code> / <code>utility-runner.ts</code> (<code>--no-session</code>)</td><td>Pipes 3rd-person transcript, stage state, breaking news, and current question via <code>stdin</code>; prevents multi-party role confusion, zero noise accumulation, and protects <code>system</code> cache.</td></tr>
+                <tr><td><strong><code>assistant</code> · Branch Restoration</strong></td><td><code>index.ts</code> (<code>restore()</code>)</td><td>Holds only the Host's own turns and tool calls; replays <code>sessionManager.getBranch()</code> on reload or <code>/tree</code>.</td></tr>
+                <tr><td><strong><code>tool</code> · BM25 + CJK Index</strong></td><td><code>sources.ts</code>, <code>source-index.ts</code></td><td>Hard ingestion caps (<code>3,000</code> chars/chunk, <code>24,000</code> total) plus on-demand BM25 + CJK bigram retrieval into the lower-authority <code>tool</code> slot.</td></tr>
+                <tr><td><strong>Whiteboard &amp; courses</strong></td><td><code>whiteboard.ts</code>, <code>course.ts</code></td><td><code>W1..Wn</code> structured ledger + <code>buildPriorContext()</code> compact episode briefs via <code>AGORA_PRIOR_CONTEXT</code>.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- PILLAR: TOOLS -->
+          <div class="pillar-pane" data-pane="tools">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 14px 0;">
+              Agora enforces a tiered least-privilege tool architecture. Every built-in Pi coding tool (<code>read</code>, <code>write</code>, <code>edit</code>, <code>bash</code>, <code>grep</code>, <code>find</code>, <code>ls</code>), MCP server, skill, and prompt template remains stripped at spawn time.
+            </p>
+            <table>
+              <thead>
+                <tr><th>Agent Class</th><th>Active Tools</th><th>Isolation Flags &amp; Capabilities</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>Interactive &amp; RPC Host</strong></td>
+                  <td><span class="tag tag-gold">5 Host tools</span></td>
+                  <td><code>--no-extensions --extension extensions/agora/index.ts --tools speak,search_source,stage_control,whiteboard,verify_claim</code><br/>Floor control (<code>grant_rebuttal</code> max 2, <code>call_straw_poll</code>, <code>inject_pivot</code>, <code>conclude</code>), BM25 search, <code>W1..Wn</code> whiteboard, active mid-turn <code>verify_claim</code> via <code>currentSessionRound</code>.</td>
+                </tr>
+                <tr>
+                  <td><strong>Speaker Subagents</strong></td>
+                  <td><span class="tag tag-blue">2 read-only tools</span></td>
+                  <td><code>--no-extensions --extension extensions/agora/speaker-tools.ts --tools calc[,lookup_source]</code><br/><code>calc</code> (safe recursive-descent parser in <code>calc.ts</code>, zero <code>eval</code>) and <code>lookup_source</code> (reads <code>AGORA_SOURCE_INDEX</code>). Cannot mutate stage or spawn subagents.</td>
+                </tr>
+                <tr>
+                  <td><strong>Utility Evaluators (8)</strong></td>
+                  <td><span class="tag tag-red">none (--no-tools)</span></td>
+                  <td><code>judge</code>, <code>factcheck</code>, <code>study</code>, <code>course</code>, <code>producer</code>, <code>critic</code>, <code>researcher</code>, <code>publisher</code> run with <code>-p --mode json --no-session --no-extensions --no-tools</code>.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 3 -->
+      <section id="data">
+        <span class="sec-num">03 / DATA &amp; VOICES</span>
+        <h2>Voice prep, embedding cache, and structured artifacts</h2>
+        <p class="sec-intro">
+          Local voice synthesis and run artifacts are cleanly separated from version-controlled templates and configuration files.
+        </p>
+
+        <div class="shelf-grid">
+          <div class="shelf-card">
+            <h3>Voice Prep &amp; Cache <span class="tag tag-gold">voices/</span></h3>
+            <p><code>scripts/voice-prep.py</code> (<code>just voice-prep &lt;input&gt; &lt;slot&gt;</code>) outputs mono 24 kHz WAV via FFmpeg + <code>mlx_whisper</code> <code>.txt</code>. <code>qwen.py</code> caches speaker embeddings in <code>_EMBEDDING_CACHE</code> keyed by <code>(wav_path, mtime_ns, size)</code> and handles <code>warmup</code> requests sent by <code>VoicePlayer.prewarm(slots)</code> on <code>session_start</code>.</p>
+          </div>
+          <div class="shelf-card">
+            <h3>Persona Library <span class="tag tag-green">personas.json</span></h3>
+            <p>4 dedicated hosts (<code>sorkin</code>, <code>dwarkesh</code>, <code>fridman</code>, <code>rogan</code>), 13 built-in speakers, plus custom JSON personas (<code>personas.example.json</code>) and Autonomous Studio <code>inlinePersonas</code> with host-collision guards.</p>
+          </div>
+          <div class="shelf-card">
+            <h3>BM25 Source Index <span class="tag tag-blue">[S1..Sn]</span></h3>
+            <p><code>sources.ts</code> ingests local files, recursive directories, PDFs, and web URLs; <code>source-index.ts</code> indexes chunks with BM25 + CJK bigrams for Host <code>search_source</code> and Speaker <code>lookup_source</code> (<code>AGORA_SOURCE_INDEX</code>).</p>
+          </div>
+          <div class="shelf-card">
+            <h3>Manifests &amp; Resumability <span class="tag tag-red">episodes/ · courses/</span></h3>
+            <p><code>episode.ts</code> writes <code>transcript.md</code> (including <code>W1..Wn</code> whiteboard appendix), <code>meta.json</code> run manifests, and <code>episode.mp3</code>. <code>course.ts</code> tracks per-episode progress for <code>just course-resume &lt;dir&gt;</code> (<code>run-course.ts --resume</code>).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4 -->
+      <section id="tui">
+        <span class="sec-num">04 / TERMINAL USER INTERFACE</span>
+        <h2>24-bit RGB TUI &amp; live telemetry HUD</h2>
+        <p class="sec-intro">
+          <code>extensions/agora/render.ts</code> renders rounded RGB cards, CJK-aware line wrapping, streaming block cursors (<code>▌</code>), and a persistent dot-matrix progress bar now enriched with a live <code>SessionTelemetrySummary</code> HUD (tokens, latency, and cost). Preview all six formats below.
+        </p>
+
+        <div class="canvas">
+          <div class="chip-row" id="tui-chips">
+            <button class="chip on" data-tui="debate" type="button">debate</button>
+            <button class="chip" data-tui="podcast" type="button">podcast</button>
+            <button class="chip" data-tui="boardroom" type="button">boardroom</button>
+            <button class="chip" data-tui="pitch" type="button">pitch</button>
+            <button class="chip" data-tui="learn" type="button">learn</button>
+            <button class="chip" data-tui="salon" type="button">salon</button>
+          </div>
+
+          <div class="term-window">
+            <div class="term-bar">
+              <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+              <span class="term-title" id="term-caption">pi — agora (debate)</span>
+            </div>
+            <div class="term-body" id="tui-screen"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5 -->
+      <section id="studio">
+        <span class="sec-num">05 / AUTONOMOUS STUDIO</span>
+        <h2>Goal-driven planning, convergence, and publishing</h2>
+        <p class="sec-intro">
+          <code>just studio "&lt;goal&gt;"</code> and <code>just studio-plan "&lt;goal&gt;"</code> (<code>scripts/run-studio.ts</code>) turn a single high-level objective into a researched, convergence-controlled multi-agent production under gitignored <code>studio/&lt;ts&gt;-&lt;slug&gt;/</code>.
+        </p>
+
+        <div class="canvas">
+          <table>
+            <thead>
+              <tr><th>Stage</th><th>Module &amp; Prompt</th><th>Contract &amp; Output</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>1. Producer</strong></td>
+                <td><code>extensions/agora/producer.ts</code><br/><code>prompts/producer.md</code></td>
+                <td>Generates validated <code>StudioPlan</code> JSON: <code>format</code>, <code>host</code>, <code>cast</code> / <code>inlinePersonas</code>, <code>scenario</code>, <code>exitCriteria</code>, and <code>deliverableType</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>2. Pre-Show Researcher</strong></td>
+                <td><code>extensions/agora/research-publish.ts</code><br/><code>prompts/researcher.md</code></td>
+                <td>Synthesizes <code>ResearchDossier</code> and writes <code>AGORA_SOURCE_INDEX</code> so Host (<code>search_source</code>) and Speakers (<code>lookup_source</code>) ground claims in evidence.</td>
+              </tr>
+              <tr>
+                <td><strong>3. Convergence Critic</strong></td>
+                <td><code>extensions/agora/critic.ts</code><br/><code>prompts/goal-critic.md</code></td>
+                <td>Runs at round boundaries when <code>AGORA_CONVERGENCE=on</code>; auto-concludes via <code>stageController.conclude()</code> when exit criteria converge (<code>confidence &gt;= 0.7</code>) or <code>round &gt;= maxRounds</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>4. Post-Show Publisher</strong></td>
+                <td><code>extensions/agora/research-publish.ts</code><br/><code>prompts/publisher.md</code></td>
+                <td>Publishes goal-matched deliverables: <code>decision-memo.md</code>, <code>diligence-qa.md</code>, <code>flashcards.md</code>, or <code>synthesis-brief.md</code>.</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="code-panel">
+            <button class="copy-btn" id="copy-studio" type="button">Copy</button>
+            <code id="studio-code"># Plan only (inspect StudioPlan before running)
+just studio-plan "Evaluate migrating our inference cluster from A100 to B200"
+
+# Full autonomous run: Producer -> Researcher -> RPC (AGORA_CONVERGENCE=on) -> Publisher
+just studio "Evaluate migrating our inference cluster from A100 to B200"</code>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 6 -->
+      <section id="docs">
+        <span class="sec-num">06 / DOCUMENTATION &amp; VERIFICATION</span>
+        <h2>Docs map and 245 automated tests</h2>
+        <div class="canvas">
+          <table>
+            <thead>
+              <tr><th>Artifact</th><th>Path</th><th>Purpose</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>User Manual</strong></td><td><code>README.md</code></td><td>Setup, all 6 formats, resumable courses, Autonomous Studio, switchable hosts, scenarios, and <code>voice-prep</code> + Qwen3-TTS guide.</td></tr>
+              <tr><td><strong>Agent Contract</strong></td><td><code>AGENTS.md</code></td><td>Compact workspace rules auto-loaded by Pi into every host and subagent context.</td></tr>
+              <tr><td><strong>Handoff</strong></td><td><code>HANDOFF.md</code></td><td>Module-to-verification map across <code>extensions/agora/</code>, <code>prompts/</code>, and <code>scripts/</code>.</td></tr>
+              <tr><td><strong>Playbook</strong></td><td><code>playbook.html</code></td><td>Bilingual interactive command builder and JSON schema reference.</td></tr>
+              <tr><td><strong>Prompt &amp; Context Guide</strong></td><td><code>docs/agentic-engineering/prompt-context-engineering.md</code></td><td>Deep-dive guide on Prompt vs. Context boundaries, 4-role wire slots, Prompt Caching, and Indirect Prompt Injection defense.</td></tr>
+              <tr><td><strong>ADR-0001</strong></td><td><code>docs/adr/0001-speaker-context-slot-and-xml-boundaries.md</code></td><td>Architecture Decision Record for moving <code>private_objective</code> into <code>system</code> and adding XML data/instruction boundaries.</td></tr>
+              <tr><td><strong>White Paper</strong></td><td><code>docs/technical-paper/</code></td><td>Bilingual v2.0 Markdown, interactive HTML, and paginated PDF editions.</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size:13.5px;color:var(--muted);margin:14px 0 0 0;">
+            <strong>Verification:</strong> <code>just test</code> runs <strong>245 automated tests</strong> offline — <strong>229 Bun/TypeScript tests across 21 files</strong> (covering state machines, 5 Host tools, 2 read-only Speaker tools, BM25 + CJK indexing, stage controller, whiteboard, unified <code>utility-runner.ts</code>, ADR-0001 <code>speaker-context.test.ts</code>, active fact-check, telemetry HUD, <code>meta.json</code>, human-readable episode folders, resumable courses, and Autonomous Studio) + <strong>16 Python tests</strong> (9 in <code>tests/test_qwen.py</code> + 7 in <code>tests/test_voice_prep.py</code>).
+          </p>
+        </div>
+      </section>
+    </article>
+  </div>
+
+  <script>
+    // Theme switcher (Light / Dark / Ink)
+    const root = document.documentElement;
+    const themeBtns = document.querySelectorAll("[data-theme-set]");
+    function setTheme(t) {
+      root.setAttribute("data-theme", t);
+      localStorage.setItem("agora-paper-theme", t);
+      themeBtns.forEach(b => b.classList.toggle("active", b.dataset.themeSet === t));
+    }
+    setTheme(localStorage.getItem("agora-paper-theme") || "light");
+    themeBtns.forEach(b => b.addEventListener("click", () => setTheme(b.dataset.themeSet)));
+
+    // Reading progress & TOC scroll-spy
+    const bar = document.getElementById("progress");
+    const links = Array.from(document.querySelectorAll("#toc a"));
+    const secs = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+    function onScroll() {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = max > 0 ? `${Math.min(100, (window.scrollY / max) * 100)}%` : "0%";
+      let cur = secs[0]?.id;
+      for (const s of secs) if (s.getBoundingClientRect().top <= 130) cur = s.id;
+      links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === `#${cur}`));
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    // Module 1: Stepper
+    const STEPS = [
+      {
+        title: "01 · CLI Launcher (justfile)",
+        desc: "Validates voice, record, judge, factcheck, and learning flags, resolves any non-Sorkin host append prompt via Bun, and replaces itself with exec pi locked to the 5 governed Host tools.",
+        code: `AGORA_FORMAT=debate exec pi \\
+  --no-extensions --extension extensions/agora/index.ts \\
+  --no-skills --no-prompt-templates --no-mcp \\
+  --tools speak,search_source,stage_control,whiteboard,verify_claim \\
+  --model "openai-codex/gpt-6.3-astra" --thinking medium \\
+  --system-prompt prompts/moderator.md \\
+  "/debate 3 Should frontier AI models be open weights?"`
+      },
+      {
+        title: "02 · Host Pi Session & 5-Tool Studio Belt",
+        desc: "On session_start, prewarms MLX voice embeddings via VoicePlayer.prewarm(slots). Registers the format command + 8 live commands and exposes 5 tools: speak, search_source (BM25 + CJK), stage_control (rebuttals capped at 2, straw poll, pivot, conclude), whiteboard (W1..Wn), and active mid-turn verify_claim.",
+        code: `// extensions/agora/index.ts
+pi.sendMessage({ customType: START, content: startPrompt, display: true }, { triggerTurn: true });
+// Host LLM orchestrates with 5 tools:
+//   speak({ speaker, question })
+//   search_source({ query, topK }) | stage_control({ action })
+//   whiteboard({ action, ... })    | verify_claim({ claim, speaker })`
+      },
+      {
+        title: "03 · Read-Only Speaker Subagents & Zero-Tool Evaluators",
+        desc: "Each speaker turn spawns a stateless Pi process with extensions/agora/speaker-tools.ts granting only 2 read-only tools: calc (safe recursive-descent parser, zero eval) and lookup_source (reads AGORA_SOURCE_INDEX). All 8 utility evaluators (judge, factcheck, study, course, producer, critic, researcher, publisher) run with --no-tools.",
+        code: `pi -p --mode json --no-session \\
+  --no-extensions --extension extensions/agora/speaker-tools.ts \\
+  --no-skills --no-prompt-templates --no-mcp --tools calc,lookup_source \\
+  --model deepseek/deepseek-flash --thinking medium \\
+  --system-prompt prompts/huang.md \\
+  --append-system-prompt prompts/learn-guest.md
+# proc.stdin.end(speakerMessage)`
+      },
+      {
+        title: "04 · Cached MLX Voice, Manifests, Courses & Studio RPC",
+        desc: "qwen.py caches speaker embeddings in _EMBEDDING_CACHE (wav_path, mtime_ns, size) with warmup prewarming; episode.ts writes transcript.md, meta.json, and episode.mp3. scripts/run-course.ts supports --resume <dir>, and scripts/run-studio.ts runs Producer -> Researcher -> Convergence RPC -> Publisher.",
+        code: `just voice-prep raw.mp4 huang          # FFmpeg 24 kHz mono WAV + mlx_whisper .txt
+just course-resume courses/2026-...     # Resumes from first unfinished episode
+just studio "Compare nuclear vs solar for gigawatt AI datacenters"`
+      }
+    ];
+    const stepNodes = document.querySelectorAll(".step-node");
+    const stepTitle = document.getElementById("step-title");
+    const stepDesc = document.getElementById("step-desc");
+    const stepCode = document.getElementById("step-code");
+    const copyBtn = document.getElementById("copy-step");
+
+    function showStep(i) {
+      stepNodes.forEach(n => n.classList.toggle("active", Number(n.dataset.step) === i));
+      stepTitle.textContent = STEPS[i].title;
+      stepDesc.textContent = STEPS[i].desc;
+      stepCode.textContent = STEPS[i].code;
+    }
+    stepNodes.forEach(n => n.addEventListener("click", () => showStep(Number(n.dataset.step))));
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(stepCode.textContent);
+        copyBtn.textContent = "Copied";
+        setTimeout(() => (copyBtn.textContent = "Copy"), 1200);
+      } catch {}
+    });
+    showStep(0);
+
+    const copyStudioBtn = document.getElementById("copy-studio");
+    const studioCode = document.getElementById("studio-code");
+    copyStudioBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(studioCode.textContent);
+        copyStudioBtn.textContent = "Copied";
+        setTimeout(() => (copyStudioBtn.textContent = "Copy"), 1200);
+      } catch {}
+    });
+
+    // Module 2: Cornerstone Pillar Switcher
+    const pillarTabs = document.querySelectorAll(".pill-tab");
+    const pillarPanes = document.querySelectorAll(".pillar-pane");
+    pillarTabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        const key = tab.dataset.pillar;
+        pillarTabs.forEach(t => t.classList.toggle("active", t === tab));
+        pillarPanes.forEach(p => p.classList.toggle("active", p.dataset.pane === key));
+      });
+    });
+
+    // Prompt Studio
+    let curFmt = "learn";
+    const opts = { sources: true, news: true, priv: true };
+    const FMT_BASES = {
+      learn: `学习主题：Reinforcement learning from first principles
+主持人：Andrew Ross Sorkin。嘉宾：Demis Hassabis。
+听众画像：难度：intermediate；风格：socratic；目标时长：30 分钟。
+进度：第 3/8 轮 — 当前阶段「Mechanics」
+
+现在轮到你（Demis Hassabis）：
+[主持人] How does Bellman's equation connect immediate rewards to long-term value?`,
+      debate: `辩题：Emergency AI Chip Export Controls
+主持人：Andrew Ross Sorkin。辩手：Jensen Huang、Dario Amodei、Marco Rubio。
+进度：第 2 轮，共 3 轮
+
+现在轮到你（Jensen Huang）：
+[主持人] Should frontier accelerators carry mandatory hardware location locks?`,
+      podcast: `访谈主题：What happens when computing becomes cheap?
+主持人：Joe Rogan。嘉宾：Jensen Huang。
+进度：第 2/6 问
+
+现在轮到你（Jensen Huang）：
+[主持人] Which industry transforms first when inference drops 100x?`,
+      boardroom: `议题：Should we double next-gen compute capex?
+主席：Andrew Ross Sorkin。与会高管：Jensen Huang、Satya Nadella、Dario Amodei。
+进度：第 2/3 议程（权衡取舍）
+
+现在轮到你（Satya Nadella）：
+[主席] What utilization floor would make you vote against doubling capex?`,
+      pitch: `创业项目：AI-native ERP for mid-market manufacturers
+创始人：Jensen Huang。投资人：Chamath Palihapitiya、Bill Gates。
+阶段：问答第 1 轮
+
+现在轮到你（Chamath Palihapitiya）：
+[主持人] Press the founder on gross margins and SAP switching costs.`,
+      salon: `圆桌主题：How breakthroughs happen across physics, biology, and AI
+主持人：Lex Fridman。沙龙嘉宾：Richard Feynman、Demis Hassabis、Charlie Munger、Jensen Huang。
+进度：第 2/3 轮（思想碰撞）
+
+现在轮到你（Richard Feynman）：
+[主持人] Build on Demis's search-space framing and show where it breaks down.`
+    };
+
+    const promptLive = document.getElementById("prompt-live");
+    function renderPrompt() {
+      let html = `<span>${FMT_BASES[curFmt].replace(/</g, "&lt;")}</span>`;
+      if (opts.sources && curFmt === "learn") {
+        html += `<span class="p-sec p-src">参考资料（sources.ts + source-index.ts · 最多 24,000 字符 · 支持 lookup_source 检索）：\n[S1] Sutton &amp; Barto Ch. 3 — Bellman optimality expresses state value recursively...</span>`;
+      }
+      if (opts.news) {
+        html += `<span class="p-sec p-news">突发进展（activeEvents · 全场共享）：\nDraft Commerce Interim Rule Leaked — 90-day hardware location verification proposed.</span>`;
+      }
+      if (opts.priv) {
+        html += `<span class="p-sec p-priv">私密目标（仅当前 speaker 可见 · 永不写入 transcript.md）：\nProtect global developer ecosystem from blunt bans while supporting predictable licensing.</span>`;
+      }
+      promptLive.innerHTML = html;
+    }
+
+    document.querySelectorAll("#fmt-chips .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        curFmt = c.dataset.fmt;
+        document.querySelectorAll("#fmt-chips .chip").forEach(x => x.classList.toggle("on", x === c));
+        renderPrompt();
+      });
+    });
+    document.querySelectorAll("#toggle-chips .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        opts[c.dataset.opt] = !opts[c.dataset.opt];
+        c.classList.toggle("on", opts[c.dataset.opt]);
+        renderPrompt();
+      });
+    });
+    renderPrompt();
+
+    // Module 4: Authentic Colored TUI Previewer (with SessionTelemetrySummary HUD)
+    const TUI_VIEWS = {
+      debate: `<span style="color:#d6a846">╭─</span> <b>今晚辩题</b> <span style="color:#d6a846">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#d6a846">─╮</span>
+<span style="color:#d6a846">│</span>  <b>Should frontier AI models be open weights?</b>                              <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">│</span>  <span style="color:#97ce54"><b>Jensen Huang</b></span>  <span style="color:#64748b">VS</span>  <span style="color:#ef966d"><b>Dario Amodei</b></span>  ·  <span style="color:#94a3b8">主持人 Andrew Ross Sorkin · 共 3 轮</span>   <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+🎤 <span style="color:#d6a846"><b>Andrew Ross Sorkin</b></span> <span style="color:#64748b">→</span> <span style="color:#97ce54">Jensen Huang</span>
+<span style="color:#d6a846">┃</span>  Jensen, if frontier weights are open to everyone, how do we stop misuse?
+
+<span style="color:#97ce54">╭─</span> 💻 <span style="color:#97ce54"><b>Jensen Huang</b></span> <span style="color:#94a3b8">第 1/3 轮</span> <span style="color:#97ce54">─────────────────────────────</span> <span style="color:#64748b">deepseek-flash</span> <span style="color:#97ce54">─╮</span>
+<span style="color:#97ce54">│</span>  Open research is how the world audits safety faster than any lab...<span style="color:#97ce54">▌</span>    <span style="color:#97ce54">│</span>
+<span style="color:#97ce54">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●</span><span style="color:#ef966d">●</span> <span style="color:#97ce54">●</span><span style="color:#64748b">○</span> <span style="color:#64748b">○○</span>  <b>第 2/3 轮</b>  <span style="color:#64748b">🔊 语音开（/voice 切换） · 4.2k tok · 18.4s · $0.012</span>`,
+      podcast: `<span style="color:#db7e4e">╭─</span> <b>本期播客</b> <span style="color:#db7e4e">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#db7e4e">─╮</span>
+<span style="color:#db7e4e">│</span>  <b>What happens when computing becomes cheap?</b>                              <span style="color:#db7e4e">│</span>
+<span style="color:#db7e4e">│</span>  <span style="color:#94a3b8">嘉宾</span> <span style="color:#97ce54"><b>Jensen Huang</b></span>  ·  <span style="color:#94a3b8">主持人 Joe Rogan · 共 6 个问题</span>                    <span style="color:#db7e4e">│</span>
+<span style="color:#db7e4e">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">╭─</span> 💻 <span style="color:#97ce54"><b>Jensen Huang</b></span> <span style="color:#94a3b8">第 2/6 问</span> <span style="color:#97ce54">─────────────────────────────</span> <span style="color:#64748b">deepseek-flash</span> <span style="color:#97ce54">─╮</span>
+<span style="color:#97ce54">│</span>  Every factory, hospital, and robot becomes a real-time reasoning...<span style="color:#97ce54">▌</span>    <span style="color:#97ce54">│</span>
+<span style="color:#97ce54">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●●</span><span style="color:#64748b">○○○○</span>  <b>第 2/6 问</b>  <span style="color:#64748b">🔊 语音开（/voice 切换） · 2.8k tok · 11.2s · $0.0074</span>`,
+      boardroom: `<span style="color:#d6a846">╭─</span> <b>董事会决策</b> <span style="color:#d6a846">───────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#d6a846">─╮</span>
+<span style="color:#d6a846">│</span>  <b>Should we double next-gen compute capex?</b>                                <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">│</span>  <span style="color:#97ce54"><b>Jensen Huang</b></span> · <span style="color:#63c4d9"><b>Satya Nadella</b></span> · <span style="color:#ef966d"><b>Dario Amodei</b></span> · <span style="color:#94a3b8">共 3 项议程</span>              <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#63c4d9">╭─</span> ☁️ <span style="color:#63c4d9"><b>Satya Nadella</b></span> <span style="color:#94a3b8">第 2/3 议程</span> <span style="color:#63c4d9">──────────────────────────</span> <span style="color:#64748b">gpt-6.3-astra</span> <span style="color:#63c4d9">─╮</span>
+<span style="color:#63c4d9">│</span>  Capital intensity only pays off if utilization stays above 75%...<span style="color:#63c4d9">▌</span>      <span style="color:#63c4d9">│</span>
+<span style="color:#63c4d9">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●</span><span style="color:#63c4d9">●</span><span style="color:#ef966d">●</span> <span style="color:#97ce54">●</span><span style="color:#63c4d9">●</span><span style="color:#64748b">○ ○○○</span>  <b>第 2/3 议程（权衡取舍）</b>  <span style="color:#64748b">🔇 语音关 · 6.5k tok · 24.9s · $0.019</span>`,
+      pitch: `<span style="color:#d6a846">╭─</span> <b>创业路演</b> <span style="color:#d6a846">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#d6a846">─╮</span>
+<span style="color:#d6a846">│</span>  <b>AI-native ERP for mid-market manufacturers</b>                              <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">│</span>  <span style="color:#94a3b8">创始人</span> <span style="color:#97ce54"><b>Jensen Huang</b></span>  ·  <span style="color:#94a3b8">投资人</span> <span style="color:#d7a0dd"><b>Chamath Palihapitiya</b></span> · <span style="color:#51b8bd"><b>Bill Gates</b></span>     <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#d7a0dd">╭─</span> 📈 <span style="color:#d7a0dd"><b>Chamath Palihapitiya</b></span> <span style="color:#94a3b8">问答第 1 轮 · 第 2/4 环节</span> <span style="color:#d7a0dd">──────</span> <span style="color:#64748b">deepseek-flash</span> <span style="color:#d7a0dd">─╮</span>
+<span style="color:#d7a0dd">│</span>  Walk me through net dollar retention once the ERP replaces SAP...<span style="color:#d7a0dd">▌</span>      <span style="color:#d7a0dd">│</span>
+<span style="color:#d7a0dd">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●</span><span style="color:#d7a0dd">●</span><span style="color:#51b8bd">●</span><span style="color:#64748b">○○○○○○</span>  <b>问答第 1/2 轮</b>  <span style="color:#64748b">🔇 语音关 · 3.9k tok · 14.7s · $0.011</span>`,
+      learn: `<span style="color:#5eb3db">╭─</span> <b>本期学习播客</b> <span style="color:#5eb3db">─────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#5eb3db">─╮</span>
+<span style="color:#5eb3db">│</span>  <b>Reinforcement learning from first principles</b>                            <span style="color:#5eb3db">│</span>
+<span style="color:#5eb3db">│</span>  <span style="color:#94a3b8">专家</span> <span style="color:#85a0ff"><b>Demis Hassabis</b></span>  ·  <span style="color:#94a3b8">主持人 Dwarkesh Patel · 共 8 个阶段</span>             <span style="color:#5eb3db">│</span>
+<span style="color:#5eb3db">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#85a0ff">╭─</span> ♟️ <span style="color:#85a0ff"><b>Demis Hassabis</b></span> <span style="color:#94a3b8">Mechanics · 第 3/8 步</span> <span style="color:#85a0ff">───────────────</span> <span style="color:#64748b">gpt-6.3-astra</span> <span style="color:#85a0ff">─╮</span>
+<span style="color:#85a0ff">│</span>  Instead of waiting until the end of the game, you bootstrap value...<span style="color:#85a0ff">▌</span>   <span style="color:#85a0ff">│</span>
+<span style="color:#85a0ff">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#85a0ff">●●●</span><span style="color:#64748b">○○○○○</span>  <b>第 3/8 步 · Mechanics</b>  <span style="color:#64748b">🔊 语音开 · 5.1k tok · 19.6s · $0.015</span>`,
+      salon: `<span style="color:#8a9ad6">╭─</span> <b>圆桌沙龙</b> <span style="color:#8a9ad6">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#8a9ad6">─╮</span>
+<span style="color:#8a9ad6">│</span>  <b>Breakthroughs at the intersection of physics, biology, and AI</b>           <span style="color:#8a9ad6">│</span>
+<span style="color:#8a9ad6">│</span>  <span style="color:#f4b448"><b>Feynman</b></span> · <span style="color:#85a0ff"><b>Hassabis</b></span> · <span style="color:#a894d4"><b>Munger</b></span> · <span style="color:#97ce54"><b>Huang</b></span>  ·  <span style="color:#94a3b8">主持人 Lex Fridman · 共 3 轮</span>    <span style="color:#8a9ad6">│</span>
+<span style="color:#8a9ad6">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#f4b448">╭─</span> ⚛️ <span style="color:#f4b448"><b>Richard Feynman</b></span> <span style="color:#94a3b8">思想碰撞 · 第 2/3 轮</span> <span style="color:#f4b448">───────────────</span> <span style="color:#64748b">gpt-6.3-astra</span> <span style="color:#f4b448">─╮</span>
+<span style="color:#f4b448">│</span>  Building on Demis's point on search spaces—nature doesn't care...<span style="color:#f4b448">▌</span>      <span style="color:#f4b448">│</span>
+<span style="color:#f4b448">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#f4b448">●</span><span style="color:#85a0ff">●</span><span style="color:#a894d4">●</span><span style="color:#97ce54">●</span> <span style="color:#f4b448">●</span><span style="color:#85a0ff">●</span><span style="color:#64748b">○○ ○○○○</span>  <b>第 2/3 轮（思想碰撞）</b>  <span style="color:#64748b">🔊 语音开 · 8.9k tok · 31.4s · $0.026</span>`
+    };
+
+    const tuiScreen = document.getElementById("tui-screen");
+    const termCap = document.getElementById("term-caption");
+    document.querySelectorAll("#tui-chips .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        const f = c.dataset.tui;
+        document.querySelectorAll("#tui-chips .chip").forEach(x => x.classList.toggle("on", x === c));
+        tuiScreen.innerHTML = TUI_VIEWS[f];
+        termCap.textContent = `pi — agora (${f})`;
+      });
+    });
+    tuiScreen.innerHTML = TUI_VIEWS.debate;
+  </script>
+</body>
+</html>

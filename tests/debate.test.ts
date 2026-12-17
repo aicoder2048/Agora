@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import {
 	assertCanSpeak, buildDebaterMessage, currentRound, type Debate, isFinished, nextStep, parseDebateArgs,
-} from "../extensions/debate/debate.ts";
-import type { SpeakerId } from "../extensions/debate/speakers.ts";
+} from "../extensions/agora/debate.ts";
+import type { SpeakerId } from "../extensions/agora/speakers.ts";
 
 const debate = (rounds: number, ...speakers: SpeakerId[]): Debate => ({
 	topic: "关税", rounds,

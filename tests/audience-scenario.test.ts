@@ -7,7 +7,7 @@ import {
 	formatHostHint,
 	formatTranscriptSection,
 	parseAudienceInput,
-} from "../extensions/debate/audience.ts";
+} from "../extensions/agora/audience.ts";
 import {
 	drainRoundEvents,
 	formatBreakingNews,
@@ -16,7 +16,7 @@ import {
 	injectBreakingEvent,
 	loadScenario,
 	type Scenario,
-} from "../extensions/debate/scenario.ts";
+} from "../extensions/agora/scenario.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 

@@ -208,30 +208,72 @@ export function renderSpeech(
 	return lines((width) => card(width, rgb, title, theme.fg("dim", model.split("/")[1] ?? model), text.split("\n")));
 }
 
+export type SessionTelemetrySummary = {
+	turns: number;
+	totalTokens: number;
+	totalCost: number;
+	totalLatencyMs: number;
+};
+
+function formatCompactTokens(tokens: number): string {
+	if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M tok`;
+	if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}k tok`;
+	return `${Math.round(tokens)} tok`;
+}
+
+function formatCompactCost(cost: number): string {
+	return cost < 0.01 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(3)}`;
+}
+
+function telemetrySuffix(telemetry: SessionTelemetrySummary | undefined, theme: Theme): string {
+	if (!telemetry || telemetry.turns <= 0) return "";
+	const parts = [
+		formatCompactTokens(telemetry.totalTokens),
+		`${(telemetry.totalLatencyMs / 1_000).toFixed(1)}s`,
+	];
+	if (telemetry.totalCost > 0) parts.push(formatCompactCost(telemetry.totalCost));
+	return ` ${theme.fg("dim", `· ${parts.join(" · ")}`)}`;
+}
+
 function voiceStatus(voiceOn: boolean, theme: Theme): string {
 	return theme.fg("dim", `${voiceOn ? "🔊 语音开" : "🔇 语音关"}（/voice 切换）`);
 }
 
-export function progressLine(debate: Debate, voiceOn: boolean, theme: Theme): string {
+export function progressLine(
+	debate: Debate,
+	voiceOn: boolean,
+	theme: Theme,
+	telemetry?: SessionTelemetrySummary,
+): string {
 	const dots = Array.from({ length: debate.rounds * SPEAKER_IDS.length }, (_, i) => {
 		const speech = debate.speeches[i];
 		const gap = i > 0 && i % SPEAKER_IDS.length === 0 ? " " : "";
 		return gap + (speech ? paint(SPEAKERS[speech.speaker].rgb, "●") : theme.fg("dim", "○"));
 	}).join("");
 	const status = isFinished(debate) ? "总结" : `第 ${currentRound(debate)}/${debate.rounds} 轮`;
-	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}`;
+	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}${telemetrySuffix(telemetry, theme)}`;
 }
 
-export function podcastProgressLine(podcast: Podcast, voiceOn: boolean, theme: Theme): string {
+export function podcastProgressLine(
+	podcast: Podcast,
+	voiceOn: boolean,
+	theme: Theme,
+	telemetry?: SessionTelemetrySummary,
+): string {
 	const guestRgb = SPEAKERS[podcast.guest].rgb;
 	const dots = Array.from({ length: podcast.turns }, (_, i) =>
 		i < podcast.speeches.length ? paint(guestRgb, "●") : theme.fg("dim", "○"),
 	).join("");
 	const status = isPodcastFinished(podcast) ? "收尾" : `第 ${currentTurn(podcast)}/${podcast.turns} 问`;
-	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}`;
+	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}${telemetrySuffix(telemetry, theme)}`;
 }
 
-export function boardroomProgressLine(boardroom: Boardroom, voiceOn: boolean, theme: Theme): string {
+export function boardroomProgressLine(
+	boardroom: Boardroom,
+	voiceOn: boolean,
+	theme: Theme,
+	telemetry?: SessionTelemetrySummary,
+): string {
 	const castSize = Math.max(1, boardroom.cast.length);
 	const dots = Array.from({ length: boardroom.rounds * castSize }, (_, i) => {
 		const speech = boardroom.speeches[i];
@@ -243,10 +285,15 @@ export function boardroomProgressLine(boardroom: Boardroom, voiceOn: boolean, th
 	const status = isBoardroomFinished(boardroom)
 		? "决议"
 		: `第 ${round}/${boardroom.rounds} 议程（${boardroomAgenda(round, boardroom.rounds)}）`;
-	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}`;
+	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}${telemetrySuffix(telemetry, theme)}`;
 }
 
-export function pitchProgressLine(pitch: Pitch, voiceOn: boolean, theme: Theme): string {
+export function pitchProgressLine(
+	pitch: Pitch,
+	voiceOn: boolean,
+	theme: Theme,
+	telemetry?: SessionTelemetrySummary,
+): string {
 	const investorCount = Math.max(0, pitch.cast.length - 1);
 	const total = pitch.cast.length < 2 ? 0 : 1 + pitch.rounds * (investorCount + 1) + investorCount;
 	const dots = Array.from({ length: total }, (_, i) => {
@@ -263,10 +310,15 @@ export function pitchProgressLine(pitch: Pitch, voiceOn: boolean, theme: Theme):
 		else if (phase === "qa") status = `问答第 ${currentPitchQaRound(pitch)}/${pitch.rounds} 轮`;
 		else status = "最终表决";
 	}
-	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}`;
+	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}${telemetrySuffix(telemetry, theme)}`;
 }
 
-export function learnProgressLine(session: LearnSession, voiceOn: boolean, theme: Theme): string {
+export function learnProgressLine(
+	session: LearnSession,
+	voiceOn: boolean,
+	theme: Theme,
+	telemetry?: SessionTelemetrySummary,
+): string {
 	const guestRgb = SPEAKERS[session.guest]?.rgb ?? MODERATOR.rgb;
 	const dots = Array.from({ length: session.turns }, (_, i) =>
 		i < session.speeches.length ? paint(guestRgb, "●") : theme.fg("dim", "○"),
@@ -275,10 +327,15 @@ export function learnProgressLine(session: LearnSession, voiceOn: boolean, theme
 	const status = isLearnFinished(session)
 		? "总结"
 		: `第 ${currentLearnTurn(session)}/${session.turns} 步 · ${stage.name}`;
-	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}`;
+	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}${telemetrySuffix(telemetry, theme)}`;
 }
 
-export function salonProgressLine(salon: Salon, voiceOn: boolean, theme: Theme): string {
+export function salonProgressLine(
+	salon: Salon,
+	voiceOn: boolean,
+	theme: Theme,
+	telemetry?: SessionTelemetrySummary,
+): string {
 	const castSize = salon.cast.length;
 	const dots = Array.from({ length: salon.rounds * castSize }, (_, i) => {
 		const speech = salon.speeches[i];
@@ -290,5 +347,5 @@ export function salonProgressLine(salon: Salon, voiceOn: boolean, theme: Theme):
 	const status = isSalonFinished(salon)
 		? "总结"
 		: `第 ${round}/${salon.rounds} 轮（${salonPhase(round, salon.rounds)}）`;
-	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}`;
+	return `${dots}  ${theme.bold(status)}  ${voiceStatus(voiceOn, theme)}${telemetrySuffix(telemetry, theme)}`;
 }

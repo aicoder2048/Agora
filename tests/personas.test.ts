@@ -20,7 +20,7 @@ import {
 	resolveHost,
 	SPEAKERS,
 	validatePersona,
-} from "../extensions/debate/speakers.ts";
+} from "../extensions/agora/speakers.ts";
 import { resolveEpisodeGuest } from "../scripts/run-course.ts";
 
 const ROOT = new URL("..", import.meta.url).pathname;
@@ -255,7 +255,7 @@ test("Format 支持 debate、podcast、boardroom、pitch、learn、salon，并�
 			process.execPath,
 			"-e",
 			`
-			import { FORMAT, SPEAKER_IDS, SPEAKERS } from "./extensions/debate/speakers.ts";
+			import { FORMAT, SPEAKER_IDS, SPEAKERS } from "./extensions/agora/speakers.ts";
 			console.log(JSON.stringify({
 				format: FORMAT,
 				ids: SPEAKER_IDS,
@@ -286,7 +286,7 @@ test("Format 支持 debate、podcast、boardroom、pitch、learn、salon，并�
 			process.execPath,
 			"-e",
 			`
-			import { FORMAT, SPEAKER_IDS } from "./extensions/debate/speakers.ts";
+			import { FORMAT, SPEAKER_IDS } from "./extensions/agora/speakers.ts";
 			console.log(JSON.stringify([FORMAT, SPEAKER_IDS.length]));
 			`,
 		],
@@ -309,7 +309,7 @@ test("Format 支持 debate、podcast、boardroom、pitch、learn、salon，并�
 			process.execPath,
 			"-e",
 			`
-			import { FORMAT, SPEAKER_IDS, SPEAKERS } from "./extensions/debate/speakers.ts";
+			import { FORMAT, SPEAKER_IDS, SPEAKERS } from "./extensions/agora/speakers.ts";
 			console.log(JSON.stringify([FORMAT, SPEAKER_IDS, SPEAKERS[SPEAKER_IDS[0]].name]));
 			`,
 		],
@@ -332,7 +332,7 @@ test("Format 支持 debate、podcast、boardroom、pitch、learn、salon，并�
 			process.execPath,
 			"-e",
 			`
-			import { FORMAT, SPEAKER_IDS } from "./extensions/debate/speakers.ts";
+			import { FORMAT, SPEAKER_IDS } from "./extensions/agora/speakers.ts";
 			console.log(JSON.stringify([FORMAT, SPEAKER_IDS.length]));
 			`,
 		],
@@ -353,7 +353,7 @@ test("Format 支持 debate、podcast、boardroom、pitch、learn、salon，并�
 		[
 			process.execPath,
 			"-e",
-			`import "./extensions/debate/speakers.ts";`,
+			`import "./extensions/agora/speakers.ts";`,
 		],
 		{
 			cwd: ROOT,
@@ -426,7 +426,7 @@ test("AGORA_MODELS 环境变量覆盖 SPEAKERS 模型且不修改 BUILTIN_SPEAKE
 			process.execPath,
 			"-e",
 			`
-			import { BUILTIN_SPEAKERS, SPEAKERS } from "./extensions/debate/speakers.ts";
+			import { BUILTIN_SPEAKERS, SPEAKERS } from "./extensions/agora/speakers.ts";
 			console.log(JSON.stringify({
 				active: SPEAKERS.huang.model,
 				builtin: BUILTIN_SPEAKERS.huang.model,
@@ -514,7 +514,7 @@ test("assertHostNotInParticipants 与环境变量 AGORA_HOST 生效并阻止主�
 			process.execPath,
 			"-e",
 			`
-			import { HOST_ID, MODERATOR, SPEAKER_IDS } from "./extensions/debate/speakers.ts";
+			import { HOST_ID, MODERATOR, SPEAKER_IDS } from "./extensions/agora/speakers.ts";
 			console.log(JSON.stringify({
 				hostId: HOST_ID,
 				name: MODERATOR.name,
@@ -546,7 +546,7 @@ test("assertHostNotInParticipants 与环境变量 AGORA_HOST 生效并阻止主�
 		[
 			process.execPath,
 			"-e",
-			`import "./extensions/debate/speakers.ts";`,
+			`import "./extensions/agora/speakers.ts";`,
 		],
 		{
 			cwd: ROOT,
@@ -626,7 +626,7 @@ test("环境变量 AGORA_HOST 支持 dwarkesh、fridman、rogan 内置主持人"
 				process.execPath,
 				"-e",
 				`
-				import { HOST_ID, MODERATOR, buildHostAppendPrompt } from "./extensions/debate/speakers.ts";
+				import { HOST_ID, MODERATOR, buildHostAppendPrompt } from "./extensions/agora/speakers.ts";
 				const append = buildHostAppendPrompt(process.cwd(), MODERATOR);
 				console.log(JSON.stringify({
 					hostId: HOST_ID,

@@ -3,13 +3,13 @@ import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Theme } from "@earendil-works/pi-coding-agent";
-import { AudienceQueue, formatTranscriptSection } from "../extensions/debate/audience.ts";
-import { Episode } from "../extensions/debate/episode.ts";
-import { formatFactCheckMarkdown } from "../extensions/debate/factcheck.ts";
-import { type Boardroom, FORMAT_META, type Pitch, type Salon, salonPhase } from "../extensions/debate/formats.ts";
-import { formatVerdictMarkdown } from "../extensions/debate/judge.ts";
-import { buildStagePlan, type LearnSession } from "../extensions/debate/learn.ts";
-import { loadSpeakers } from "../extensions/debate/speakers.ts";
+import { AudienceQueue, formatTranscriptSection } from "../extensions/agora/audience.ts";
+import { Episode } from "../extensions/agora/episode.ts";
+import { formatFactCheckMarkdown } from "../extensions/agora/factcheck.ts";
+import { type Boardroom, FORMAT_META, type Pitch, type Salon, salonPhase } from "../extensions/agora/formats.ts";
+import { formatVerdictMarkdown } from "../extensions/agora/judge.ts";
+import { buildStagePlan, type LearnSession } from "../extensions/agora/learn.ts";
+import { loadSpeakers } from "../extensions/agora/speakers.ts";
 
 const stripAnsi = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, "");
 
@@ -41,10 +41,12 @@ const {
 	boardroomProgressLine,
 	learnProgressLine,
 	pitchProgressLine,
+	podcastProgressLine,
+	progressLine,
 	renderBanner,
 	renderSpeech,
 	salonProgressLine,
-} = await import("../extensions/debate/render.ts");
+} = await import("../extensions/agora/render.ts");
 
 const mockTheme = {
 	bold: (s: string) => s,
@@ -359,7 +361,7 @@ test("personas.example.json loads feynman, buffett, munger, and jobs cleanly for
 			process.execPath,
 			"-e",
 			`
-			import { FORMAT, SPEAKER_IDS, SPEAKERS } from "./extensions/debate/speakers.ts";
+			import { FORMAT, SPEAKER_IDS, SPEAKERS } from "./extensions/agora/speakers.ts";
 			console.log(JSON.stringify([FORMAT, SPEAKER_IDS, SPEAKERS[SPEAKER_IDS[0]].name]));
 			`,
 		],
@@ -462,7 +464,63 @@ test("renderBanner, renderSpeech, and salonProgressLine render salon format prop
 	expect(finishedProgress).toContain("🔇 语音关");
 });
 
-test("bun build compiles extensions/debate/index.ts cleanly", async () => {
+test("all 6 progress line helpers render optional telemetry suffix while preserving backward compatibility", () => {
+	const telemetryWithCost = { turns: 2, totalTokens: 1400, totalCost: 0.012, totalLatencyMs: 4200 };
+	const telemetryNoCost = { turns: 1, totalTokens: 650, totalCost: 0, totalLatencyMs: 1250 };
+	const emptyTelemetry = { turns: 0, totalTokens: 0, totalCost: 0, totalLatencyMs: 0 };
+
+	const debate = { topic: "AI", rounds: 2, speeches: [{ speaker: "trump", question: "Q1", text: "A1" }] };
+	const podcast = { topic: "AI", guest: "huang", turns: 3, speeches: [{ speaker: "huang", question: "Q1", text: "A1" }] };
+	const boardroom: Boardroom = {
+		topic: "Capex",
+		rounds: 2,
+		cast: ["huang", "nadella"],
+		speeches: [{ speaker: "huang", question: "Q1", text: "A1" }],
+	};
+	const pitch: Pitch = {
+		topic: "AI CFO",
+		rounds: 1,
+		cast: ["zuckerberg", "palihapitiya"],
+		speeches: [{ speaker: "zuckerberg", question: "Q1", text: "A1" }],
+	};
+	const learnSession: LearnSession = {
+		topic: "Attention",
+		guest: "hassabis",
+		turns: 4,
+		stages: buildStagePlan(4),
+		config: { level: "intermediate", duration: 10, style: "socratic" },
+		speeches: [{ speaker: "hassabis", question: "Q1", text: "A1" }],
+	};
+	const salon: Salon = {
+		topic: "Creativity",
+		rounds: 2,
+		cast: ["huang", "hassabis"],
+		speeches: [{ speaker: "huang", question: "Q1", text: "A1" }],
+	};
+
+	// Omitted or 0-turn telemetry produces identical output
+	expect(progressLine(debate, false, mockTheme, emptyTelemetry)).toBe(progressLine(debate, false, mockTheme));
+	expect(podcastProgressLine(podcast, false, mockTheme, emptyTelemetry)).toBe(podcastProgressLine(podcast, false, mockTheme));
+
+	// With turns > 0 and cost > 0
+	for (const rendered of [
+		stripAnsi(progressLine(debate, false, mockTheme, telemetryWithCost)),
+		stripAnsi(podcastProgressLine(podcast, true, mockTheme, telemetryWithCost)),
+		stripAnsi(boardroomProgressLine(boardroom, false, mockTheme, telemetryWithCost)),
+		stripAnsi(pitchProgressLine(pitch, true, mockTheme, telemetryWithCost)),
+		stripAnsi(learnProgressLine(learnSession, true, mockTheme, telemetryWithCost)),
+		stripAnsi(salonProgressLine(salon, false, mockTheme, telemetryWithCost)),
+	]) {
+		expect(rendered).toContain("· 1.4k tok · 4.2s · $0.012");
+	}
+
+	// With turns > 0 and cost === 0 (no $ cost suffix)
+	const noCostRendered = stripAnsi(progressLine(debate, false, mockTheme, telemetryNoCost));
+	expect(noCostRendered).toContain("· 650 tok · 1.3s");
+	expect(noCostRendered).not.toContain("$");
+});
+
+test("bun build compiles extensions/agora/index.ts cleanly", async () => {
 	const outdir = await mkdtemp(join(tmpdir(), "agora-build-"));
 	try {
 		const proc = Bun.spawnSync(
@@ -475,12 +533,57 @@ test("bun build compiles extensions/debate/index.ts cleanly", async () => {
 				"--no-bundle",
 				"--outdir",
 				outdir,
-				"extensions/debate/index.ts",
+				"extensions/agora/index.ts",
 			],
 			{ cwd: new URL("..", import.meta.url).pathname },
 		);
 		expect(proc.exitCode).toBe(0);
 	} finally {
 		await rm(outdir, { recursive: true, force: true });
+	}
+});
+
+test("bun build compiles speaker-tools.ts cleanly", async () => {
+	const outdir = await mkdtemp(join(tmpdir(), "agora-build-st-"));
+	try {
+		const proc = Bun.spawnSync(
+			[
+				process.execPath,
+				"build",
+				"--target=bun",
+				"--external=@earendil-works/*",
+				"--external=typebox",
+				"--no-bundle",
+				"--outdir",
+				outdir,
+				"extensions/agora/speaker-tools.ts",
+			],
+			{ cwd: new URL("..", import.meta.url).pathname },
+		);
+		expect(proc.exitCode).toBe(0);
+	} finally {
+		await rm(outdir, { recursive: true, force: true });
+	}
+});
+
+test("Whiteboard markdown attaches to Episode transcript export", async () => {
+	const { Whiteboard } = await import("../extensions/agora/whiteboard.ts");
+	const root = await mkdtemp(join(tmpdir(), "agora-int-wb-"));
+	try {
+		const wb = new Whiteboard();
+		wb.add("claim", "Open models will win on cost.", "huang");
+		wb.add("question", "Who pays for safety evals?");
+		const episode = new Episode(root, "Open vs closed", 2, ["Andrew Ross Sorkin", "Jensen Huang"], "salon");
+		episode.record("Andrew Ross Sorkin", "Welcome.");
+		const md = wb.formatMarkdown();
+		expect(md).not.toBe("");
+		episode.addSection(md);
+		const dir = await episode.finish();
+		const transcript = await readFile(join(dir, "transcript.md"), "utf8");
+		expect(transcript).toContain("Whiteboard");
+		expect(transcript).toContain("Open models will win on cost.");
+		expect(transcript).toContain("Who pays for safety evals?");
+	} finally {
+		await rm(root, { recursive: true, force: true });
 	}
 });

@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agora v2.0 — 多智能体 Pi 演播室技术白皮书</title>
+  <style>
+    :root {
+      --font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      --font-display: "Songti SC", "STSong", "Noto Serif SC", "Iowan Old Style", Georgia, serif;
+      --font-mono: "SF Mono", ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --ease: 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    [data-theme="light"] {
+      --bg: #fafaf9;
+      --surface: #ffffff;
+      --surface-soft: #f4f4f2;
+      --terminal: #12151c;
+      --border: #e6e5e0;
+      --border-strong: #d2d0c8;
+      --ink: #18181b;
+      --muted: #52525b;
+      --dim: #71717a;
+      --gold: #a67418;
+      --gold-soft: rgba(166, 116, 24, 0.09);
+      --gold-border: rgba(166, 116, 24, 0.32);
+      --green: #15803d;
+      --green-soft: rgba(21, 128, 61, 0.09);
+      --red: #b91c1c;
+      --red-soft: rgba(185, 28, 28, 0.09);
+      --hero-glow: radial-gradient(70% 55% at 50% 0%, rgba(166, 116, 24, 0.08), transparent 75%);
+      --shadow: 0 10px 30px rgba(24, 24, 27, 0.05);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-soft: #171e2c;
+      --terminal: #07090e;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #f1f5f9;
+      --muted: #9aa6ba;
+      --dim: #6b788e;
+      --gold: #d6a846;
+      --gold-soft: rgba(214, 168, 70, 0.13);
+      --gold-border: rgba(214, 168, 70, 0.38);
+      --green: #4ade80;
+      --green-soft: rgba(74, 222, 128, 0.11);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.12);
+      --hero-glow: radial-gradient(70% 55% at 50% 0%, rgba(214, 168, 70, 0.13), transparent 75%);
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+    }
+
+    [data-theme="ink"] {
+      --bg: #efe9dc;
+      --surface: #f7f3e8;
+      --surface-soft: #e7dfd0;
+      --terminal: #191d20;
+      --border: #d4cab7;
+      --border-strong: #bdb19b;
+      --ink: #1c1f21;
+      --muted: #4f5559;
+      --dim: #70777c;
+      --gold: #9e2a22;
+      --gold-soft: rgba(158, 42, 34, 0.10);
+      --gold-border: rgba(158, 42, 34, 0.36);
+      --green: #2d5a4c;
+      --green-soft: rgba(45, 90, 76, 0.11);
+      --red: #9e2a22;
+      --red-soft: rgba(158, 42, 34, 0.11);
+      --hero-glow: radial-gradient(70% 55% at 50% 0%, rgba(158, 42, 34, 0.08), transparent 75%);
+      --shadow: 0 10px 28px rgba(28, 31, 33, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      background-image: var(--hero-glow);
+      background-repeat: no-repeat;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 16px;
+      line-height: 1.75;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color var(--ease), color var(--ease);
+    }
+
+    #progress {
+      position: fixed;
+      top: 0; left: 0;
+      height: 2.5px; width: 0%;
+      background: var(--gold);
+      z-index: 100;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; }
+    .brand-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+
+    .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .link-btn {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-decoration: none;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      transition: all var(--ease);
+    }
+    .link-btn:hover { color: var(--ink); border-color: var(--gold-border); }
+
+    .shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 48px 28px 96px 28px;
+      display: grid;
+      grid-template-columns: 185px minmax(0, 1fr);
+      gap: 56px;
+      align-items: start;
+    }
+
+    aside.rail { position: sticky; top: 84px; font-size: 13px; }
+    .rail-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--dim); margin-bottom: 12px; }
+    .rail nav { display: flex; flex-direction: column; gap: 4px; }
+    .rail a {
+      color: var(--dim);
+      text-decoration: none;
+      padding: 5px 0 5px 12px;
+      border-left: 2px solid transparent;
+      transition: all var(--ease);
+    }
+    .rail a:hover { color: var(--ink); }
+    .rail a.active { color: var(--gold); border-left-color: var(--gold); font-weight: 600; }
+
+    article { max-width: 780px; min-width: 0; }
+
+    .hero { margin-bottom: 56px; }
+    .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 0.1em; color: var(--gold); margin-bottom: 14px; }
+    h1 {
+      font-family: var(--font-display);
+      font-size: clamp(30px, 4vw, 42px);
+      font-weight: 600;
+      line-height: 1.2;
+      margin: 0 0 18px 0;
+    }
+    .lede { font-size: 17.5px; line-height: 1.68; color: var(--muted); margin: 0 0 28px 0; }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+    .metric-val { font-family: var(--font-display); font-size: 24px; font-weight: 600; line-height: 1.2; }
+    .metric-lbl { font-size: 12px; color: var(--dim); margin-top: 2px; }
+
+    section { margin-top: 64px; scroll-margin-top: 84px; }
+    .sec-num { font-family: var(--font-mono); font-size: 12px; color: var(--gold); margin-bottom: 6px; display: block; }
+    h2 { font-family: var(--font-display); font-size: 27px; font-weight: 600; line-height: 1.28; margin: 0 0 14px 0; }
+    .sec-intro { color: var(--muted); font-size: 15.8px; margin: 0 0 26px 0; }
+
+    code {
+      font-family: var(--font-mono);
+      font-size: 0.85em;
+      background: var(--surface-soft);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    .canvas {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+    .step-node {
+      appearance: none;
+      text-align: left;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px;
+      cursor: pointer;
+      transition: all var(--ease);
+      color: var(--ink);
+    }
+    .step-node:hover { border-color: var(--gold-border); transform: translateY(-1px); }
+    .step-node.active { background: var(--gold-soft); border-color: var(--gold); }
+    .step-idx { font-family: var(--font-mono); font-size: 11px; color: var(--gold); font-weight: 700; }
+    .step-name { font-size: 14px; font-weight: 700; margin-top: 4px; }
+    .step-sub { font-size: 12px; color: var(--dim); margin-top: 2px; }
+
+    .code-panel {
+      background: var(--terminal);
+      color: #e5e7eb;
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.6;
+      overflow-x: auto;
+      position: relative;
+      margin-top: 14px;
+    }
+    .code-panel code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      white-space: pre;
+      display: block;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 10px; right: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 6px;
+      font-size: 11.5px;
+      padding: 4px 9px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.16); color: #fff; }
+
+    .pillar-tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 14px;
+    }
+    .pill-tab {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    .pill-tab:hover { color: var(--ink); border-color: var(--border-strong); }
+    .pill-tab.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+    .pillar-pane { display: none; }
+    .pillar-pane.active { display: block; animation: fadeUp 180ms ease; }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 12px 0 4px 0; }
+    th {
+      text-align: left;
+      font-size: 11.5px;
+      letter-spacing: 0.05em;
+      color: var(--dim);
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-strong);
+    }
+    td { padding: 11px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+
+    .tag {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .tag-gold { background: var(--gold-soft); color: var(--gold); }
+    .tag-green { background: var(--green-soft); color: var(--green); }
+    .tag-red { background: var(--red-soft); color: var(--red); }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; }
+    .chip-label { font-size: 12px; font-weight: 600; color: var(--dim); margin-right: 4px; }
+    .chip {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-soft);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 4px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all var(--ease);
+    }
+    .chip.on { background: var(--gold-soft); border-color: var(--gold); color: var(--gold); }
+
+    .prompt-preview {
+      background: var(--terminal);
+      color: #e2e8f0;
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      font-family: var(--font-mono);
+      font-size: 12.2px;
+      line-height: 1.62;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .p-sec { display: block; margin-top: 10px; padding: 8px 12px; border-radius: 6px; }
+    .p-src  { background: rgba(56, 189, 248, 0.12); border-left: 3px solid #38bdf8; color: #bae6fd; }
+    .p-news { background: rgba(251, 191, 36, 0.12); border-left: 3px solid #fbbf24; color: #fde68a; }
+    .p-priv { background: rgba(248, 113, 113, 0.14); border-left: 3px solid #f87171; color: #fecaca; }
+
+    details { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+    summary { cursor: pointer; font-size: 13.5px; font-weight: 600; color: var(--gold); list-style: none; display: flex; align-items: center; gap: 6px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "▸"; transition: transform var(--ease); display: inline-block; }
+    details[open] summary::before { transform: rotate(90deg); }
+    .drawer-body { margin-top: 12px; font-size: 14px; color: var(--muted); }
+
+    .shelf-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .shelf-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      transition: border-color var(--ease);
+    }
+    .shelf-card:hover { border-color: var(--gold-border); }
+    .shelf-card h3 { font-size: 15px; margin: 0 0 6px 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .shelf-card p { font-size: 13.8px; color: var(--muted); margin: 0; line-height: 1.62; }
+
+    .term-window {
+      background: var(--terminal);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      margin-top: 14px;
+    }
+    .term-bar {
+      background: rgba(255, 255, 255, 0.04);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .dot-r { background: #ff5f56; }
+    .dot-y { background: #ffbd2e; }
+    .dot-g { background: #27c93f; }
+    .term-title { margin-left: 8px; font-family: var(--font-mono); font-size: 11.5px; color: #8b95a5; }
+    .term-body {
+      padding: 18px 20px;
+      font-family: var(--font-mono);
+      font-size: 12.4px;
+      line-height: 1.58;
+      color: #e2e8f0;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    @media (max-width: 900px) {
+      .shell { grid-template-columns: 1fr; gap: 24px; padding: 28px 18px 64px 18px; }
+      aside.rail { display: none; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+      .stepper { grid-template-columns: repeat(2, 1fr); }
+      .shelf-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page {
+        size: Letter;
+        margin: 0.65in 0.65in 0.8in 0.65in;
+        @bottom-left {
+          content: "Agora：多智能体 Pi 演播室架构与工程白皮书（v2.0）";
+          font-size: 8.5pt; color: #6b7280; border-top: 0.5pt solid #d8dee9; padding-top: 6pt; vertical-align: top;
+        }
+        @bottom-right {
+          content: "第 " counter(page) " / " counter(pages) " 页";
+          font-size: 8.5pt; color: #4b5563; border-top: 0.5pt solid #d8dee9; padding-top: 6pt; vertical-align: top;
+        }
+      }
+      #progress, .topbar, aside.rail, .copy-btn, .chip-row, .pillar-tabs, .stepper { display: none !important; }
+      body { background: #fff; color: #111; font-size: 10.5pt; }
+      .shell { display: block; padding: 0; max-width: none; }
+      .pillar-pane { display: block !important; margin-bottom: 20px; }
+      .canvas { box-shadow: none; border: 1px solid #ddd; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div id="progress"></div>
+
+  <header class="topbar">
+    <div class="brand"><span class="brand-dot"></span><span>Agora 技术白皮书 v2.0</span></div>
+    <div class="controls">
+      <div class="seg-group" role="group" aria-label="主题切换">
+        <button class="seg-btn active" data-theme-set="light" type="button">浅色</button>
+        <button class="seg-btn" data-theme-set="dark" type="button">深色</button>
+        <button class="seg-btn" data-theme-set="ink" type="button">纸墨</button>
+      </div>
+      <a class="link-btn" href="agora-technical-paper.html">English</a>
+      <a class="link-btn" href="agora-technical-paper.zh.pdf" target="_blank">PDF</a>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="rail" aria-label="章节导航">
+      <div class="rail-label">章节</div>
+      <nav id="toc">
+        <a href="#workflow">01 · 执行工作流</a>
+        <a href="#cornerstones">02 · 四大基石</a>
+        <a href="#studio">03 · 自主演播室</a>
+        <a href="#data">04 · 数据与语音</a>
+        <a href="#tui">05 · 终端界面</a>
+        <a href="#docs">06 · 文档与测试</a>
+      </nav>
+    </aside>
+
+    <article>
+      <div class="hero">
+        <div class="eyebrow">架构技术白皮书 · v2.0 · 2026 年 12 月</div>
+        <h1>Agora：多智能体 Pi 演播室</h1>
+        <p class="lede">
+          全局仅有一个长生命周期的主持人 Pi Agent 持有 5 个专用编排工具；发言人子智能体在进程边界之外以无状态方式运行并仅开放 2 个严格只读工具；8 类评估、规划、研究与出版子进程保持完全零工具沙箱——结合声纹预热、可续跑多集课程与目标驱动的自主演播室 <code>just studio</code>。
+        </p>
+        <div class="metrics">
+          <div class="metric"><div class="metric-val">6 + 1</div><div class="metric-lbl">节目格式与自主演播室</div></div>
+          <div class="metric"><div class="metric-val">5 / 2 / 0</div><div class="metric-lbl">主持 / 发言人 / 评估工具</div></div>
+          <div class="metric"><div class="metric-val">33</div><div class="metric-lbl">系统提示词（prompts/）</div></div>
+          <div class="metric"><div class="metric-val">245</div><div class="metric-lbl">自动化测试（229 TS + 16 Py）</div></div>
+        </div>
+      </div>
+
+      <section id="workflow">
+        <span class="sec-num">01 / 执行工作流</span>
+        <h2>从 <code>just</code> 到 5 工具编排与即时子智能体</h2>
+        <p class="sec-intro">
+          Agora 将“节目编排”“角色生成”与“自主制片/研究/出版”彻底隔离在不同进程中。点击下方四个步骤，查看 Agora v2.0 的端到端调用链。
+        </p>
+
+        <div class="canvas">
+          <div class="stepper" role="tablist">
+            <button class="step-node active" data-step="0" type="button">
+              <div class="step-idx">STEP 01</div>
+              <div class="step-name">justfile</div>
+              <div class="step-sub">校验并 exec pi</div>
+            </button>
+            <button class="step-node" data-step="1" type="button">
+              <div class="step-idx">STEP 02</div>
+              <div class="step-name">主持人 Pi</div>
+              <div class="step-sub">5 工具带与收敛评估</div>
+            </button>
+            <button class="step-node" data-step="2" type="button">
+              <div class="step-idx">STEP 03</div>
+              <div class="step-name">子智能体</div>
+              <div class="step-sub">2 只读工具 / 0 工具</div>
+            </button>
+            <button class="step-node" data-step="3" type="button">
+              <div class="step-idx">STEP 04</div>
+              <div class="step-name">语音 · 课程 · 演播室</div>
+              <div class="step-sub">预热缓存与自主闭环</div>
+            </button>
+          </div>
+
+          <div id="step-title" style="font-weight:700;font-size:15.5px;margin-bottom:6px;"></div>
+          <p id="step-desc" style="font-size:14.5px;color:var(--muted);margin:0;"></p>
+          <div class="code-panel">
+            <button class="copy-btn" id="copy-step" type="button">复制</button>
+            <code id="step-code"></code>
+          </div>
+        </div>
+      </section>
+
+      <section id="cornerstones">
+        <span class="sec-num">02 / Pi AGENT 四大基石</span>
+        <h2>模型、提示词、上下文与分级工具治理</h2>
+        <p class="sec-intro">
+          每个 Pi 进程都由四个显式契约精确定义。切换下方标签，实时体验动态用户提示词组装、模型优先级、上下文治理与 v2.0 工具隔离矩阵。
+        </p>
+
+        <div class="canvas">
+          <div class="pillar-tabs" role="tablist">
+            <button class="pill-tab active" data-pillar="prompt" type="button">提示词工坊</button>
+            <button class="pill-tab" data-pillar="model" type="button">模型优先级</button>
+            <button class="pill-tab" data-pillar="context" type="button">上下文治理</button>
+            <button class="pill-tab" data-pillar="tools" type="button">工具隔离</button>
+          </div>
+
+          <div class="pillar-pane active" data-pane="prompt">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 16px 0;">
+              <code>prompts/</code> 下全部 <strong>33 个文件</strong>均为跨轮稳定的<strong>系统提示词</strong>（维护 Prompt Caching 命中并隔离不可信数据）。每轮发言前，<code>index.ts</code> 将本属 Context 工程的公开记录、资料与状态连同当轮问题做<strong>上下文物化（Context Materialization）</strong>，经 <code>proc.stdin.end(message)</code> 写入 LLM 协议的 <code>user</code> 槽位。
+            </p>
+
+            <div class="chip-row" id="fmt-chips">
+              <span class="chip-label">格式</span>
+              <button class="chip on" data-fmt="learn" type="button">learn</button>
+              <button class="chip" data-fmt="debate" type="button">debate</button>
+              <button class="chip" data-fmt="podcast" type="button">podcast</button>
+              <button class="chip" data-fmt="boardroom" type="button">boardroom</button>
+              <button class="chip" data-fmt="pitch" type="button">pitch</button>
+              <button class="chip" data-fmt="salon" type="button">salon</button>
+            </div>
+            <div class="chip-row" id="toggle-chips">
+              <span class="chip-label">注入</span>
+              <button class="chip on" data-opt="sources" type="button">[S1..Sn] 资料</button>
+              <button class="chip on" data-opt="news" type="button">突发新闻</button>
+              <button class="chip on" data-opt="priv" type="button">隔离私密目标</button>
+            </div>
+
+            <div class="prompt-preview" id="prompt-live"></div>
+
+            <details>
+              <summary>查看系统提示词分层规则（--system-prompt + --append-system-prompt）</summary>
+              <div class="drawer-body">
+                <ul>
+                  <li><strong>主持人：</strong>基础为 <code>prompts/&lt;format&gt;-host.md</code>；非 Sorkin 主持人通过 <code>buildHostAppendPrompt()</code> 追加 <code>prompts/hosts/&lt;id&gt;.md</code> 或客串角色提示词。</li>
+                  <li><strong>发言人：</strong>基础为 <code>SPEAKERS[id].promptText ?? prompts/&lt;id&gt;.md</code>；<code>podcast</code>、<code>pitch</code>、<code>learn</code>、<code>salon</code> 额外追加格式嘉宾叠层提示词。</li>
+                  <li><strong>8 类后台评估与规划子智能体：</strong><code>judge.md</code>、<code>factchecker.md</code>、<code>study-notes.md</code>、<code>course-planner.md</code>、<code>producer.md</code>、<code>goal-critic.md</code>、<code>researcher.md</code>、<code>publisher.md</code>（统一由 <code>utility-runner.ts</code> 装配）。</li>
+                </ul>
+              </div>
+            </details>
+            <details>
+              <summary>专家原则：什么该放 system（保缓存），什么绝不能放 system（防注入）</summary>
+              <div class="drawer-body">
+                <ul>
+                  <li><strong>放 <code>system</code>：</strong>跨轮恒定不变的人设、格式规则、JSON Schema 与安全边界声明。保持前缀稳定才能最大化 <strong>Prompt Caching</strong> 命中率，降低 TTFT 与成本。</li>
+                  <li><strong>绝不放 <code>system</code>：</strong>每轮递增的对话历史、外部 PDF/网页原文、其他辩手发言与盘中突发新闻。既会每轮击穿系统前缀缓存，又会将不可信文本抬升到最高指令权重，放大<strong>间接提示词注入</strong>风险。</li>
+                  <li><strong>已落地加固（ADR-0001）：</strong>角色私密目标（<code>&lt;private_objective&gt;</code>）与不可信数据声明（<code>SPEAKER_TRUST_BOUNDARY_PROMPT</code>）已通过 <code>buildSpeakerSystemAppend()</code> 放入 <code>--append-system-prompt</code>（<code>system</code> 槽位），全部 6 格式 <code>user</code> 负载均已升级为显式 XML 边界标签（<code>&lt;session_state&gt;</code>、<code>&lt;transcript&gt;</code>、<code>&lt;sources&gt;</code>、<code>&lt;breaking_news&gt;</code>、<code>&lt;current_question&gt;</code>）。</li>
+                </ul>
+              </div>
+            </details>
+          </div>
+
+          <div class="pillar-pane" data-pane="model">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 12px 0;">
+              跨角色混用不同模型家族可减少风格趋同，模型解析遵循严格的确定性覆盖链。
+            </p>
+            <table>
+              <thead>
+                <tr><th>角色</th><th>默认模型</th><th>思考深度</th><th>覆盖优先级</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>主持人（4 位 + 角色客串）</strong></td>
+                  <td><code>openai-codex/gpt-6.3-astra</code></td>
+                  <td><code>medium</code></td>
+                  <td><code>moderator_model</code> / <code>AGORA_MODERATOR_MODEL</code>（禁止经 <code>AGORA_MODELS</code> 覆盖）</td>
+                </tr>
+                <tr>
+                  <td><strong>内置发言人（13 位）</strong></td>
+                  <td>6× <code>deepseek-flash</code> · 7× <code>gpt-6.3-astra</code></td>
+                  <td><code>medium</code></td>
+                  <td><code>BUILTIN_SPEAKERS</code> → <code>personas.json</code> → <code>AGORA_MODELS</code></td>
+                </tr>
+                <tr>
+                  <td><strong>自定义 / 演播室内联角色</strong></td>
+                  <td><code>deepseek/deepseek-flash</code></td>
+                  <td><code>medium</code></td>
+                  <td>JSON <code>model</code> / <code>thinking</code> → <code>AGORA_MODELS</code></td>
+                </tr>
+                <tr>
+                  <td><strong>8 类后台评估与规划子智能体</strong><br/><span style="font-size:12.5px;color:var(--dim)">judge · factcheck · study · course · producer · critic · researcher · publisher</span></td>
+                  <td><code>openai-codex/gpt-6.3-astra</code></td>
+                  <td><code>medium</code></td>
+                  <td>由 <code>utility-runner.ts</code> 统一解析：<code>options.model / thinking</code> → <code>AGORA_UTILITY_MODEL / AGORA_UTILITY_THINKING</code> → <code>DEFAULT_UTILITY_MODEL</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pillar-pane" data-pane="context">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 14px 0;">
+              LLM 物理协议<strong>不存在独立的 <code>context</code> 角色</strong>，仅有 <code>system</code>、<code>user</code>、<code>assistant</code>、<code>tool</code> 四种槽位。Agora 根据稳定性与信任级别将 Context 精准映射到各物理槽位，并通过以下机制保持长程窗口精简与高信噪比：
+            </p>
+            <table>
+              <thead>
+                <tr><th>物理槽位 / 机制</th><th>位置</th><th>承载内容与工程作用</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong><code>system</code> · 精简 <code>AGENTS.md</code></strong></td><td>仓库根目录</td><td>Pi 自动加载；与稳定系统提示词共同保持跨轮不变，最大化 Prompt Cache 命中并降低固定开销。</td></tr>
+                <tr><td><strong><code>user</code> · 无状态上下文物化</strong></td><td><code>run.ts</code> / <code>utility-runner.ts</code>（<code>--no-session</code>）</td><td>经 <code>stdin</code> 注入第三人称公开记录、阶段状态、突发新闻与当轮问题；避免多方角色错乱、零噪声累积且不击穿 <code>system</code> 缓存。</td></tr>
+                <tr><td><strong><code>assistant</code> · 有状态分支恢复</strong></td><td><code>index.ts</code></td><td>仅保存主持人自身发言与工具调用，经 <code>sessionManager.getBranch()</code> 支持重载与 <code>/tree</code> 分支切换。</td></tr>
+                <tr><td><strong><code>tool</code> · 资料预算 + BM25 索引</strong></td><td><code>sources.ts</code> / <code>source-index.ts</code></td><td>单片 ≤ <code>3,000</code> 字符、总量 ≤ <code>24,000</code> 字符；通过 <code>search_source</code> / <code>lookup_source</code> 按需拉取局部片段进入低权威观测槽位。</td></tr>
+                <tr><td><strong>共享白板 <code>W1..Wn</code></strong></td><td><code>whiteboard.ts</code></td><td>结构化提炼主张、权衡、表决与待解问题，写入 <code>transcript.md</code> 并作为收敛评估与出版锚点。</td></tr>
+                <tr><td><strong>跨集摘要压缩</strong></td><td><code>course.ts</code></td><td><code>buildPriorContext()</code> 通过 <code>AGORA_PRIOR_CONTEXT</code> 注入紧凑摘要而非全量旧集文字稿。</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pillar-pane" data-pane="tools">
+            <p style="font-size:14.5px;color:var(--muted);margin:0 0 14px 0;">
+              所有 Pi 内置编程工具（<code>read</code>、<code>write</code>、<code>edit</code>、<code>bash</code>、<code>grep</code>、<code>find</code>、<code>ls</code>）、MCP 服务、skills 与 prompt templates 均在进程派生时彻底移除，按角色授予最小权限工具集。
+            </p>
+            <table>
+              <thead>
+                <tr><th>Agent 类别</th><th>启用工具</th><th>隔离参数与安全边界</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>交互式主持人</strong></td>
+                  <td><span class="tag tag-gold">5 个工具</span></td>
+                  <td><code>--no-extensions --extension extensions/agora/index.ts --tools speak,search_source,stage_control,whiteboard,verify_claim</code>（控场反驳默认上限 2 次，盘中核查经 <code>currentSessionRound</code> 适配 6 格式）</td>
+                </tr>
+                <tr>
+                  <td><strong>课程 / 演播室 RPC 主持人</strong></td>
+                  <td><span class="tag tag-gold">5 个工具</span></td>
+                  <td>同交互式主持人 5 工具白名单 + <code>--mode rpc --no-session</code></td>
+                </tr>
+                <tr>
+                  <td><strong>发言人子智能体</strong></td>
+                  <td><span class="tag tag-green">2 个只读工具</span></td>
+                  <td><code>--no-extensions --extension extensions/agora/speaker-tools.ts --tools calc[,lookup_source]</code>（<code>calc.ts</code> 零 <code>eval</code> 递归下降计算器；<code>lookup_source</code> 仅读取受控 <code>AGORA_SOURCE_INDEX</code>）</td>
+                </tr>
+                <tr>
+                  <td><strong>8 类评估 / 规划 / 研究 / 出版子进程</strong></td>
+                  <td><span class="tag tag-red">0（--no-tools）</span></td>
+                  <td><code>judge</code>、<code>factcheck</code>、<code>study</code>、<code>course</code>、<code>producer</code>、<code>critic</code>、<code>researcher</code>、<code>publisher</code> 全程零工具零扩展，仅向 stdout 输出受约束 JSON。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="studio">
+        <span class="sec-num">03 / 目标驱动的自主演播室</span>
+        <h2>从一句自然语言目标到最终交付物</h2>
+        <p class="sec-intro">
+          运行 <code>just studio "&lt;goal&gt;"</code> 或先审阅方案的 <code>just studio-plan "&lt;goal&gt;"</code>，<code>scripts/run-studio.ts</code> 自动完成制片、调研、收敛感知录制与出版，产物落盘于已忽略的 <code>studio/&lt;时间戳&gt;-&lt;slug&gt;/</code>。
+        </p>
+
+        <div class="shelf-grid">
+          <div class="shelf-card">
+            <h3>1. 自主制片人 <span class="tag tag-gold">producer.ts</span></h3>
+            <p>基于 <code>prompts/producer.md</code> 将自然语言目标规划为经严格校验的 <code>StudioPlan</code>：格式、主持人、嘉宾/内联角色（<code>inlinePersonas</code>）、场景、<code>maxRounds</code>、2–5 条 <code>exitCriteria</code> 与产物类型，生成 <code>plan.json</code> 与 <code>plan.md</code>。</p>
+          </div>
+          <div class="shelf-card">
+            <h3>2. 赛前研究员 <span class="tag tag-green">research-publish.ts</span></h3>
+            <p>基于 <code>prompts/researcher.md</code> 结合可选 <code>AGORA_SOURCE</code> 生成 <code>ResearchDossier</code>（带引用关键事实与各角色立场简报），经 <code>materializeStudioConfig()</code> 合并写入可加载的 <code>scenario.json</code> 与 <code>dossier.md</code>。</p>
+          </div>
+          <div class="shelf-card">
+            <h3>3. 收敛评估器 <span class="tag tag-gold">critic.ts</span></h3>
+            <p>开启 <code>AGORA_CONVERGENCE=on</code> 后，在每个轮次边界评估 <code>exitCriteria</code>；若达标（<code>confidence &gt;= 0.7</code>）或触及 <code>maxRounds</code> 则自动调用 <code>stageController.conclude()</code> 收尾，否则注入 <code>formatCriticHint()</code> 聚焦未满足条件。</p>
+          </div>
+          <div class="shelf-card">
+            <h3>4. 赛后出版人 <span class="tag tag-red">publisher.md</span></h3>
+            <p>录制结束后自动综合完整 <code>transcript.md</code>、白板 <code>W1..Wn</code> 与资料源，按目标生成 <code>decision-memo.md</code>、<code>diligence-qa.md</code>、<code>flashcards.md</code> 或 <code>synthesis-brief.md</code>，同步写入 <code>studio/</code> 与 <code>episodes/</code>。</p>
+          </div>
+        </div>
+
+        <div class="code-panel">
+          <code># 先审阅自主制片方案（不启动录制）
+just studio-plan "Evaluate whether we should build custom inference silicon or rent H200 clusters"
+
+# 全自动端到端运行：制片 → 赛前调研 → 收敛感知 RPC 录制 → 赛后出版交付物
+just studio "Evaluate whether we should build custom inference silicon or rent H200 clusters"</code>
+        </div>
+      </section>
+
+      <section id="data">
+        <span class="sec-num">04 / 数据架构与语音工程</span>
+        <h2>声纹预热缓存、素材准备、角色库与运行清单</h2>
+        <p class="sec-intro">
+          版本控制的配置模板与被 <code>.gitignore</code> 忽略的本地音频、单期录制、可续跑课程和自主演播室产物清晰分离。
+        </p>
+
+        <div class="shelf-grid">
+          <div class="shelf-card">
+            <h3>声纹缓存与素材准备 <span class="tag tag-gold">voices/</span></h3>
+            <p><code>just voice-prep &lt;input&gt; &lt;slot&gt;</code>（<code>scripts/voice-prep.py</code>）经 FFmpeg 转为单声道 24 kHz WAV 并由 <code>mlx_whisper</code> 自动生成 <code>.txt</code>。<code>qwen.py</code> 新增按路径/mtime/size 缓存的 <code>_EMBEDDING_CACHE</code> 与 <code>warmup</code> 预热，由 <code>VoicePlayer.prewarm(slots)</code> 在 <code>session_start</code> 提前触发。</p>
+          </div>
+          <div class="shelf-card">
+            <h3>角色库与内联角色 <span class="tag tag-green">personas.json</span></h3>
+            <p>内置 4 位专职主持人（<code>sorkin</code>、<code>dwarkesh</code>、<code>fridman</code>、<code>rogan</code>）与 13 位发言人，支持 JSON 扩展自定义角色（示例含 <code>feynman</code>、<code>buffett</code>、<code>munger</code>、<code>jobs</code>）及制片人动态物化的 <code>inlinePersonas</code>，并阻止主持人与嘉宾冲突。</p>
+          </div>
+          <div class="shelf-card">
+            <h3>资料摄取与 BM25 索引 <span class="tag tag-gold">[S1..Sn]</span></h3>
+            <p><code>sources.ts</code> 自动摄取本地文件、目录、PDF（<code>pdftotext</code> / <code>pypdf</code>）与网页 URL 编号为 <code>[S1]..[Sn]</code>；<code>source-index.ts</code> 提供 BM25 + 中文双字分词检索，供主持人 <code>search_source</code> 与发言人 <code>lookup_source</code> 按需查阅。</p>
+          </div>
+          <div class="shelf-card">
+            <h3>运行清单与断点续跑 <span class="tag tag-red">meta.json</span></h3>
+            <p><code>episode.ts</code> 在 <code>episodes/&lt;id&gt;/</code> 导出 <code>meta.json</code> 运行清单与含白板的 <code>transcript.md</code>；多集课程支持 <code>course.ts</code> 进度 Schema 与 <code>just course-resume &lt;dir&gt;</code> 断点续跑；自主演播室输出至 <code>studio/</code>。</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="tui">
+        <span class="sec-num">05 / 终端用户界面</span>
+        <h2>覆盖全部六种格式的 24-bit RGB TUI 与实时遥测</h2>
+        <p class="sec-intro">
+          <code>extensions/agora/render.ts</code> 渲染圆角 RGB 卡片、中文防行首标点换行、流式光标（<code>▌</code>）、底部圆点进度条以及实时遥测条（<code>SessionTelemetrySummary</code>：累计 token、耗时与估算费用）。切换下方标签预览效果。
+        </p>
+
+        <div class="canvas">
+          <div class="chip-row" id="tui-chips">
+            <button class="chip on" data-tui="debate" type="button">debate 辩论</button>
+            <button class="chip" data-tui="podcast" type="button">podcast 播客</button>
+            <button class="chip" data-tui="boardroom" type="button">boardroom 董事会</button>
+            <button class="chip" data-tui="pitch" type="button">pitch 路演</button>
+            <button class="chip" data-tui="learn" type="button">learn 学习</button>
+            <button class="chip" data-tui="salon" type="button">salon 沙龙</button>
+          </div>
+
+          <div class="term-window">
+            <div class="term-bar">
+              <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+              <span class="term-title" id="term-caption">pi — agora (debate)</span>
+            </div>
+            <div class="term-body" id="tui-screen"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="docs">
+        <span class="sec-num">06 / 文档体系与验证</span>
+        <h2>文档索引与 245 项自动化测试</h2>
+        <div class="canvas">
+          <table>
+            <thead>
+              <tr><th>文档</th><th>路径</th><th>作用</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>用户手册</strong></td><td><code>README.md</code></td><td>环境安装、6 种格式、可续跑多集课程、自主演播室、切换主持人、剧本与 <code>voice-prep</code> / Qwen3-TTS 语音克隆配置。</td></tr>
+              <tr><td><strong>智能体契约</strong></td><td><code>AGENTS.md</code></td><td>精简仓库规范，Pi 每次运行主持人与子智能体时自动加载。</td></tr>
+              <tr><td><strong>工程交接</strong></td><td><code>HANDOFF.md</code></td><td>覆盖 <code>extensions/agora/</code>、<code>prompts/</code>、<code>scripts/run-course.ts</code>、<code>run-studio.ts</code> 与 <code>voice-prep.py</code> 的模块映射与验证清单。</td></tr>
+              <tr><td><strong>交互式指南</strong></td><td><code>playbook.html</code></td><td>中英双语命令构造器与 JSON Schema 交互式参考手册。</td></tr>
+              <tr><td><strong>提示词与上下文工程专文</strong></td><td><code>docs/agentic-engineering/prompt-context-engineering.md</code></td><td>Prompt vs. Context 边界、LLM 4 槽位决策矩阵、Prompt Caching 与防间接注入实践。</td></tr>
+              <tr><td><strong>架构决策记录</strong></td><td><code>docs/adr/0001-speaker-context-slot-and-xml-boundaries.md</code></td><td>ADR-0001：私密目标迁入 <code>system</code> 槽位与 6 格式 XML 数据/指令强隔离决策记录。</td></tr>
+              <tr><td><strong>技术白皮书</strong></td><td><code>docs/technical-paper/</code></td><td>中英双语 v2.0 Markdown、本交互式 HTML 版本与可打印 PDF。</td></tr>
+            </tbody>
+          </table>
+          <p style="font-size:13.5px;color:var(--muted);margin:14px 0 0 0;">
+            <strong>测试验证：</strong><code>just test</code> 运行 <strong>245 项自动化测试</strong>——包括 <code>tests/</code> 下 <strong>21 个 Bun/TypeScript 套件共 229 项</strong>（含 <code>utility-runner.ts</code> 单源校验、<code>speaker-context.test.ts</code> 槽位与 XML 边界校验、<code>[S#]</code> 语音过滤、可读剧集目录命名及 <code>bun build</code> 编译检查），以及 <strong>16 项 Python 单元测试</strong>（<code>tests/test_qwen.py</code> 9 项 + <code>tests/test_voice_prep.py</code> 7 项），无需下载语音模型即可离线通过。
+          </p>
+        </div>
+      </section>
+    </article>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const themeBtns = document.querySelectorAll("[data-theme-set]");
+    function setTheme(t) {
+      root.setAttribute("data-theme", t);
+      localStorage.setItem("agora-paper-theme", t);
+      themeBtns.forEach(b => b.classList.toggle("active", b.dataset.themeSet === t));
+    }
+    setTheme(localStorage.getItem("agora-paper-theme") || "light");
+    themeBtns.forEach(b => b.addEventListener("click", () => setTheme(b.dataset.themeSet)));
+
+    const bar = document.getElementById("progress");
+    const links = Array.from(document.querySelectorAll("#toc a"));
+    const secs = links.map(a => document.querySelector(a.getAttribute("href"))).filter(Boolean);
+    function onScroll() {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = max > 0 ? `${Math.min(100, (window.scrollY / max) * 100)}%` : "0%";
+      let cur = secs[0]?.id;
+      for (const s of secs) if (s.getBoundingClientRect().top <= 130) cur = s.id;
+      links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === `#${cur}`));
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+
+    const STEPS = [
+      {
+        title: "01 · CLI 启动器（justfile）",
+        desc: "校验语音、录制、裁判、核查、学习与收敛参数；当选择非 Sorkin 主持人时通过 Bun 预计算身份覆盖提示词，最后以 5 个主持人工具白名单 exec pi。",
+        code: `AGORA_FORMAT=debate exec pi \\
+  --no-extensions --extension extensions/agora/index.ts \\
+  --no-skills --no-prompt-templates --no-mcp \\
+  --tools speak,search_source,stage_control,whiteboard,verify_claim \\
+  --model "openai-codex/gpt-6.3-astra" --thinking medium \\
+  --system-prompt prompts/moderator.md \\
+  "/debate 3 Should frontier AI models be open weights?"`
+      },
+      {
+        title: "02 · 主持人 Pi 会话、5 工具带与收敛评估",
+        desc: "session_start 钩子触发 VoicePlayer.prewarm(slots) 预热声纹；主持人可调用 speak、search_source（BM25）、stage_control、whiteboard（W1..Wn）与 verify_claim；开启 AGORA_CONVERGENCE=on 时轮次边界自动评估收敛。",
+        code: `// extensions/agora/index.ts
+// 5 个主持工具：speak | search_source | stage_control | whiteboard | verify_claim
+pi.sendMessage({ customType: START, content: startPrompt, display: true }, { triggerTurn: true });
+// 轮次边界且 AGORA_CONVERGENCE=on：
+// evaluateConvergence() -> confidence >= 0.7 ? stageController.conclude() : formatCriticHint()`
+      },
+      {
+        title: "03 · 即时无状态子智能体（2 只读工具 / 0 工具）",
+        desc: "发言人子进程经 speaker-tools.ts 仅注入 calc（零 eval 递归下降计算器）与可选 lookup_source（AGORA_SOURCE_INDEX）；其余 8 类评估/规划/研究/出版子智能体保持 --no-tools。",
+        code: `pi -p --mode json --no-session \\
+  --no-extensions --extension extensions/agora/speaker-tools.ts \\
+  --no-skills --no-prompt-templates --no-mcp \\
+  --tools calc,lookup_source \\
+  --model deepseek/deepseek-flash --thinking medium \\
+  --system-prompt prompts/huang.md \\
+  --append-system-prompt prompts/learn-guest.md
+# proc.stdin.end(speakerMessage)  # env: AGORA_SOURCE_INDEX`
+      },
+      {
+        title: "04 · 语音预热、可续跑课程与自主演播室",
+        desc: "qwen.py 缓存声纹嵌入（_EMBEDDING_CACHE）并支持 warmup 与 voice-prep.py；run-course.ts 支持 --resume 断点续跑；run-studio.ts 串联制片、调研、收敛录制与赛后出版。",
+        code: `just voice-prep raw-interview.mp4 custom_slot
+just course-resume courses/20261217-rl-foundations
+just studio "Compare build vs buy for enterprise inference clusters"`
+      }
+    ];
+    const stepNodes = document.querySelectorAll(".step-node");
+    const stepTitle = document.getElementById("step-title");
+    const stepDesc = document.getElementById("step-desc");
+    const stepCode = document.getElementById("step-code");
+    const copyBtn = document.getElementById("copy-step");
+
+    function showStep(i) {
+      stepNodes.forEach(n => n.classList.toggle("active", Number(n.dataset.step) === i));
+      stepTitle.textContent = STEPS[i].title;
+      stepDesc.textContent = STEPS[i].desc;
+      stepCode.textContent = STEPS[i].code;
+    }
+    stepNodes.forEach(n => n.addEventListener("click", () => showStep(Number(n.dataset.step))));
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(stepCode.textContent);
+        copyBtn.textContent = "已复制";
+        setTimeout(() => (copyBtn.textContent = "复制"), 1200);
+      } catch {}
+    });
+    showStep(0);
+
+    const pillarTabs = document.querySelectorAll(".pill-tab");
+    const pillarPanes = document.querySelectorAll(".pillar-pane");
+    pillarTabs.forEach(tab => {
+      tab.addEventListener("click", () => {
+        const key = tab.dataset.pillar;
+        pillarTabs.forEach(t => t.classList.toggle("active", t === tab));
+        pillarPanes.forEach(p => p.classList.toggle("active", p.dataset.pane === key));
+      });
+    });
+
+    let curFmt = "learn";
+    const opts = { sources: true, news: true, priv: true };
+    const FMT_BASES = {
+      learn: `学习主题：Reinforcement learning from first principles
+主持人：Andrew Ross Sorkin。嘉宾：Demis Hassabis。
+听众画像：难度：intermediate；风格：socratic；目标时长：30 分钟。
+进度：第 3/8 轮 — 当前阶段「Mechanics」
+
+现在轮到你（Demis Hassabis）：
+[主持人] How does Bellman's equation connect immediate rewards to long-term value?`,
+      debate: `辩题：Emergency AI Chip Export Controls
+主持人：Andrew Ross Sorkin。辩手：Jensen Huang、Dario Amodei、Marco Rubio。
+进度：第 2 轮，共 3 轮
+
+现在轮到你（Jensen Huang）：
+[主持人] Should frontier accelerators carry mandatory hardware location locks?`,
+      podcast: `访谈主题：What happens when computing becomes cheap?
+主持人：Joe Rogan。嘉宾：Jensen Huang。
+进度：第 2/6 问
+
+现在轮到你（Jensen Huang）：
+[主持人] Which industry transforms first when inference drops 100x?`,
+      boardroom: `议题：Should we double next-gen compute capex?
+主席：Andrew Ross Sorkin。与会高管：Jensen Huang、Satya Nadella、Dario Amodei。
+进度：第 2/3 议程（权衡取舍）
+
+现在轮到你（Satya Nadella）：
+[主席] What utilization floor would make you vote against doubling capex?`,
+      pitch: `创业项目：AI-native ERP for mid-market manufacturers
+创始人：Jensen Huang。投资人：Chamath Palihapitiya、Bill Gates。
+阶段：问答第 1 轮
+
+现在轮到你（Chamath Palihapitiya）：
+[主持人] Press the founder on gross margins and SAP switching costs.`,
+      salon: `圆桌主题：How breakthroughs happen across physics, biology, and AI
+主持人：Lex Fridman。沙龙嘉宾：Richard Feynman、Demis Hassabis、Charlie Munger、Jensen Huang。
+进度：第 2/3 轮（思想碰撞）
+
+现在轮到你（Richard Feynman）：
+[主持人] Build on Demis's search-space framing and show where it breaks down.`
+    };
+
+    const promptLive = document.getElementById("prompt-live");
+    function renderPrompt() {
+      let html = `<span>${FMT_BASES[curFmt].replace(/</g, "&lt;")}</span>`;
+      if (opts.sources && curFmt === "learn") {
+        html += `<span class="p-sec p-src">参考资料（sources.ts + source-index.ts · 总预算 ≤ 24,000 字符 · 支持 lookup_source 检索）：\n[S1] Sutton &amp; Barto Ch. 3 — Bellman optimality expresses state value recursively...</span>`;
+      }
+      if (opts.news) {
+        html += `<span class="p-sec p-news">突发进展（activeEvents · 全场共享）：\nDraft Commerce Interim Rule Leaked — 90-day hardware location verification proposed.</span>`;
+      }
+      if (opts.priv) {
+        html += `<span class="p-sec p-priv">私密目标 / 赛前立场简报（仅当前 speaker 可见 · 永不写入 transcript.md）：\n保护全球开发者生态免受一刀切禁令冲击，同时支持可预测的分级许可。</span>`;
+      }
+      promptLive.innerHTML = html;
+    }
+
+    document.querySelectorAll("#fmt-chips .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        curFmt = c.dataset.fmt;
+        document.querySelectorAll("#fmt-chips .chip").forEach(x => x.classList.toggle("on", x === c));
+        renderPrompt();
+      });
+    });
+    document.querySelectorAll("#toggle-chips .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        opts[c.dataset.opt] = !opts[c.dataset.opt];
+        c.classList.toggle("on", opts[c.dataset.opt]);
+        renderPrompt();
+      });
+    });
+    renderPrompt();
+
+    const TUI_VIEWS = {
+      debate: `<span style="color:#d6a846">╭─</span> <b>今晚辩题</b> <span style="color:#d6a846">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#d6a846">─╮</span>
+<span style="color:#d6a846">│</span>  <b>Should frontier AI models be open weights?</b>                              <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">│</span>  <span style="color:#97ce54"><b>Jensen Huang</b></span>  <span style="color:#64748b">VS</span>  <span style="color:#ef966d"><b>Dario Amodei</b></span>  ·  <span style="color:#94a3b8">主持人 Andrew Ross Sorkin · 共 3 轮</span>   <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+🎤 <span style="color:#d6a846"><b>Andrew Ross Sorkin</b></span> <span style="color:#64748b">→</span> <span style="color:#97ce54">Jensen Huang</span>
+<span style="color:#d6a846">┃</span>  Jensen, if frontier weights are open to everyone, how do we stop misuse?
+
+<span style="color:#97ce54">╭─</span> 💻 <span style="color:#97ce54"><b>Jensen Huang</b></span> <span style="color:#94a3b8">第 1/3 轮</span> <span style="color:#97ce54">─────────────────────────────</span> <span style="color:#64748b">deepseek-flash</span> <span style="color:#97ce54">─╮</span>
+<span style="color:#97ce54">│</span>  Open research is how the world audits safety faster than any lab...<span style="color:#97ce54">▌</span>    <span style="color:#97ce54">│</span>
+<span style="color:#97ce54">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●</span><span style="color:#ef966d">●</span> <span style="color:#97ce54">●</span><span style="color:#64748b">○</span> <span style="color:#64748b">○○</span>  <b>第 2/3 轮</b>  <span style="color:#64748b">🔊 语音开 · 14.2k tok · 01:48 · $0.04</span>`,
+      podcast: `<span style="color:#db7e4e">╭─</span> <b>本期播客</b> <span style="color:#db7e4e">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#db7e4e">─╮</span>
+<span style="color:#db7e4e">│</span>  <b>What happens when computing becomes cheap?</b>                              <span style="color:#db7e4e">│</span>
+<span style="color:#db7e4e">│</span>  <span style="color:#94a3b8">嘉宾</span> <span style="color:#97ce54"><b>Jensen Huang</b></span>  ·  <span style="color:#94a3b8">主持人 Joe Rogan · 共 6 个问题</span>                    <span style="color:#db7e4e">│</span>
+<span style="color:#db7e4e">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">╭─</span> 💻 <span style="color:#97ce54"><b>Jensen Huang</b></span> <span style="color:#94a3b8">第 2/6 问</span> <span style="color:#97ce54">─────────────────────────────</span> <span style="color:#64748b">deepseek-flash</span> <span style="color:#97ce54">─╮</span>
+<span style="color:#97ce54">│</span>  Every factory, hospital, and robot becomes a real-time reasoning...<span style="color:#97ce54">▌</span>    <span style="color:#97ce54">│</span>
+<span style="color:#97ce54">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●●</span><span style="color:#64748b">○○○○</span>  <b>第 2/6 问</b>  <span style="color:#64748b">🔊 语音开 · 9.6k tok · 01:12 · $0.03</span>`,
+      boardroom: `<span style="color:#d6a846">╭─</span> <b>董事会决策</b> <span style="color:#d6a846">───────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#d6a846">─╮</span>
+<span style="color:#d6a846">│</span>  <b>Should we double next-gen compute capex?</b>                                <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">│</span>  <span style="color:#97ce54"><b>Jensen Huang</b></span> · <span style="color:#63c4d9"><b>Satya Nadella</b></span> · <span style="color:#ef966d"><b>Dario Amodei</b></span> · <span style="color:#94a3b8">共 3 项议程</span>              <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#63c4d9">╭─</span> ☁️ <span style="color:#63c4d9"><b>Satya Nadella</b></span> <span style="color:#94a3b8">第 2/3 议程</span> <span style="color:#63c4d9">──────────────────────────</span> <span style="color:#64748b">gpt-6.3-astra</span> <span style="color:#63c4d9">─╮</span>
+<span style="color:#63c4d9">│</span>  Capital intensity only pays off if utilization stays above 75%...<span style="color:#63c4d9">▌</span>      <span style="color:#63c4d9">│</span>
+<span style="color:#63c4d9">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●</span><span style="color:#63c4d9">●</span><span style="color:#ef966d">●</span> <span style="color:#97ce54">●</span><span style="color:#63c4d9">●</span><span style="color:#64748b">○ ○○○</span>  <b>第 2/3 议程（权衡取舍）</b>  <span style="color:#64748b">🔇 语音关 · 22.8k tok · 02:35 · $0.08</span>`,
+      pitch: `<span style="color:#d6a846">╭─</span> <b>创业路演</b> <span style="color:#d6a846">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#d6a846">─╮</span>
+<span style="color:#d6a846">│</span>  <b>AI-native ERP for mid-market manufacturers</b>                              <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">│</span>  <span style="color:#94a3b8">创始人</span> <span style="color:#97ce54"><b>Jensen Huang</b></span>  ·  <span style="color:#94a3b8">投资人</span> <span style="color:#d7a0dd"><b>Chamath Palihapitiya</b></span> · <span style="color:#51b8bd"><b>Bill Gates</b></span>     <span style="color:#d6a846">│</span>
+<span style="color:#d6a846">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#d7a0dd">╭─</span> 📈 <span style="color:#d7a0dd"><b>Chamath Palihapitiya</b></span> <span style="color:#94a3b8">问答第 1 轮 · 第 2/4 环节</span> <span style="color:#d7a0dd">──────</span> <span style="color:#64748b">deepseek-flash</span> <span style="color:#d7a0dd">─╮</span>
+<span style="color:#d7a0dd">│</span>  Walk me through net dollar retention once the ERP replaces SAP...<span style="color:#d7a0dd">▌</span>      <span style="color:#d7a0dd">│</span>
+<span style="color:#d7a0dd">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#97ce54">●</span><span style="color:#d7a0dd">●</span><span style="color:#51b8bd">●</span><span style="color:#64748b">○○○○○○</span>  <b>问答第 1/2 轮</b>  <span style="color:#64748b">🔇 语音关 · 16.4k tok · 01:54 · $0.05</span>`,
+      learn: `<span style="color:#5eb3db">╭─</span> <b>本期学习播客</b> <span style="color:#5eb3db">─────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#5eb3db">─╮</span>
+<span style="color:#5eb3db">│</span>  <b>Reinforcement learning from first principles</b>                            <span style="color:#5eb3db">│</span>
+<span style="color:#5eb3db">│</span>  <span style="color:#94a3b8">专家</span> <span style="color:#85a0ff"><b>Demis Hassabis</b></span>  ·  <span style="color:#94a3b8">主持人 Dwarkesh Patel · 共 8 个阶段</span>             <span style="color:#5eb3db">│</span>
+<span style="color:#5eb3db">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#85a0ff">╭─</span> ♟️ <span style="color:#85a0ff"><b>Demis Hassabis</b></span> <span style="color:#94a3b8">Mechanics · 第 3/8 步</span> <span style="color:#85a0ff">───────────────</span> <span style="color:#64748b">gpt-6.3-astra</span> <span style="color:#85a0ff">─╮</span>
+<span style="color:#85a0ff">│</span>  Instead of waiting until the end of the game, you bootstrap value...<span style="color:#85a0ff">▌</span>   <span style="color:#85a0ff">│</span>
+<span style="color:#85a0ff">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#85a0ff">●●●</span><span style="color:#64748b">○○○○○</span>  <b>第 3/8 步 · Mechanics</b>  <span style="color:#64748b">🔊 语音开 · 18.1k tok · 02:09 · $0.07</span>`,
+      salon: `<span style="color:#8a9ad6">╭─</span> <b>圆桌沙龙</b> <span style="color:#8a9ad6">─────────────────────────────</span> <span style="color:#64748b">Agora · AI 模拟 · 非本人言论</span> <span style="color:#8a9ad6">─╮</span>
+<span style="color:#8a9ad6">│</span>  <b>Breakthroughs at the intersection of physics, biology, and AI</b>           <span style="color:#8a9ad6">│</span>
+<span style="color:#8a9ad6">│</span>  <span style="color:#f4b448"><b>Feynman</b></span> · <span style="color:#85a0ff"><b>Hassabis</b></span> · <span style="color:#a894d4"><b>Munger</b></span> · <span style="color:#97ce54"><b>Huang</b></span>  ·  <span style="color:#94a3b8">主持人 Lex Fridman · 共 3 轮</span>    <span style="color:#8a9ad6">│</span>
+<span style="color:#8a9ad6">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#f4b448">╭─</span> ⚛️ <span style="color:#f4b448"><b>Richard Feynman</b></span> <span style="color:#94a3b8">思想碰撞 · 第 2/3 轮</span> <span style="color:#f4b448">───────────────</span> <span style="color:#64748b">gpt-6.3-astra</span> <span style="color:#f4b448">─╮</span>
+<span style="color:#f4b448">│</span>  Building on Demis's point on search spaces—nature doesn't care...<span style="color:#f4b448">▌</span>      <span style="color:#f4b448">│</span>
+<span style="color:#f4b448">╰──────────────────────────────────────────────────────────────────────────╯</span>
+
+<span style="color:#f4b448">●</span><span style="color:#85a0ff">●</span><span style="color:#a894d4">●</span><span style="color:#97ce54">●</span> <span style="color:#f4b448">●</span><span style="color:#85a0ff">●</span><span style="color:#64748b">○○ ○○○○</span>  <b>第 2/3 轮（思想碰撞）</b>  <span style="color:#64748b">🔊 语音开 · 26.5k tok · 03:04 · $0.11</span>`
+    };
+
+    const tuiScreen = document.getElementById("tui-screen");
+    const termCap = document.getElementById("term-caption");
+    document.querySelectorAll("#tui-chips .chip").forEach(c => {
+      c.addEventListener("click", () => {
+        const f = c.dataset.tui;
+        document.querySelectorAll("#tui-chips .chip").forEach(x => x.classList.toggle("on", x === c));
+        tuiScreen.innerHTML = TUI_VIEWS[f];
+        termCap.textContent = `pi — agora (${f})`;
+      });
+    });
+    tuiScreen.innerHTML = TUI_VIEWS.debate;
+  </script>
+</body>
+</html>

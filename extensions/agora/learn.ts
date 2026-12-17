@@ -265,30 +265,33 @@ export function buildLearnGuestMessage(session: LearnSession, question: string):
 		profileParts.push(`听众背景：${session.config.background.trim()}`);
 	}
 
-	const sections: string[] = [
+	const sessionState = [
 		`学习主题：${session.topic}`,
 		`主持人：${MODERATOR.name}。嘉宾：${guestName}。`,
 		`听众画像：${profileParts.join("；")}。`,
 		`进度：第 ${turn}/${session.turns} 轮 — 当前阶段「${stage.name}」（目标：${stage.goal}）`,
-	];
+	].join("\n\n");
+
+	const sections: string[] = [`<session_state>\n${sessionState}\n</session_state>`];
 
 	if (session.config.priorContext?.trim()) {
 		sections.push(
-			`先修课程背景（此前集数已讲过，请直接承接推进，不要重复基础概念）：\n\n${session.config.priorContext.trim()}`,
+			`<prior_context>\n先修课程背景（此前集数已讲过，请直接承接推进，不要重复基础概念）：\n\n${session.config.priorContext.trim()}\n</prior_context>`,
 		);
 	}
 
 	if (session.config.sourceContext?.trim()) {
 		sections.push(
-			`参考资料（事实性主张必须立足以下资料，并在相关处用 [S1]、[S2] 等标注来源编号；如果超出资料范围进行外推或补充，请明确说明这是资料之外的推断）：\n\n${session.config.sourceContext.trim()}`,
+			`<sources>\n参考资料（事实性主张必须立足以下资料，并在相关处用 [S1]、[S2] 等标注来源编号；如果超出资料范围进行外推或补充，请明确说明这是资料之外的推断）：\n\n${session.config.sourceContext.trim()}\n</sources>`,
 		);
 	}
 
 	const history = session.speeches
 		.map((s) => `[主持人] ${s.question}\n\n[${guestName}] ${s.text}`)
 		.join("\n\n");
-	sections.push(history ? `此前的对话记录：\n\n${history}` : "学习对话刚刚开始，还没有对话记录。");
-	sections.push(`现在轮到你（${guestName}）：\n\n[主持人] ${question}`);
+	const transcript = history ? `此前的对话记录：\n\n${history}` : "学习对话刚刚开始，还没有对话记录。";
+	sections.push(`<transcript>\n${transcript}\n</transcript>`);
+	sections.push(`<current_question>\n现在轮到你（${guestName}）：\n\n[主持人] ${question}\n</current_question>`);
 
 	return sections.join("\n\n");
 }

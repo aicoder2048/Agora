@@ -149,15 +149,50 @@ just cast=huang,amodei judge=on factcheck=on record=on voice=off debate "Open we
 just cast=huang,amodei,rubio scenario=scenarios/example-ai-crisis.json judge=on record=on voice=off debate "Emergency AI Chip Export Controls" 3
 ```
 
-## 选择语音与授权录音
+## 选择语音与配置 Qwen3-TTS 语音克隆
 
 - `voice=on` 或 `voice=edge` 使用在线 Edge TTS 预置音色。发言文字会发送给 Edge。
-- `voice=qwen` 用本地 Qwen3-TTS 生成英语语音。首次运行时，uv 准备 Python 环境，MLX 下载所需的 Qwen3-TTS 1.7B 量化模型和 Whisper large-v3-turbo。参考录音和逐字稿仅在本机使用。
+- `voice=qwen` 使用本地 Qwen3-TTS 生成英语语音。参考录音与逐字稿仅在本机使用，不会上传。
 - `voice=off` 关闭语音。会话中输入 `/voice` 可切换语音开关，关闭时会中止正在播放和等待合成的片段。
 
-两种引擎都使用 FFmpeg 将响度调整到约 −20 LUFS，目标真峰值上限为 −1.5 dBTP。Qwen 每段最多 50 个单词，默认合成两次并经 Whisper 回听质检，三次均未达标时自动关闭语音并继续文字节目。
+两种引擎都使用 FFmpeg 将响度调整到约 −20 LUFS，目标真峰值上限为 −1.5 dBTP。Qwen 每段最多 50 个单词，每次发言默认合成并经 Whisper 回听与声纹相似度质检（最多 3 次重试），三次均未达标时自动关闭语音并继续文字节目。
 
-在 `voices/` 中放入同名的单人 WAV 和 UTF-8 逐字稿（如 `voices/huang.wav` 与 `voices/huang.txt`，主持人使用 `moderator`）。没有这两个文件时使用 Qwen 预置音色，只缺一个文件则报错。分享节目时请保留 AI 模拟声明。
+### 配置本地 Qwen3-TTS 语音克隆
+
+仓库默认忽略 `voices/` 目录，不包含任何参考录音。若要启用零样本语音克隆（zero-shot voice cloning），请按以下步骤在本机准备文件：
+
+1. **环境准备**：在 Apple Silicon Mac 上安装 `uv` 与 `ffmpeg`。首次以 `voice=qwen` 运行时，`uv` 会自动为 [extensions/agora/qwen.py](extensions/agora/qwen.py) 准备 Python 3.12 依赖，并由 MLX 自动下载所需模型到本地 Hugging Face 缓存（`~/.cache/huggingface/`）：
+   - `mlx-community/Qwen3-TTS-12Hz-1.7B-Base-4bit`（有参考录音时用于零样本克隆）
+   - `mlx-community/Qwen3-TTS-12Hz-1.7B-CustomVoice-4bit`（无参考录音时回退到预置音色）
+   - `mlx-community/whisper-large-v3-turbo`（用于合成后的回听质检）
+2. **创建 `voices/` 目录并放入参考文件对**：在项目根目录新建 `voices/`，为需要克隆的角色各准备一对同名的 `<slot>.wav` 和 `<slot>.txt`：
+   - `voices/<slot>.wav`：干净的单人英语参考录音（WAV 格式；多声道或非 24 kHz 音频会自动混音为单声道并重采样到 24 kHz）。
+   - `voices/<slot>.txt`：与 `voices/<slot>.wav` 逐字一致的 UTF-8 纯文本英文逐字稿（不可为空）。
+
+目录结构示例：
+
+```text
+voices/
+├── moderator.wav    # 默认主持人 sorkin 使用 moderator 槽位
+├── moderator.txt
+├── huang.wav        # 内置嘉宾与发言人默认使用角色 ID 作为槽位
+├── huang.txt
+├── amodei.wav
+├── amodei.txt
+├── dwarkesh.wav     # 其他内置主持人使用各自 ID（dwarkesh / fridman / rogan）
+└── dwarkesh.txt
+```
+
+- **槽位命名规则**：默认主持人 `sorkin` 对应 `moderator`；其他内置主持人对应各自 ID（`dwarkesh`、`fridman`、`rogan`）；内置发言人对应各自 ID（如 `huang`、`obama`、`trump` 等，可通过 `just speakers` 查看）；自定义角色默认使用 `id`，也可在 `personas.json` 中通过 `voice.slot` 指定。
+- **回退与校验规则**：`<slot>.wav` 与 `<slot>.txt` 同时存在时实时执行零样本克隆（不生成额外模型文件）；两者都不存在时自动回退到 Qwen 预置音色；若只提供其中一个文件或 `.txt` 为空，则会报错。
+- **运行与保存位置**：
+
+```sh
+just cast=huang,amodei voice=qwen debate "Who should pay for AI research?" 1
+just cast=huang,amodei voice=qwen record=on debate "Who should pay for AI research?" 1
+```
+
+仅播放时（`record=off`），合成音频写入系统临时目录并在播放结束后自动删除；开启 `record=on` 后，完整音频拼接保存为 `episodes/<时间戳>-<id>/episode.mp3`。分享节目时请保留 AI 模拟声明。
 
 ## 测试
 

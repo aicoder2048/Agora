@@ -1,6 +1,6 @@
 set positional-arguments
 
-# 主持人的模型；辩手的模型和音色在 extensions/debate/speakers.ts
+# 主持人的模型；辩手的模型和音色在 extensions/agora/speakers.ts
 moderator_model := "openai-codex/gpt-6.3-astra"
 # 语音：on 使用 Edge，qwen 使用本地 Qwen3-TTS，off 关闭语音
 voice := "on"
@@ -44,7 +44,7 @@ default:
 
 # 列出 Agora 角色（含内置主持人 sorkin/dwarkesh/fridman/rogan、自定义 personas.json / AGORA_PERSONAS 与 AGORA_MODELS 覆盖）
 speakers:
-    @env -u AGORA_HOST -u AGORA_CAST -u AGORA_GUEST -u AGORA_FORMAT bun -e 'const { BUILTIN_HOSTS, BUILTIN_SPEAKERS, SPEAKERS } = await import("./extensions/debate/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); for (const [id,h] of Object.entries(BUILTIN_HOSTS)) { const tag = id === "sorkin" ? "[default host]" : "[host]"; console.log(id.padEnd(16), `${h.name} ${tag}`.padEnd(34), "{{ moderator_model }}"); } for (const [id,s] of Object.entries(SPEAKERS)) { const label = Object.hasOwn(BUILTIN_SPEAKERS, id) ? s.name : `${s.name} [custom]`; console.log(id.padEnd(16), label.padEnd(34), s.model); }'
+    @env -u AGORA_HOST -u AGORA_CAST -u AGORA_GUEST -u AGORA_FORMAT bun -e 'const { BUILTIN_HOSTS, BUILTIN_SPEAKERS, SPEAKERS } = await import("./extensions/agora/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); for (const [id,h] of Object.entries(BUILTIN_HOSTS)) { const tag = id === "sorkin" ? "[default host]" : "[host]"; console.log(id.padEnd(16), `${h.name} ${tag}`.padEnd(34), "{{ moderator_model }}"); } for (const [id,s] of Object.entries(SPEAKERS)) { const label = Object.hasOwn(BUILTIN_SPEAKERS, id) ? s.name : `${s.name} [custom]`; console.log(id.padEnd(16), label.padEnd(34), s.model); }'
 
 # 开始 Agora 辩论：just cast=huang,amodei voice=qwen record=on debate "辩题" 1
 debate topic="" rounds="3":
@@ -55,7 +55,7 @@ debate topic="" rounds="3":
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
-    host_append="$(AGORA_FORMAT=debate bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/debate/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
+    host_append="$(AGORA_FORMAT=debate bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/agora/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
     if [[ -n "$host_append" ]]; then
         extra_args=(--append-system-prompt "$host_append")
     fi
@@ -67,8 +67,8 @@ debate topic="" rounds="3":
         rounds="${answer:-$rounds}"
     fi
     AGORA_FORMAT=debate exec pi \
-        --no-extensions --extension extensions/debate/index.ts \
-        --no-skills --no-prompt-templates --no-mcp --tools speak \
+        --no-extensions --extension extensions/agora/index.ts \
+        --no-skills --no-prompt-templates --no-mcp --tools speak,search_source,stage_control,whiteboard,verify_claim \
         --model "{{ moderator_model }}" --thinking medium \
         --system-prompt prompts/moderator.md \
         ${extra_args[@]+"${extra_args[@]}"} \
@@ -83,7 +83,7 @@ podcast topic="" turns="6":
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
-    host_append="$(AGORA_FORMAT=podcast bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/debate/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
+    host_append="$(AGORA_FORMAT=podcast bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/agora/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
     if [[ -n "$host_append" ]]; then
         extra_args=(--append-system-prompt "$host_append")
     fi
@@ -95,8 +95,8 @@ podcast topic="" turns="6":
         turns="${answer:-$turns}"
     fi
     AGORA_FORMAT=podcast exec pi \
-        --no-extensions --extension extensions/debate/index.ts \
-        --no-skills --no-prompt-templates --no-mcp --tools speak \
+        --no-extensions --extension extensions/agora/index.ts \
+        --no-skills --no-prompt-templates --no-mcp --tools speak,search_source,stage_control,whiteboard,verify_claim \
         --model "{{ moderator_model }}" --thinking medium \
         --system-prompt prompts/podcast-host.md \
         ${extra_args[@]+"${extra_args[@]}"} \
@@ -111,7 +111,7 @@ boardroom topic="" rounds="3":
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
-    host_append="$(AGORA_FORMAT=boardroom bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/debate/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
+    host_append="$(AGORA_FORMAT=boardroom bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/agora/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
     if [[ -n "$host_append" ]]; then
         extra_args=(--append-system-prompt "$host_append")
     fi
@@ -123,8 +123,8 @@ boardroom topic="" rounds="3":
         rounds="${answer:-$rounds}"
     fi
     AGORA_FORMAT=boardroom exec pi \
-        --no-extensions --extension extensions/debate/index.ts \
-        --no-skills --no-prompt-templates --no-mcp --tools speak \
+        --no-extensions --extension extensions/agora/index.ts \
+        --no-skills --no-prompt-templates --no-mcp --tools speak,search_source,stage_control,whiteboard,verify_claim \
         --model "{{ moderator_model }}" --thinking medium \
         --system-prompt prompts/boardroom-host.md \
         ${extra_args[@]+"${extra_args[@]}"} \
@@ -139,7 +139,7 @@ pitch topic="" rounds="2":
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
-    host_append="$(AGORA_FORMAT=pitch bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/debate/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
+    host_append="$(AGORA_FORMAT=pitch bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/agora/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
     if [[ -n "$host_append" ]]; then
         extra_args=(--append-system-prompt "$host_append")
     fi
@@ -151,8 +151,8 @@ pitch topic="" rounds="2":
         rounds="${answer:-$rounds}"
     fi
     AGORA_FORMAT=pitch exec pi \
-        --no-extensions --extension extensions/debate/index.ts \
-        --no-skills --no-prompt-templates --no-mcp --tools speak \
+        --no-extensions --extension extensions/agora/index.ts \
+        --no-skills --no-prompt-templates --no-mcp --tools speak,search_source,stage_control,whiteboard,verify_claim \
         --model "{{ moderator_model }}" --thinking medium \
         --system-prompt prompts/pitch-host.md \
         ${extra_args[@]+"${extra_args[@]}"} \
@@ -170,7 +170,7 @@ learn topic="" turns="":
     case "$AGORA_DURATION" in 10|30|60) ;; *) echo "duration 请选择 10、30 或 60" >&2; exit 2 ;; esac
     case "$AGORA_STYLE" in socratic|technical|storytelling) ;; *) echo "style 请选择 socratic、technical 或 storytelling" >&2; exit 2 ;; esac
     extra_args=()
-    host_append="$(AGORA_FORMAT=learn bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/debate/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
+    host_append="$(AGORA_FORMAT=learn bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/agora/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
     if [[ -n "$host_append" ]]; then
         extra_args=(--append-system-prompt "$host_append")
     fi
@@ -187,8 +187,8 @@ learn topic="" turns="":
         cmd="/learn $topic"
     fi
     AGORA_FORMAT=learn exec pi \
-        --no-extensions --extension extensions/debate/index.ts \
-        --no-skills --no-prompt-templates --no-mcp --tools speak \
+        --no-extensions --extension extensions/agora/index.ts \
+        --no-skills --no-prompt-templates --no-mcp --tools speak,search_source,stage_control,whiteboard,verify_claim \
         --model "{{ moderator_model }}" --thinking medium \
         --system-prompt prompts/learn-host.md \
         ${extra_args[@]+"${extra_args[@]}"} \
@@ -203,7 +203,7 @@ salon topic="" rounds="3":
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
-    host_append="$(AGORA_FORMAT=salon bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/debate/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
+    host_append="$(AGORA_FORMAT=salon bun -e 'const { MODERATOR, buildHostAppendPrompt } = await import("./extensions/agora/speakers.ts").catch(e => { console.error(e.message); process.exit(2) }); const p = buildHostAppendPrompt(process.cwd(), MODERATOR); if (p) process.stdout.write(p);')"
     if [[ -n "$host_append" ]]; then
         extra_args=(--append-system-prompt "$host_append")
     fi
@@ -215,8 +215,8 @@ salon topic="" rounds="3":
         rounds="${answer:-$rounds}"
     fi
     AGORA_FORMAT=salon exec pi \
-        --no-extensions --extension extensions/debate/index.ts \
-        --no-skills --no-prompt-templates --no-mcp --tools speak \
+        --no-extensions --extension extensions/agora/index.ts \
+        --no-skills --no-prompt-templates --no-mcp --tools speak,search_source,stage_control,whiteboard,verify_claim \
         --model "{{ moderator_model }}" --thinking medium \
         --system-prompt prompts/salon-host.md \
         ${extra_args[@]+"${extra_args[@]}"} \
@@ -259,7 +259,46 @@ course-plan topic="" count="6":
     fi
     AGORA_PLAN_ONLY=on AGORA_MODERATOR_MODEL="{{ moderator_model }}" exec bun scripts/run-course.ts "$topic" "$count"
 
+# 恢复未完成或失败的 Agora 课程：just course-resume courses/2026-...
+course-resume dir:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_LEVEL" in beginner|intermediate|advanced) ;; *) echo "level 请选择 beginner、intermediate 或 advanced" >&2; exit 2 ;; esac
+    case "$AGORA_DURATION" in 10|30|60) ;; *) echo "duration 请选择 10、30 或 60" >&2; exit 2 ;; esac
+    case "$AGORA_STYLE" in socratic|technical|storytelling) ;; *) echo "style 请选择 socratic、technical 或 storytelling" >&2; exit 2 ;; esac
+    AGORA_MODERATOR_MODEL="{{ moderator_model }}" exec bun scripts/run-course.ts --resume "$1"
+
+# 启动 Agora Autonomous Studio：根据自然语言目标自动规划、研究、录制并产出交付物
+studio goal="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_PLAN_ONLY" in on|off) ;; *) echo "plan_only 请选择 on 或 off" >&2; exit 2 ;; esac
+    goal="${1:-}"
+    if [[ -z "$goal" ]]; then
+        read -r -p "Studio 目标：" goal
+    fi
+    AGORA_MODERATOR_MODEL="{{ moderator_model }}" exec bun scripts/run-studio.ts "$goal"
+
+# 仅规划 Agora Studio 方案（不立即录制）：just studio-plan "Decide whether to open-source our SDK"
+studio-plan goal="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    goal="${1:-}"
+    if [[ -z "$goal" ]]; then
+        read -r -p "Studio 目标：" goal
+    fi
+    AGORA_PLAN_ONLY=on AGORA_MODERATOR_MODEL="{{ moderator_model }}" exec bun scripts/run-studio.ts "$goal"
+
+# 准备 Qwen3-TTS 参考音频与逐字稿：just voice-prep path/to/clip.mp4 huang
+voice-prep input slot:
+    exec uv run --script scripts/voice-prep.py "$1" "$2"
+
 # 运行测试
 test:
     bun test
     uv run --script tests/test_qwen.py
+    uv run --script tests/test_voice_prep.py

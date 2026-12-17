@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { parseCast, SPEAKERS } from "../extensions/debate/speakers.ts";
+import { parseCast, SPEAKERS } from "../extensions/agora/speakers.ts";
 
 test("选择辩手保留顺序，默认名单不变", () => {
 	expect(parseCast()).toEqual(["trump", "obama"]);
@@ -22,7 +22,7 @@ test("每位辩手都有独立的音色槽位和角色提示词", async () => {
 
 test("三位辩手各说一次才进入下一轮", () => {
 	const result = Bun.spawnSync([process.execPath, "-e", `
-		import {currentRound, pendingSpeakers, isFinished} from "./extensions/debate/debate.ts";
+		import {currentRound, pendingSpeakers, isFinished} from "./extensions/agora/debate.ts";
 		const d = { rounds: 2, speeches: [{speaker:"gu"}, {speaker:"huang"}] };
 		const before = [currentRound(d), pendingSpeakers(d)];
 		d.speeches.push({ speaker: "gates" });

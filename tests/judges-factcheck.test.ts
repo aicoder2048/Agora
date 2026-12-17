@@ -7,7 +7,7 @@ import {
 	parseJudgeVerdict,
 	runJudge,
 	type JudgeVerdict,
-} from "../extensions/debate/judge.ts";
+} from "../extensions/agora/judge.ts";
 import {
 	buildFactCheckPrompt,
 	checkSpeechClaims,
@@ -15,7 +15,7 @@ import {
 	formatFactCheckMarkdown,
 	parseFactCheckResult,
 	type FactCheckResult,
-} from "../extensions/debate/factcheck.ts";
+} from "../extensions/agora/factcheck.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 

@@ -20,7 +20,7 @@
 - `prompts/` 存放各角色及格式的系统提示词，包括 `moderator.md`、`podcast-host.md`、`podcast-guest.md`、`boardroom-host.md`、`pitch-host.md`、`pitch-guest.md`、`learn-host.md`、`learn-guest.md`、`salon-host.md`、`salon-guest.md`、`study-notes.md`、`course-planner.md`、`judge.md`、`factchecker.md`。主持人模型及 CLI 变量在 `justfile` 中配置。
 - `personas.example.json` 提供自定义角色示例（含 `feynman`、`buffett`、`munger`、`jobs`）；`scenarios/example-ai-crisis.json` 提供带私密目标与分轮突发事件的剧本示例；`playbook.html` 提供交互式使用与学习手册。
 - `scripts/run-course.ts` 驱动多集播客课程规划与顺序录制。
-- `extensions/debate/` 由 Pi 显式加载：
+- `extensions/agora/` 由 Pi 显式加载：
   - `speakers.ts` 管理内置与自定义角色加载、校验、`AGORA_MAX_CAST` 与格式解析（含 `learn` 与 `salon`）。
   - `debate.ts`、`podcast.ts`、`formats.ts`、`learn.ts` 分别实现辩论、播客、董事会/路演/圆桌沙龙与渐进式学习状态机及格式元数据。
   - `sources.ts` 实现本地文件、目录、PDF 与 URL 资料摄取及 `[S1]..[Sn]` 引用分块；`study.ts` 实现 `study-notes.md` 与 `quiz.md` 生成；`course.ts` 实现课程大纲规划、Markdown 课程手册与跨集连续性上下文。

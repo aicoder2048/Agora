@@ -58,12 +58,16 @@ export function buildDebaterMessage(debate: Debate, speaker: SpeakerId, question
 	const history = debate.speeches
 		.map((s) => `[主持人 → ${SPEAKERS[s.speaker].name}] ${s.question}\n\n[${SPEAKERS[s.speaker].name}] ${s.text}`)
 		.join("\n\n");
-	return [
+	const sessionState = [
 		`辩题：${debate.topic}`,
 		`主持人：${MODERATOR.name}。辩手：${SPEAKER_IDS.map((id) => SPEAKERS[id].name).join("、")}。`,
 		`进度：第 ${round} 轮，共 ${debate.rounds} 轮${round === debate.rounds ? "。这是你最后一次发言" : ""}`,
-		history ? `此前的辩论记录：\n\n${history}` : "辩论刚刚开始，还没有人发言。",
-		`现在轮到你（${SPEAKERS[speaker].name}）：\n\n[主持人] ${question}`,
+	].join("\n\n");
+	const transcript = history ? `此前的辩论记录：\n\n${history}` : "辩论刚刚开始，还没有人发言。";
+	return [
+		`<session_state>\n${sessionState}\n</session_state>`,
+		`<transcript>\n${transcript}\n</transcript>`,
+		`<current_question>\n现在轮到你（${SPEAKERS[speaker].name}）：\n\n[主持人] ${question}\n</current_question>`,
 	].join("\n\n");
 }
 

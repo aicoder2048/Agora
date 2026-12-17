@@ -1,10 +1,7 @@
 /** 独立 AI 评委：对完整辩论记录进行多维度打分与裁决。 */
-import { spawn } from "node:child_process";
-import { resolve } from "node:path";
-import { createInterface } from "node:readline";
+import { DEFAULT_UTILITY_MODEL, runUtilityPrompt } from "./utility-runner.ts";
 
-export const DEFAULT_JUDGE_MODEL = "openai-codex/gpt-6.2-sol";
-const TIMEOUT_MS = 5 * 60_000;
+export const DEFAULT_JUDGE_MODEL = DEFAULT_UTILITY_MODEL;
 
 export interface SpeakerScore {
 	speaker: string;
@@ -159,70 +156,6 @@ export function formatVerdictMarkdown(verdicts: JudgeVerdict[]): string {
 	return ["## Judges' Scorecard", "", ...sections].join("\n\n").replace(/\n{3,}/g, "\n\n");
 }
 
-interface PiAssistantMessage {
-	role?: string;
-	stopReason?: string;
-	errorMessage?: string;
-	content?: Array<{ type: string; text?: string }>;
-}
-
-async function runPiPrompt(
-	root: string,
-	systemPromptRelPath: string,
-	model: string,
-	prompt: string,
-	signal: AbortSignal | undefined,
-): Promise<string> {
-	const args = [
-		"-p", "--mode", "json", "--no-session",
-		"--no-extensions", "--no-skills", "--no-prompt-templates", "--no-mcp", "--no-tools",
-		"--model", model,
-		"--thinking", "low",
-		"--system-prompt", resolve(root, systemPromptRelPath),
-	];
-	const timeout = AbortSignal.timeout(TIMEOUT_MS);
-	const proc = spawn("pi", args, {
-		cwd: root,
-		stdio: ["pipe", "pipe", "pipe"],
-		signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-	});
-	proc.stdin.on("error", () => {});
-	proc.stdin.end(prompt);
-
-	let stderr = "";
-	let final: PiAssistantMessage | undefined;
-	proc.stderr.on("data", (chunk) => (stderr += chunk));
-	const exited = new Promise<number | null>((done, fail) => {
-		proc.on("error", fail);
-		proc.on("close", done);
-	});
-	const read = (async () => {
-		for await (const line of createInterface({ input: proc.stdout })) {
-			if (!line.startsWith("{")) continue;
-			const event = JSON.parse(line);
-			if (event.type === "message_end" && event.message?.role === "assistant") {
-				final = event.message;
-			}
-		}
-	})();
-
-	let code: number | null;
-	try {
-		[code] = await Promise.all([exited, read]);
-	} catch (error) {
-		if (timeout.aborted) throw new Error(`Judge (${model}) timed out after ${TIMEOUT_MS / 60_000} minutes`);
-		throw error;
-	}
-	const text = (final?.content ?? [])
-		.flatMap((part) => (part.type === "text" && typeof part.text === "string" ? [part.text] : []))
-		.join("")
-		.trim();
-	if (code !== 0 || !final || final.stopReason === "error" || !text) {
-		throw new Error(`Judge (${model}) failed: ${final?.errorMessage || stderr.trim() || `exit code ${code}`}`);
-	}
-	return text;
-}
-
 /** 运行独立 AI 评委并返回结构化裁决。 */
 export async function runJudge(
 	root: string,
@@ -231,10 +164,13 @@ export async function runJudge(
 	transcript: string,
 	options?: JudgeOptions,
 ): Promise<JudgeVerdict> {
-	const model = options?.model ?? DEFAULT_JUDGE_MODEL;
 	const prompt = buildJudgePrompt(topic, participants, transcript);
 	const raw = options?.runner
 		? await options.runner(prompt)
-		: await runPiPrompt(root, "prompts/judge.md", model, prompt, options?.signal);
+		: await runUtilityPrompt(root, "prompts/judge.md", prompt, {
+				label: "Judge",
+				model: options?.model,
+				signal: options?.signal,
+			});
 	return parseJudgeVerdict(raw, options?.model);
 }

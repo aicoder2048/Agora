@@ -11,7 +11,7 @@ import {
 	loadSources,
 	stripHtml,
 	type SourceBundle,
-} from "../extensions/debate/sources.ts";
+} from "../extensions/agora/sources.ts";
 import {
 	buildStudyPrompt,
 	formatQuizMarkdown,
@@ -19,7 +19,7 @@ import {
 	generateStudyPack,
 	parseStudyPack,
 	type StudyPack,
-} from "../extensions/debate/study.ts";
+} from "../extensions/agora/study.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 

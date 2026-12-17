@@ -44,12 +44,16 @@ export function buildGuestMessage(podcast: Podcast, question: string): string {
 	const history = podcast.speeches
 		.map((s) => `[主持人] ${s.question}\n\n[${guestName}] ${s.text}`)
 		.join("\n\n");
-	return [
+	const sessionState = [
 		`访谈主题：${podcast.topic}`,
 		`主持人：${MODERATOR.name}。嘉宾：${guestName}。`,
 		`进度：第 ${turn} 个问题，共 ${podcast.turns} 个问题`,
-		history ? `此前的对话记录：\n\n${history}` : "访谈刚刚开始，还没有对话记录。",
-		`现在轮到你（${guestName}）：\n\n[主持人] ${question}`,
+	].join("\n\n");
+	const transcript = history ? `此前的对话记录：\n\n${history}` : "访谈刚刚开始，还没有对话记录。";
+	return [
+		`<session_state>\n${sessionState}\n</session_state>`,
+		`<transcript>\n${transcript}\n</transcript>`,
+		`<current_question>\n现在轮到你（${guestName}）：\n\n[主持人] ${question}\n</current_question>`,
 	].join("\n\n");
 }
 

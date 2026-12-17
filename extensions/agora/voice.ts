@@ -55,9 +55,34 @@ export class VoicePlayer {
 		}
 	}
 
+	/** 提前启动 Qwen3-TTS 并预热模型与参考录音 embedding。 */
+	prewarm(slots?: string[]): void {
+		if (!this.enabled || process.env.DEBATE_VOICE !== "qwen") return;
+		const { signal } = this.abort;
+		try {
+			this.qwen ??= startQwen(signal);
+		} catch (error) {
+			if (!signal.aborted) {
+				this.onError(`语音预热失败：${error instanceof Error ? error.message : error}`);
+			}
+			return;
+		}
+		const send = this.qwen as (request: unknown) => Promise<void>;
+		void send({ warmup: true, slots: slots ?? [] }).catch((error) => {
+			if (!signal.aborted) {
+				this.onError(`语音预热失败：${error instanceof Error ? error.message : error}`);
+			}
+		});
+	}
+
 	/** 加入队列。合成立即开始，播放要等前面的人说完。 */
 	say(text: string, voice: Voice, save?: (file: string) => Promise<void>): void {
-		text = text.replace(/[*_`#>]/g, "").trim();
+		text = text
+			.replace(/\[S\d+(?:[\s,–-]*S?\d+)*\]/g, "")
+			.replace(/[*_`#>]/g, "")
+			.replace(/\s+([,.:!?])/g, "$1")
+			.replace(/\s+/g, " ")
+			.trim();
 		if (!this.enabled || !text) return;
 		const { signal } = this.abort;
 		const audio = this.synthesize(text, voice, signal);

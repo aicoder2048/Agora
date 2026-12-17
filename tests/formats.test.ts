@@ -36,7 +36,7 @@ import {
 	pitchRole,
 	type Salon,
 	salonPhase,
-} from "../extensions/debate/formats.ts";
+} from "../extensions/agora/formats.ts";
 
 const makeBoardroom = (rounds: number, cast: string[], ...speakers: string[]): Boardroom => ({
 	topic: "AI 算力资本开支是否翻倍",

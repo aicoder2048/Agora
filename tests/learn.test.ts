@@ -20,8 +20,8 @@ import {
 	parseLearnStyle,
 	type LearnConfig,
 	type LearnSession,
-} from "../extensions/debate/learn.ts";
-import type { SpeakerId } from "../extensions/debate/speakers.ts";
+} from "../extensions/agora/learn.ts";
+import type { SpeakerId } from "../extensions/agora/speakers.ts";
 
 function makeSession(
 	turns: number,

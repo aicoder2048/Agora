@@ -212,12 +212,16 @@ export function buildBoardroomMessage(
 		.join("\n\n");
 	const closingHint =
 		round === boardroom.rounds ? "。这是你最后一次发言，请明确给出你的表决立场与执行条件" : "";
-	return [
+	const sessionState = [
 		`会议议题：${boardroom.topic}`,
 		`会议主席：${MODERATOR.name}。与会高管：${boardroom.cast.map((id) => displayName(id, speakers)).join("、")}。`,
 		`进度：第 ${round} 项议程，共 ${boardroom.rounds} 项议程（${agenda}）${closingHint}`,
-		history ? `此前的会议记录：\n\n${history}` : "会议刚刚开始，还没有人发言。",
-		`现在轮到你（${displayName(speaker, speakers)}）：\n\n[主席] ${question}`,
+	].join("\n\n");
+	const transcript = history ? `此前的会议记录：\n\n${history}` : "会议刚刚开始，还没有人发言。";
+	return [
+		`<session_state>\n${sessionState}\n</session_state>`,
+		`<transcript>\n${transcript}\n</transcript>`,
+		`<current_question>\n现在轮到你（${displayName(speaker, speakers)}）：\n\n[主席] ${question}\n</current_question>`,
 	].join("\n\n");
 }
 
@@ -402,12 +406,16 @@ export function buildPitchMessage(
 		})
 		.join("\n\n");
 
-	return [
+	const sessionState = [
 		`路演项目：${pitch.topic}`,
 		`主持人：${MODERATOR.name}。创始人：${displayName(founder, speakers)}。投资人：${investors.map((id) => displayName(id, speakers)).join("、")}。`,
 		phaseLine,
-		history ? `此前的路演记录：\n\n${history}` : "路演刚刚开始，还没有人发言。",
-		`现在轮到你（${displayName(speaker, speakers)}，${roleLabel(role)}）：\n\n[主持人] ${question}`,
+	].join("\n\n");
+	const transcript = history ? `此前的路演记录：\n\n${history}` : "路演刚刚开始，还没有人发言。";
+	return [
+		`<session_state>\n${sessionState}\n</session_state>`,
+		`<transcript>\n${transcript}\n</transcript>`,
+		`<current_question>\n现在轮到你（${displayName(speaker, speakers)}，${roleLabel(role)}）：\n\n[主持人] ${question}\n</current_question>`,
 	].join("\n\n");
 }
 
@@ -525,12 +533,16 @@ export function buildSalonMessage(
 			: history
 				? "。这是一场合作式跨界圆桌沙龙而非辩论赛，请认真倾听并延伸、呼应或从你的学科视角丰富前面嘉宾的观点"
 				: "。这是一场合作式跨界圆桌沙龙而非辩论赛，请从你独特的学科视角与经验出发，为这场对话抛砖引玉";
-	return [
+	const sessionState = [
 		`圆桌主题：${salon.topic}`,
 		`主持人：${MODERATOR.name}。沙龙嘉宾：${salon.cast.map((id) => displayName(id, speakers)).join("、")}。`,
 		`进度：第 ${round} 轮，共 ${salon.rounds} 轮（${phase}）${phaseHint}`,
-		history ? `此前的沙龙对话：\n\n${history}` : "圆桌沙龙刚刚开始，还没有人发言。",
-		`现在轮到你（${displayName(speaker, speakers)}）：\n\n[主持人] ${question}`,
+	].join("\n\n");
+	const transcript = history ? `此前的沙龙对话：\n\n${history}` : "圆桌沙龙刚刚开始，还没有人发言。";
+	return [
+		`<session_state>\n${sessionState}\n</session_state>`,
+		`<transcript>\n${transcript}\n</transcript>`,
+		`<current_question>\n现在轮到你（${displayName(speaker, speakers)}）：\n\n[主持人] ${question}\n</current_question>`,
 	].join("\n\n");
 }
 

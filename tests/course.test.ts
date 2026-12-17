@@ -1,17 +1,29 @@
 import { describe, expect, test } from "bun:test";
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import {
 	buildCoursePlanPrompt,
 	buildPriorContext,
 	type CompletedEpisodeRecap,
 	type CourseSyllabus,
+	type EpisodeProgressRecord,
+	extractCompletedRecaps,
 	formatSyllabusMarkdown,
+	getRemainingEpisodeNumbers,
+	initCourseProgress,
+	normalizeCourseProgress,
 	parseCourseArgs,
 	parseCourseSyllabus,
 	planCourse,
 	slugifyCourse,
-} from "../extensions/debate/course.ts";
+	updateEpisodeProgress,
+} from "../extensions/agora/course.ts";
+import {
+	loadCourseState,
+	parseCourseCliArgs,
+	saveCourseState,
+} from "../scripts/run-course.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 
@@ -339,6 +351,222 @@ describe("course.ts", () => {
 			expect(content).toContain('"learningGoals"');
 			expect(content).toContain('"buildsOn"');
 			expect(content).toContain('"suggestedGuest"');
+		});
+	});
+
+	describe("resumable course progress", () => {
+		const syllabus = parseCourseSyllabus(SAMPLE_SYLLABUS_JSON, "LLM", 3);
+
+		test("initCourseProgress creates pending records for all episodes in order", () => {
+			const progress = initCourseProgress(syllabus);
+			expect(progress).toEqual([
+				{ number: 1, status: "pending" },
+				{ number: 2, status: "pending" },
+				{ number: 3, status: "pending" },
+			]);
+		});
+
+		test("updateEpisodeProgress marks completed and failed immutably and clears error on retry success", () => {
+			const initial = initCourseProgress(syllabus);
+			const recap1: CompletedEpisodeRecap = {
+				number: 1,
+				title: syllabus.episodes[0].title,
+				summary: syllabus.episodes[0].summary,
+				transcriptPath: "../../episodes/ep1/transcript.md",
+			};
+
+			const afterEp1 = updateEpisodeProgress(initial, 1, {
+				status: "completed",
+				episodeDir: "../../episodes/ep1",
+				recap: recap1,
+				updatedAt: "2026-01-01T00:01:00.000Z",
+			});
+			expect(initial[0].status).toBe("pending");
+			expect(afterEp1[0]).toEqual({
+				number: 1,
+				status: "completed",
+				episodeDir: "../../episodes/ep1",
+				recap: recap1,
+				updatedAt: "2026-01-01T00:01:00.000Z",
+			});
+
+			const afterEp2Fail = updateEpisodeProgress(afterEp1, 2, {
+				status: "failed",
+				error: "RPC timeout",
+				updatedAt: "2026-01-01T00:05:00.000Z",
+			});
+			expect(afterEp2Fail[1]).toEqual({
+				number: 2,
+				status: "failed",
+				error: "RPC timeout",
+				updatedAt: "2026-01-01T00:05:00.000Z",
+			});
+
+			const recap2: CompletedEpisodeRecap = {
+				number: 2,
+				title: syllabus.episodes[1].title,
+				summary: syllabus.episodes[1].summary,
+				transcriptPath: "../../episodes/ep2/transcript.md",
+			};
+			const afterEp2Retry = updateEpisodeProgress(afterEp2Fail, 2, {
+				status: "completed",
+				episodeDir: "../../episodes/ep2",
+				recap: recap2,
+				updatedAt: "2026-01-01T00:10:00.000Z",
+			});
+			expect(afterEp2Retry[1].status).toBe("completed");
+			expect(afterEp2Retry[1].error).toBeUndefined();
+			expect(afterEp2Retry[1].recap).toEqual(recap2);
+		});
+
+		test("getRemainingEpisodeNumbers skips completed episodes and keeps failed and pending in order", () => {
+			let progress = initCourseProgress(syllabus);
+			progress = updateEpisodeProgress(progress, 1, {
+				status: "completed",
+				recap: {
+					number: 1,
+					title: syllabus.episodes[0].title,
+					summary: syllabus.episodes[0].summary,
+				},
+			});
+			progress = updateEpisodeProgress(progress, 2, {
+				status: "failed",
+				error: "network error",
+			});
+
+			expect(getRemainingEpisodeNumbers(syllabus, progress)).toEqual([2, 3]);
+
+			const allDone = updateEpisodeProgress(
+				updateEpisodeProgress(progress, 2, { status: "completed" }),
+				3,
+				{ status: "completed" },
+			);
+			expect(getRemainingEpisodeNumbers(syllabus, allDone)).toEqual([]);
+		});
+
+		test("extractCompletedRecaps returns sorted recaps and rebuilds priorContext cleanly", () => {
+			const unordered: EpisodeProgressRecord[] = [
+				{
+					number: 3,
+					status: "completed",
+					recap: {
+						number: 3,
+						title: syllabus.episodes[2].title,
+						summary: syllabus.episodes[2].summary,
+					},
+				},
+				{
+					number: 2,
+					status: "failed",
+					error: "transient failure",
+				},
+				{
+					number: 1,
+					status: "completed",
+					recap: {
+						number: 1,
+						title: syllabus.episodes[0].title,
+						summary: syllabus.episodes[0].summary,
+					},
+				},
+			];
+
+			const recaps = extractCompletedRecaps(unordered, syllabus);
+			expect(recaps.map((r) => r.number)).toEqual([1, 3]);
+
+			const priorContext = buildPriorContext(recaps);
+			expect(priorContext).toContain("Episode 01: From Tokens to Vectors");
+			expect(priorContext).toContain("Episode 03: Scaling Laws, MoE, and Post-Training Alignment");
+			expect(priorContext).not.toContain("Episode 02");
+			expect(priorContext.indexOf("Episode 01")).toBeLessThan(priorContext.indexOf("Episode 03"));
+		});
+
+		test("normalizeCourseProgress supports legacy course state with only completed recaps", () => {
+			const legacyCompleted: CompletedEpisodeRecap[] = [
+				{
+					number: 1,
+					title: syllabus.episodes[0].title,
+					summary: syllabus.episodes[0].summary,
+				},
+			];
+			const normalized = normalizeCourseProgress(syllabus, undefined, legacyCompleted);
+			expect(normalized.map((r) => [r.number, r.status])).toEqual([
+				[1, "completed"],
+				[2, "pending"],
+				[3, "pending"],
+			]);
+			expect(normalized[0].recap).toEqual(legacyCompleted[0]);
+		});
+
+		test("formatSyllabusMarkdown reflects failed episodes when progress is provided", () => {
+			let progress = initCourseProgress(syllabus);
+			progress = updateEpisodeProgress(progress, 2, {
+				status: "failed",
+				error: "model rate limit",
+			});
+			const md = formatSyllabusMarkdown(syllabus, [], progress);
+			expect(md).toContain("| Failed |");
+			expect(md).toContain("**Status:** Failed (model rate limit)");
+		});
+
+		test("parseCourseCliArgs handles --resume and standard new-course arguments", () => {
+			expect(parseCourseCliArgs(["--resume", "courses/2026-test"])).toEqual({
+				mode: "resume",
+				courseDir: "courses/2026-test",
+			});
+			expect(parseCourseCliArgs(["--resume=courses/2026-test"])).toEqual({
+				mode: "resume",
+				courseDir: "courses/2026-test",
+			});
+			expect(() => parseCourseCliArgs(["--resume"])).toThrow(/--resume/);
+			expect(parseCourseCliArgs(["Distributed Systems", "4"])).toEqual({
+				mode: "new",
+				topic: "Distributed Systems",
+				count: 4,
+			});
+		});
+
+		test("saveCourseState and loadCourseState persist progress and detect missing state", async () => {
+			const dir = await mkdtemp(join(tmpdir(), "agora-course-test-"));
+			try {
+				await expect(loadCourseState(dir)).rejects.toThrow(/找不到课程状态文件/);
+
+				let progress = initCourseProgress(syllabus);
+				progress = updateEpisodeProgress(progress, 1, {
+					status: "completed",
+					episodeDir: "../../episodes/ep1",
+					recap: {
+						number: 1,
+						title: syllabus.episodes[0].title,
+						summary: syllabus.episodes[0].summary,
+						transcriptPath: "../../episodes/ep1/transcript.md",
+					},
+					updatedAt: "2026-01-01T00:01:00.000Z",
+				});
+				progress = updateEpisodeProgress(progress, 2, {
+					status: "failed",
+					error: "episode crashed",
+					updatedAt: "2026-01-01T00:02:00.000Z",
+				});
+
+				await saveCourseState(dir, syllabus, progress, { host: "sorkin", level: "intermediate" });
+				const loaded = await loadCourseState(dir);
+				expect(loaded.completed.map((c) => c.number)).toEqual([1]);
+				expect(loaded.progress.map((p) => p.status)).toEqual(["completed", "failed", "pending"]);
+				expect(loaded.progress[1].error).toBe("episode crashed");
+				expect(getRemainingEpisodeNumbers(loaded.syllabus, loaded.progress)).toEqual([2, 3]);
+				expect(buildPriorContext(loaded.completed)).toContain("Episode 01:");
+
+				// Legacy course.json without progress array still loads cleanly
+				await writeFile(
+					join(dir, "course.json"),
+					JSON.stringify({ syllabus, completed: loaded.completed }, null, 2),
+				);
+				const legacyLoaded = await loadCourseState(dir);
+				expect(legacyLoaded.progress.map((p) => p.status)).toEqual(["completed", "pending", "pending"]);
+			} finally {
+				await rm(dir, { recursive: true, force: true });
+			}
 		});
 	});
 });
