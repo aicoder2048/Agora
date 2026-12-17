@@ -97,7 +97,7 @@ just guest=hassabis source=./papers/ course "Reinforcement Learning Foundations"
 ```
 
 - `just course-plan "主题" [集数]`（或 `just plan_only=on course ...`）：调用课程规划师生成 2–12 集（默认 6 集）的结构化大纲，保存到 `courses/<时间戳>-<slug>/syllabus.md` 与 `course.json`。
-- `just course "主题" [集数]`：在规划大纲后，依次以 `learn` 模式生成第 01..N 集，自动注入前置集数连续性摘要（`AGORA_PRIOR_CONTEXT`），并在每集完成后更新 `syllabus.md` 中的文字稿、音频、学习笔记与测验题链接。支持 `level`、`duration`、`style`、`background`、`source`、`guest`（默认按每集 `suggestedGuest` 或 `huang` 选择）、`record` 与 `voice`。
+- `just course "主题" [集数]`：在规划大纲后，依次以 `learn` 模式生成第 01..N 集，自动注入前置集数连续性摘要（`AGORA_PRIOR_CONTEXT`），并在每集完成后更新 `syllabus.md` 中的文字稿、音频、学习笔记与测验题链接。支持 `level`、`duration`、`style`、`background`、`source`、`guest`（经 just 运行时默认 `huang`，每集都用同一位；写 `guest=auto` 才按每集规划的 `suggestedGuest` 选，没有建议时仍用 `huang`）、`record` 与 `voice`。
 - `course` 默认录制：每集的文字稿、音频、学习笔记与测验题都导出到 `episodes/`。只想跑一遍不留单期文件时写 `record=off`。
 
 ### 自主演播室（studio / studio-plan）

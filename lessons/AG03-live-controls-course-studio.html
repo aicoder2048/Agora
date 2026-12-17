@@ -152,7 +152,7 @@ just course-resume courses/2026-...</pre>
   <ol class="steps">
     <li>课程规划师（<code>prompts/course-planner.md</code>）生成大纲：每集有标题、summary、学习目标、承接关系，可选推荐嘉宾。</li>
     <li>大纲写进 <code>courses/&lt;时间戳&gt;-&lt;slug&gt;/course.json</code> 和 <code>syllabus.md</code>。<code>course-plan</code>（或 <code>plan_only=on</code>）到这里就停。</li>
-    <li>脚本 <code>scripts/run-course.ts</code> 逐集启动无头 <code>pi --mode rpc</code>，以 learn 模式录制。嘉宾取 <code>guest=</code>，没给时取每集的 suggestedGuest，再没有就用 huang。</li>
+    <li>脚本 <code>scripts/run-course.ts</code> 逐集启动无头 <code>pi --mode rpc</code>，以 learn 模式录制。嘉宾取 <code>guest=</code>。justfile 默认 <code>guest=huang</code>，所以不写时每集都是 huang；写 <code>guest=auto</code> 才按每集的 suggestedGuest 选，没有建议时仍用 huang。</li>
     <li>每集完成后，脚本更新 <code>course.json</code> 里的进度，并在 <code>syllabus.md</code> 里补上文字稿、音频、笔记和测验的链接。</li>
     <li>某一集失败时，脚本记下 failed 和错误信息，打印续跑命令，然后退出。</li>
   </ol>
