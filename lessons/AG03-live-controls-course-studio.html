@@ -181,6 +181,7 @@ just course-resume courses/2026-...</pre>
   <h2><span class="num">05</span>自主演播室：一句目标到一份交付物</h2>
   <p>结论：在课程生成器里，你仍然要选主题和集数。自主演播室更进一步：你只给一句自然语言目标。Agora 自己决定格式、主持人、阵容、轮数和剧本，录完后再写一份交付物。</p>
   <pre>just studio-plan "Decide whether to open-source our SDK"   # 只出方案，先审阅
+just studio-run studio/&lt;时间戳&gt;-&lt;slug&gt;                    # 执行审阅过的方案，不重新规划
 just studio "Decide whether to open-source our SDK"        # 规划 → 调研 → 录制 → 出版</pre>
   <blockquote class="src">用户只需通过 just studio "&lt;goal&gt;"……给出一句自然语言目标，编排脚本 scripts/run-studio.ts 即全自动完成“制片规划 → 赛前调研 → 收敛感知录制 → 赛后出版”的闭环流水线。<cite>白皮书 §3</cite></blockquote>
   <div class="tbl-wrap"><table class="tbl">
@@ -247,7 +248,7 @@ just studio "Decide whether to open-source our SDK"        # 规划 → 调研 �
     <tr><td>裁判与核查</td><td>独立零工具子智能体；裁判 4 维度 1–10 分；核查 4 级评级；都写进 transcript.md 附录</td></tr>
     <tr><td>剧本</td><td>briefing → 主持人开场；objectives → 各自 system 槽位；events → [流程提示] 与 &lt;breaking_news&gt;</td></tr>
     <tr><td>多集课程</td><td>2–12 集；course.json 记进度；course-resume 跳过已完成；前序摘要来自大纲 summary</td></tr>
-    <tr><td>自主演播室</td><td>制片 → 调研 → 收敛感知录制 → 出版；studio-plan 只做第 1 段</td></tr>
+    <tr><td>自主演播室</td><td>制片 → 调研 → 收敛感知录制 → 出版；studio-plan 只做第 1 段，studio-run 从第 2 段接着做</td></tr>
   </table></div>
 
   <h3>相关课程</h3>
@@ -373,7 +374,7 @@ CL.onReady(function () {
     }).join("");
     const sd = "studio/2026-12-17T10-00-00.000Z-decide-whether-to-open-source-our-sdk/", ed = "episodes/2026-12-17_10-05_debate_decide-whether-to-open-source-our-sdk/";
     const files = [];
-    if (pos3 >= 1) files.push(sd + "plan.json", sd + "plan.md");
+    if (pos3 >= 1) files.push(sd + "plan.json", sd + "plan.md", sd + "request.json");
     if (pos3 >= 2) { files.push(sd + "dossier.json", sd + "dossier.md"); if (inline) files.push(sd + "personas.json"); files.push(sd + "scenario.json"); }
     if (pos3 >= 3) files.push(ed + "transcript.md", ed + "meta.json", ed + "episode.mp3（有语音时）");
     if (pos3 >= 4) files.push(sd + FILEMAP[del], ed + FILEMAP[del]);
@@ -381,7 +382,7 @@ CL.onReady(function () {
     let msg;
     if (pos3 === 0) msg = "按“下一段”开始。";
     else if (pos3 > last) msg = planOnly
-      ? "plan-only：写完 plan.json 和 plan.md 后退出。审阅方案后运行 just studio 开始执行。共写 " + files.length + " 个文件。"
+      ? "plan-only：写完 plan.json、plan.md 和 request.json 后退出。审阅方案后运行 just studio-run <方案目录> 执行这份方案（just studio 会重新规划）。共写 " + files.length + " 个文件。"
       : "完成：录制了 " + st.r + " 轮（maxRounds = " + maxR + "），交付物 " + FILEMAP[del] + " 同时写进 studio/ 和 episodes/。共写 " + files.length + " 个文件。";
     else msg = "第 " + pos3 + " 段完成：" + desc[pos3 - 1];
     CL.$("#d3-out").textContent = msg;

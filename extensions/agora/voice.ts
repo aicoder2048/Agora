@@ -27,16 +27,36 @@ export class VoicePlayer {
 
 	constructor(private readonly onError: (message: string) => void) {}
 
-	private async synthesize(text: string, { voice, rate, pitch, qwen, slot }: Voice, signal: AbortSignal) {
+	private async synthesize(text: string, voice: Voice, signal: AbortSignal) {
+		if (process.env.AGORA_VOICE !== "qwen") return this.synthesizeEdge(text, voice, signal);
+		try {
+			return await this.synthesizeQwen(text, voice, signal);
+		} catch (error) {
+			if (signal.aborted) throw error;
+			// 一段合成失败（如三次都没过质量检查）不该让整期丢掉录音：这一段改用 edge-tts。
+			this.onError(`qwen 合成失败，这一段改用 edge-tts：${error instanceof Error ? error.message : error}`);
+			return this.synthesizeEdge(text, voice, signal);
+		}
+	}
+
+	private async synthesizeQwen(text: string, { qwen, slot }: Voice, signal: AbortSignal) {
 		const dir = await mkdtemp(join(tmpdir(), "debate-voice-"));
 		try {
 			signal.throwIfAborted();
-			if (process.env.AGORA_VOICE === "qwen") {
-				const output = join(dir, "speech.wav");
-				this.qwen ??= startQwen(signal);
-				await this.qwen({ text, slot, voice: qwen, output });
-				return output;
-			}
+			const output = join(dir, "speech.wav");
+			this.qwen ??= startQwen(signal);
+			await this.qwen({ text, slot, voice: qwen, output });
+			return output;
+		} catch (error) {
+			await rm(dir, { recursive: true, force: true });
+			throw error;
+		}
+	}
+
+	private async synthesizeEdge(text: string, { voice, rate, pitch }: Voice, signal: AbortSignal) {
+		const dir = await mkdtemp(join(tmpdir(), "debate-voice-"));
+		try {
+			signal.throwIfAborted();
 			const raw = join(dir, "edge.mp3");
 			const output = join(dir, "speech.wav");
 			await writeFile(join(dir, "text.txt"), text);

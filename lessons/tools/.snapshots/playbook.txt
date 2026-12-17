@@ -413,13 +413,11 @@
       border-bottom: 1px solid var(--border);
     }
 
-    .builder-shell[data-format="studio"] .builder-body {
-      grid-template-columns: 1fr;
-    }
-
     .builder-shell[data-format="studio"] .hide-studio,
     .builder-shell[data-format="course"] .hide-course,
     .builder-shell[data-format="studio"] .hide-course,
+    .builder-shell[data-format="course"] .hide-course-only,
+    .builder-shell:not([data-format="studio"]) .studio-only,
     .builder-shell:not([data-format="course"]):not([data-format="studio"]) .series-only {
       display: none !important;
     }
@@ -2067,7 +2065,7 @@
 
         <div class="builder-body">
           <!-- Left: Host & Cast / Guest Picker -->
-          <div class="hide-studio">
+          <div>
             <div class="host-picker-box">
               <div class="panel-label">
                 <label for="hostSelect" data-i18n="hostLabel">Select Host (host=...)</label>
@@ -2079,7 +2077,7 @@
               </div>
             </div>
 
-            <div class="panel-label">
+            <div class="panel-label hide-studio">
               <span id="castLabel">Select Cast (cast=...)</span>
               <span class="hint-pill" id="castHint">2–6 speakers (auto max_cast if &gt;6)</span>
             </div>
@@ -2089,15 +2087,15 @@
                 <input type="checkbox" id="includeExamplePersonas" />
                 <span data-i18n-html="includePersonasLabel">Include <code>personas.example.json</code> (<code>feynman</code>, <code>buffett</code>, <code>munger</code>, <code>jobs</code>)</span>
               </label>
-              <div class="mini-actions">
+              <div class="mini-actions hide-studio">
                 <button class="mini-btn" type="button" id="selectDefaultCast" data-i18n="btnDefaultCast">Default Cast</button>
                 <button class="mini-btn" type="button" id="clearCast" data-i18n="btnClear">Clear</button>
               </div>
             </div>
 
-            <div class="speaker-grid" id="speakerGrid"></div>
+            <div class="speaker-grid hide-studio" id="speakerGrid"></div>
 
-            <div class="selected-order" id="selectedOrder"></div>
+            <div class="selected-order hide-studio" id="selectedOrder"></div>
           </div>
 
           <!-- Right: Options -->
@@ -2161,6 +2159,28 @@
                 <input type="range" id="roundsRange" min="1" max="10" value="3" />
                 <div class="range-badge" id="roundsValue">3</div>
               </div>
+            </div>
+
+            <div class="field-group studio-only">
+              <label class="field-label" for="maxRoundsSelect">
+                <span style="font-family:var(--font-sans);font-size:0.82rem;color:var(--text);font-weight:600;" data-i18n="labelMaxRounds">Max Rounds</span>
+                <span>max_rounds=</span>
+              </label>
+              <select class="select-input" id="maxRoundsSelect">
+                <option value="" data-i18n="maxRoundsNone">No limit (producer decides)</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9</option>
+                <option value="10">10</option>
+                <option value="11">11</option>
+                <option value="12">12</option>
+              </select>
             </div>
 
             <!-- Learning Mode Options -->
@@ -2252,13 +2272,13 @@
                   <div class="switch-top"><span data-i18n="featRecord">Record</span><span class="switch-state">off</span></div>
                   <div class="switch-desc" data-i18n="featRecordDesc">Export MP3 + transcript</div>
                 </button>
-                <button class="switch-card hide-course" type="button" id="toggleJudge" aria-pressed="false">
+                <button class="switch-card hide-course-only" type="button" id="toggleJudge" aria-pressed="false">
                   <div class="switch-top"><span data-i18n="featJudge">AI Judge</span><span class="switch-state">off</span></div>
                   <div class="switch-desc" data-i18n="featJudgeDesc">Score &amp; declare winner</div>
                 </button>
-                <button class="switch-card hide-course" type="button" id="toggleFactcheck" aria-pressed="false">
+                <button class="switch-card hide-course-only" type="button" id="toggleFactcheck" aria-pressed="false">
                   <div class="switch-top"><span data-i18n="featFactcheck">Fact-Check</span><span class="switch-state">off</span></div>
-                  <div class="switch-desc" data-i18n="featFactcheckDesc">Async claim verification</div>
+                  <div class="switch-desc" data-i18n="featFactcheckDesc">Checks claims after each speech</div>
                 </button>
                 <button class="switch-card series-only" type="button" id="togglePlanOnly" aria-pressed="false">
                   <div class="switch-top"><span data-i18n="featPlanOnly">Plan Only</span><span class="switch-state">off</span></div>
@@ -2287,7 +2307,7 @@
                 />
               </div>
 
-              <div class="field-group hide-studio">
+              <div class="field-group">
                 <label class="field-label" for="personasInput">
                   <span style="font-family:var(--font-sans);font-size:0.82rem;color:var(--text);font-weight:600;" data-i18n="labelPersonas">Personas File</span>
                   <span>personas=</span>
@@ -2592,7 +2612,7 @@ just test</code>
           featJudge: "AI Judge",
           featJudgeDesc: "Score & declare winner",
           featFactcheck: "Fact-Check",
-          featFactcheckDesc: "Async claim verification",
+          featFactcheckDesc: "Checks claims after each speech",
           labelScenario: "Scenario",
           scenarioNone: "None",
           scenarioCustom: "Custom path…",
@@ -2660,6 +2680,12 @@ just test</code>
           hostHintDedicated: "host={id} · dedicated host",
           hostHintCustom: "host={id} · excluded from cast",
           hostDefaultOption: "🎤 Andrew Ross Sorkin (sorkin · default)",
+          hostProducerOption: "🎬 Producer decides (default)",
+          hostHintProducer: "Default: producer picks the host",
+          hostHintStudioLocked: "host={id} · locked for the producer",
+          labelMaxRounds: "Max Rounds",
+          maxRoundsNone: "No limit (producer decides)",
+          summaryMaxRounds: "max {n} rounds",
           hostGroupDedicated: "Dedicated Hosts (4)",
           hostGroupBuiltin: "Built-in Speakers (13)",
           hostGroupExample: "Custom Personas (personas.example.json)",
@@ -2873,6 +2899,12 @@ just test</code>
           hostHintDedicated: "host={id} · 专职主持人",
           hostHintCustom: "host={id} · 已从阵容排除",
           hostDefaultOption: "🎤 Andrew Ross Sorkin (sorkin · 默认)",
+          hostProducerOption: "🎬 由制片人决定（默认）",
+          hostHintProducer: "默认：由制片人挑选主持人",
+          hostHintStudioLocked: "host={id} · 已锁定，制片人不可更换",
+          labelMaxRounds: "最多轮数",
+          maxRoundsNone: "不限（由制片人决定）",
+          summaryMaxRounds: "最多 {n} 轮",
           hostGroupDedicated: "专职主持人 (4)",
           hostGroupBuiltin: "内置角色 (13)",
           hostGroupExample: "自定义角色 (personas.example.json)",
@@ -3444,11 +3476,12 @@ just test</code>
           categories: ["power", "learning"],
           tags: { en: ["studio", "studio-plan", "auto-converge"], zh: ["自主演播室", "先审方案", "收敛收尾"] },
           description: {
-            en: "Give one goal. A producer agent picks the format, host, cast, rounds and exit criteria; pre-show research, convergence-aware recording and a written deliverable (decision memo, diligence Q&A, flashcards or synthesis brief) follow. Always records; outputs land in studio/<timestamp>-<slug>/. Review the plan first with studio-plan.",
-            zh: "只给一句目标：制片人智能体决定格式、主持人、阵容、轮数和退出条件，随后自动完成会前研究、收敛驱动录制，并写出交付物（决策备忘录、尽调问答、复习闪卡或综合简报）。总是录制，产物在 studio/<时间戳>-<slug>/。可先用 studio-plan 审阅方案。"
+            en: "Give one goal. A producer agent picks the format, host, cast, rounds and exit criteria; pre-show research, convergence-aware recording and a written deliverable (decision memo, diligence Q&A, flashcards or synthesis brief) follow. Always records; outputs land in studio/<timestamp>-<slug>/. Review the plan first with studio-plan, then run that exact plan with studio-run (studio re-plans from scratch).",
+            zh: "只给一句目标：制片人智能体决定格式、主持人、阵容、轮数和退出条件，随后自动完成会前研究、收敛驱动录制，并写出交付物（决策备忘录、尽调问答、复习闪卡或综合简报）。总是录制，产物在 studio/<时间戳>-<slug>/。可先用 studio-plan 审阅方案，再用 studio-run 执行这份方案（studio 会重新规划）。"
           },
           customCommands: [
             'just studio-plan "Decide whether to open-source our SDK"',
+            'just studio-run studio/<timestamp>-decide-whether-to-open-source-our-sdk',
             'just voice=off studio "Decide whether to open-source our SDK"',
             'just source=./docs/ studio "Due diligence on our Series A pitch"'
           ]
@@ -3755,6 +3788,8 @@ just test</code>
         scenarioMode: "",
         personas: "",
         includeExamplePersonas: false,
+        studioHost: "",
+        maxRounds: "",
         moderatorModel: MODERATOR_DEFAULT_MODEL,
         moderatorCustomMode: false,
         speakerModels: {},
@@ -3847,6 +3882,7 @@ just test</code>
         castLabel: document.getElementById("castLabel"),
         castHint: document.getElementById("castHint"),
         includeExamplePersonas: document.getElementById("includeExamplePersonas"),
+        maxRoundsSelect: document.getElementById("maxRoundsSelect"),
         selectDefaultCast: document.getElementById("selectDefaultCast"),
         clearCast: document.getElementById("clearCast"),
         speakerGrid: document.getElementById("speakerGrid"),
@@ -4022,9 +4058,21 @@ just test</code>
         if (modModel !== MODERATOR_DEFAULT_MODEL) {
           parts.push("moderator_model=" + shellQuoteDouble(modModel));
         }
+        // Empty studioHost = the producer picks; any value locks the host.
+        const studioHost = typeof cfg.studioHost === "string" ? cfg.studioHost.trim() : "";
+        if (studioHost) parts.push("host=" + studioHost);
+        if (cfg.personas && cfg.personas.trim()) {
+          parts.push("personas=" + shellArgValue(cfg.personas));
+        }
         if (cfg.source && cfg.source.trim()) {
           parts.push("source=" + shellArgValue(cfg.source.trim()));
         }
+        const maxRounds = Number(cfg.maxRounds);
+        if (Number.isInteger(maxRounds) && maxRounds >= 1 && maxRounds <= 12) {
+          parts.push("max_rounds=" + maxRounds);
+        }
+        if (cfg.judge) parts.push("judge=on");
+        if (cfg.factcheck) parts.push("factcheck=on");
         if (cfg.voice && cfg.voice !== "on") {
           parts.push("voice=" + cfg.voice);
         }
@@ -4219,10 +4267,19 @@ just test</code>
         }
       }
 
+      // Studio keeps its own host ("" = producer decides) so tabs don't leak into each other.
+      function activeHostId() {
+        return state.format === "studio" ? state.studioHost : state.host;
+      }
+
       function setHost(nextHost) {
-        state.host = nextHost || "sorkin";
-        ensureHostNotInCast();
-        const isExampleHost = EXAMPLE_PERSONAS.some(function (p) { return p.id === state.host; });
+        if (state.format === "studio") {
+          state.studioHost = nextHost || "";
+        } else {
+          state.host = nextHost || "sorkin";
+          ensureHostNotInCast();
+        }
+        const isExampleHost = EXAMPLE_PERSONAS.some(function (p) { return p.id === activeHostId(); });
         if (isExampleHost && !state.personas.trim()) {
           state.personas = "personas.example.json";
         }
@@ -4230,18 +4287,27 @@ just test</code>
       }
 
       function renderHostSelector() {
-        const hostInfo = getHostInfo(state.host);
+        const isStudio = state.format === "studio";
+        const currentHost = activeHostId();
+        const hostInfo = getHostInfo(currentHost);
         const rgbCss = "rgb(" + hostInfo.rgb[0] + "," + hostInfo.rgb[1] + "," + hostInfo.rgb[2] + ")";
         el.hostDot.style.background = rgbCss;
 
         el.hostSelect.innerHTML = "";
+
+        if (isStudio) {
+          const producerOpt = document.createElement("option");
+          producerOpt.value = "";
+          producerOpt.textContent = t("hostProducerOption");
+          el.hostSelect.appendChild(producerOpt);
+        }
 
         const dedicatedGroup = document.createElement("optgroup");
         dedicatedGroup.label = t("hostGroupDedicated");
         BUILTIN_HOSTS.forEach(function (h) {
           const opt = document.createElement("option");
           opt.value = h.id;
-          opt.textContent = h.id === "sorkin"
+          opt.textContent = h.id === "sorkin" && !isStudio
             ? t("hostDefaultOption")
             : h.icon + " " + h.name + " (" + h.id + ")";
           dedicatedGroup.appendChild(opt);
@@ -4270,9 +4336,14 @@ just test</code>
           el.hostSelect.appendChild(exampleGroup);
         }
 
-        el.hostSelect.value = state.host;
+        el.hostSelect.value = currentHost;
 
-        if (!state.host || state.host === "sorkin") {
+        if (isStudio) {
+          el.hostHint.textContent = currentHost
+            ? t("hostHintStudioLocked", { id: currentHost })
+            : t("hostHintProducer");
+          el.hostHint.className = currentHost ? "hint-pill info" : "hint-pill";
+        } else if (!state.host || state.host === "sorkin") {
           el.hostHint.textContent = t("hostHintDefault");
           el.hostHint.className = "hint-pill";
         } else if (findBuiltinHost(state.host)) {
@@ -4530,6 +4601,7 @@ just test</code>
         });
 
         el.includeExamplePersonas.checked = state.includeExamplePersonas;
+        el.maxRoundsSelect.value = state.maxRounds;
         el.topicLabel.textContent = isLearn
           ? t("labelTopicLearn")
           : isCourse ? t("labelTopicCourse") : isStudio ? t("labelTopicStudio") : t("labelTopic");
@@ -4544,7 +4616,7 @@ just test</code>
         el.learnOptionsGroup.classList.toggle("visible", isLearn || isCourse || isStudio);
         el.studioFeaturesHint.textContent = isCourse
           ? "record · plan_only"
-          : isStudio ? "plan_only" : "record · judge · factcheck";
+          : isStudio ? "judge · factcheck · plan_only" : "record · judge · factcheck";
 
         el.roundsLabel.textContent = pickLang(fmt.roundLabel);
         el.roundsRangeMeta.textContent = t("roundsMeta", {
@@ -4701,7 +4773,7 @@ just test</code>
         el.modelRowsGrid.innerHTML = "";
 
         // Host / Moderator row
-        const hostInfo = getHostInfo(state.host);
+        const hostInfo = getHostInfo(activeHostId());
         el.modelRowsGrid.appendChild(createModelRow({
           id: "moderator",
           name: hostInfo.name,
@@ -4775,7 +4847,9 @@ just test</code>
           '<span class="prompt-char">$ </span>' + escapeHtml(cmd);
 
         const summaryParts = [pickLang(fmt.label)];
-        if (state.host && state.host !== "sorkin") {
+        if (state.format === "studio") {
+          if (state.studioHost) summaryParts.push("host=" + state.studioHost);
+        } else if (state.host && state.host !== "sorkin") {
           summaryParts.push("host=" + state.host);
         }
         if (state.format === "course") {
@@ -4787,6 +4861,7 @@ just test</code>
           if (state.source && state.source.trim()) summaryParts.push(t("summarySource"));
         } else if (state.format === "studio") {
           summaryParts.push(t("summaryProducer"));
+          if (state.maxRounds) summaryParts.push(t("summaryMaxRounds", { n: state.maxRounds }));
           if (state.source && state.source.trim()) summaryParts.push(t("summarySource"));
         } else if (state.format === "learn") {
           summaryParts.push(state.cast.length + " " + t("summaryTutor"));
@@ -4807,6 +4882,10 @@ just test</code>
         if (isSeries) {
           if (state.planOnly) summaryParts.push(t("summaryPlanOnly"));
           else if (state.format === "studio" || !state.courseRecordOff) summaryParts.push(t("summaryRecord"));
+          if (state.format === "studio") {
+            if (state.judge) summaryParts.push(t("summaryJudge"));
+            if (state.factcheck) summaryParts.push(t("summaryFactcheck"));
+          }
         } else {
           if (state.record) summaryParts.push(t("summaryRecord"));
           if (state.judge) summaryParts.push(t("summaryJudge"));
@@ -5207,6 +5286,8 @@ just test</code>
         state.factcheck = Boolean(c.factcheck);
         state.personas = c.personas || "";
         state.includeExamplePersonas = Boolean(c.includeExamplePersonas);
+        state.studioHost = typeof c.studioHost === "string" ? c.studioHost : "";
+        state.maxRounds = c.maxRounds ? String(c.maxRounds) : "";
         state.moderatorModel = c.moderatorModel || MODERATOR_DEFAULT_MODEL;
         state.moderatorCustomMode = COMMON_MODELS.indexOf(state.moderatorModel) === -1;
         state.speakerModels = c.speakerModels ? Object.assign({}, c.speakerModels) : {};
@@ -5326,6 +5407,11 @@ just test</code>
         setHost(el.hostSelect.value);
       });
 
+      el.maxRoundsSelect.addEventListener("change", function () {
+        state.maxRounds = el.maxRoundsSelect.value;
+        renderCommand();
+      });
+
       el.includeExamplePersonas.addEventListener("change", function () {
         state.includeExamplePersonas = el.includeExamplePersonas.checked;
         if (state.includeExamplePersonas && !state.personas.trim()) {
@@ -5335,6 +5421,9 @@ just test</code>
           state.cast = state.cast.filter(function (id) { return exampleIds.indexOf(id) === -1; });
           if (exampleIds.indexOf(state.host) !== -1) {
             state.host = "sorkin";
+          }
+          if (exampleIds.indexOf(state.studioHost) !== -1) {
+            state.studioHost = "";
           }
           if (state.personas === "personas.example.json") {
             state.personas = "";
@@ -5511,6 +5600,8 @@ just test</code>
         state.scenarioMode = "";
         state.personas = "";
         state.includeExamplePersonas = false;
+        state.studioHost = "";
+        state.maxRounds = "";
         state.moderatorModel = MODERATOR_DEFAULT_MODEL;
         state.moderatorCustomMode = false;
         state.speakerModels = {};

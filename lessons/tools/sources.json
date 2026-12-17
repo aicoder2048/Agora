@@ -25,7 +25,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -46,7 +46,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -63,7 +63,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -83,7 +83,7 @@
       ],
       "snapshot": {
         "kind": "file",
-        "sha256": "7e6fef2db3f9b0ae352e190dce763ab8387c9d6031b594ab0b677830d2335e5f"
+        "sha256": "d280bc6792c38ae9740faf785527fcb9b808c1a3db6d31719c7bfee400a77ea9"
       }
     },
     {
@@ -100,7 +100,7 @@
       ],
       "snapshot": {
         "kind": "file",
-        "sha256": "4051e8941a053e80902a2f915ce8f737a40c44eae1919640771582129384fab6"
+        "sha256": "208a800bc191b2ac7fbbe787a78b49f39efc6eddd3df918fd0e7b90675a89015"
       }
     },
     {
@@ -119,8 +119,8 @@
         "AG12-harness.html"
       ],
       "snapshot": {
-        "kind": "git",
-        "commit": "5e0d0e7"
+        "kind": "file",
+        "sha256": "3228fb7a25ddb379c0d3cb49a863cc8998db3c38056517b433ab4619c5d1fde3"
       }
     },
     {
@@ -133,7 +133,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -149,7 +149,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -164,7 +164,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -178,7 +178,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -192,7 +192,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -205,7 +205,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -219,7 +219,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -232,7 +232,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -246,7 +246,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -260,7 +260,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -273,7 +273,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -287,7 +287,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -301,7 +301,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -314,7 +314,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -327,7 +327,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -340,7 +340,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -353,8 +353,8 @@
         "VoicePlayer"
       ],
       "snapshot": {
-        "kind": "git",
-        "commit": "5e0d0e7"
+        "kind": "file",
+        "sha256": "0cd209a12d0ff4601f4b62534c84f83cf021ce7c165a97f888d7bee6acde51ab"
       }
     },
     {
@@ -367,7 +367,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -379,8 +379,8 @@
         "run-studio.ts"
       ],
       "snapshot": {
-        "kind": "git",
-        "commit": "5e0d0e7"
+        "kind": "file",
+        "sha256": "a2866eb8e1cb83b617cf09c8480f33cf609df8dedcde45ccd9ca905092c17801"
       }
     },
     {
@@ -392,8 +392,8 @@
         "run-course.ts"
       ],
       "snapshot": {
-        "kind": "git",
-        "commit": "5e0d0e7"
+        "kind": "file",
+        "sha256": "2bc6a5a02a5ad80a64156dc8bae6186864fbc4805b74fdc919a4e1362c498e1a"
       }
     },
     {
@@ -406,7 +406,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -419,7 +419,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -432,8 +432,8 @@
         "index.ts"
       ],
       "snapshot": {
-        "kind": "git",
-        "commit": "5e0d0e7"
+        "kind": "file",
+        "sha256": "365c6518eb3428a97bf384e6e399c289e101d27743d765da59e1f83ed694dd1f"
       }
     },
     {
@@ -447,7 +447,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -460,7 +460,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -472,8 +472,8 @@
         "producer.ts"
       ],
       "snapshot": {
-        "kind": "git",
-        "commit": "5e0d0e7"
+        "kind": "file",
+        "sha256": "5cce65ff165042316db1b12df3f4d22351a0a0b38eb91d338f58a394f2d94606"
       }
     },
     {
@@ -487,7 +487,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -500,7 +500,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -513,7 +513,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -526,7 +526,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -539,7 +539,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -553,7 +553,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -567,7 +567,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -581,7 +581,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -595,7 +595,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -608,7 +608,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     },
     {
@@ -621,7 +621,7 @@
       ],
       "snapshot": {
         "kind": "git",
-        "commit": "5e0d0e7"
+        "commit": "ef43dac"
       }
     }
   ]

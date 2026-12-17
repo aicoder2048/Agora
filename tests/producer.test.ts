@@ -345,6 +345,62 @@ describe("producer.ts", () => {
 			);
 			expect(called).toBe(false);
 		});
+
+		const runnerFor = (plan: object) => {
+			const captured = { prompt: "" };
+			const runner: ProducerRunner = async (prompt) => {
+				captured.prompt = prompt;
+				return JSON.stringify(plan);
+			};
+			return { captured, runner };
+		};
+
+		test("fixedHost tells the producer and overrides a different host in the plan", async () => {
+			const { captured, runner } = runnerFor(SAMPLE_BOARDROOM_PLAN);
+			const plan = await planStudioRun(ROOT, "Decide on chips", {
+				hosts: ["sorkin", "fridman"],
+				speakers: ["huang", "nadella", "amodei"],
+				fixedHost: "fridman",
+				runner,
+			});
+			expect(captured.prompt).toContain("Required Host: fridman");
+			expect(plan.host).toBe("fridman");
+		});
+
+		test("fixedHost that the producer also cast as a participant is rejected", async () => {
+			const { runner } = runnerFor(SAMPLE_BOARDROOM_PLAN);
+			await expect(
+				planStudioRun(ROOT, "Decide on chips", {
+					hosts: ["sorkin"],
+					speakers: ["huang", "nadella", "amodei"],
+					fixedHost: "huang",
+					runner,
+				}),
+			).rejects.toThrow(/huang/);
+		});
+
+		test("maxRoundsCap tells the producer and clamps a larger plan", async () => {
+			const { captured, runner } = runnerFor(SAMPLE_LEARN_PLAN);
+			const plan = await planStudioRun(ROOT, "Learn AlphaFold", {
+				hosts: ["sorkin", "dwarkesh"],
+				speakers: ["hassabis"],
+				maxRoundsCap: 4,
+				runner,
+			});
+			expect(captured.prompt).toContain("maxRounds must not exceed 4");
+			expect(plan.maxRounds).toBe(4);
+		});
+
+		test("maxRoundsCap leaves a smaller plan unchanged", async () => {
+			const { runner } = runnerFor(SAMPLE_BOARDROOM_PLAN);
+			const plan = await planStudioRun(ROOT, "Decide on chips", {
+				hosts: ["sorkin"],
+				speakers: ["huang", "nadella", "amodei"],
+				maxRoundsCap: 8,
+				runner,
+			});
+			expect(plan.maxRounds).toBe(3);
+		});
 	});
 
 	describe("formatStudioPlanMarkdown", () => {

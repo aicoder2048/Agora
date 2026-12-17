@@ -107,6 +107,8 @@ just guest=hassabis source=./papers/ course "Reinforcement Learning Foundations"
 ```sh
 # 只出方案，审阅后再决定是否录制
 just studio-plan "Decide whether to open-source our SDK"
+# 执行审阅过（也可以手工改过）的方案，不重新规划
+just studio-run studio/2026-12-17T09-20-00.206Z-decide-whether-to-open-source-our-sdk
 # 规划 → 会前研究 → 录制 → 会后出版，一条命令跑完
 just voice=off studio "Decide whether to open-source our SDK"
 just source=./docs/ studio "Due diligence on our Series A pitch"
@@ -117,10 +119,13 @@ just source=./docs/ studio "Due diligence on our Series A pitch"
   2. 会前研究员生成研报，每位嘉宾只拿到自己的立场简报。
   3. 以无头 RPC 模式录制，`AGORA_CONVERGENCE=on`：每轮结束时由收敛评估器对照退出条件，达标就提前收尾。
   4. 会后出版人写出交付物：`decision-memo.md`、`diligence-qa.md`、`flashcards.md` 或 `synthesis-brief.md`。
-- 产物在 `studio/<时间戳>-<slug>/`（`plan.json`、`plan.md`、`dossier.*`、`scenario.json`、交付物）；单期文字稿和音频照常在 `episodes/`，交付物也会复制一份到那里。
-- 支持 `voice`、`source`、`plan_only`（等同 `studio-plan`）和 `moderator_model`。演播室总是录制（`AGORA_RECORD=on`），不受 `record` 影响。
+- `studio-plan` 之后要用 `studio-run <方案目录>` 执行那份方案；再跑 `just studio` 会重新规划，得到一份新方案。`studio-run` 会重新校验 `plan.json`，并沿用规划时保存在 `request.json` 里的目标和 `source`（命令行再写 `source=` 时以命令行为准）。
+- 产物在 `studio/<时间戳>-<slug>/`（`plan.json`、`plan.md`、`request.json`、`dossier.*`、`scenario.json`、交付物）；单期文字稿和音频照常在 `episodes/`，交付物也会复制一份到那里。
+- 支持 `voice`、`source`、`plan_only`（等同 `studio-plan`）、`moderator_model`、`judge`、`factcheck` 和 `personas`（制片人可以把自定义角色排进阵容）。演播室总是录制（`AGORA_RECORD=on`），不受 `record` 影响。
+- `host=<id>` 锁定主持人：不写时由制片人选；写了以后制片人必须用这位主持人，也不会把他排进阵容。
+- `max_rounds=<1–12>` 设轮数上限：制片人方案里的轮数超过上限时按上限截断；收敛评估器仍可能提前收尾。例：`just host=fridman max_rounds=4 judge=on studio "Decide whether to open-source our SDK"`。
 - 阵容超过 6 人时，`run-studio.ts` 会把 `AGORA_MAX_CAST` 设成阵容人数，不受辩论默认 6 人上限的限制。
-- 单期录制最长 30 分钟。制片、研究和出版各是一次后台模型调用，收敛评估每轮一次。
+- 单期录制最长 90 分钟（含本地 qwen 语音合成）。制片、研究和出版各是一次后台模型调用，收敛评估每轮一次。
 
 ## 切换主持人（Switchable Host）与自定义角色（Personas）
 
@@ -176,6 +181,7 @@ just cast=huang,amodei,rubio scenario=scenarios/example-ai-crisis.json judge=on 
 
 - `voice=on` 或 `voice=edge` 使用在线 Edge TTS 预置音色。发言文字会发送给 Edge。
 - `voice=qwen` 使用本地 Qwen3-TTS 生成英语语音。参考录音与逐字稿仅在本机使用，不会上传。
+- qwen 某一段合成失败（比如三次都没通过质量检查）时，这一段改用 edge-tts，并提示“qwen 合成失败，这一段改用 edge-tts”。edge-tts 也失败才关闭语音。`studio` 和 `course` 会把这类提示打印到终端；开了语音却没生成 `episode.mp3` 时，结尾会给出 ⚠ 警告。
 - `voice=off` 关闭语音。会话中输入 `/voice` 可切换语音开关，关闭时会中止正在播放和等待合成的片段。
 
 两种引擎都使用 FFmpeg 将响度调整到约 −20 LUFS，目标真峰值上限为 −1.5 dBTP。Qwen 每段最多 50 个单词，每次发言默认合成并经 Whisper 回听与声纹相似度质检（最多 3 次重试），三次均未达标时自动关闭语音并继续文字节目。

@@ -171,9 +171,9 @@
   <p>结论：多集课程和自主演播室各有一个“项目目录”，放计划和进度；每一集的节目本身仍写进 <code>episodes/</code>。两者的目录名都用 ISO 时间戳（冒号换成 <code>-</code>）加目标或主题的缩写。</p>
   <div class="grid-2">
     <div class="kp"><div class="k">courses/&lt;时间戳&gt;-&lt;slug&gt;/</div><div class="v">课程大纲与进度</div><p><code>course.json</code> 存大纲和每集的完成状态；<code>syllabus.md</code> 是给人读的大纲，每集完成后回填文字稿、音频、笔记、测验的链接。中断后用 <code>just course-resume &lt;目录&gt;</code> 从断点继续。</p></div>
-    <div class="kp"><div class="k">studio/&lt;时间戳&gt;-&lt;slug&gt;/</div><div class="v">方案、调研与交付物</div><p><code>plan.json</code>、<code>plan.md</code>（制片方案）、<code>dossier.json</code>、<code>dossier.md</code>（赛前调研）、可选 <code>personas.json</code>、<code>scenario.json</code>，以及交付物：<code>decision-memo.md</code>、<code>diligence-qa.md</code>、<code>flashcards.md</code> 或 <code>synthesis-brief.md</code> 之一。</p></div>
+    <div class="kp"><div class="k">studio/&lt;时间戳&gt;-&lt;slug&gt;/</div><div class="v">方案、调研与交付物</div><p><code>plan.json</code>、<code>plan.md</code>（制片方案）、<code>request.json</code>（目标和资料，供 studio-run 复用）、<code>dossier.json</code>、<code>dossier.md</code>（赛前调研）、可选 <code>personas.json</code>、<code>scenario.json</code>，以及交付物：<code>decision-memo.md</code>、<code>diligence-qa.md</code>、<code>flashcards.md</code> 或 <code>synthesis-brief.md</code> 之一。</p></div>
   </div>
-  <p>演播室的交付物写两份：一份在 <code>studio/</code>，一份在对应的 <code>episodes/</code> 单期目录。用 <code>just studio-plan</code> 只规划时，目录里只有 <code>plan.json</code> 和 <code>plan.md</code>。两条流水线的细节见 <a href="AG03-live-controls-course-studio.html">AG03</a>。</p>
+  <p>演播室的交付物写两份：一份在 <code>studio/</code>，一份在对应的 <code>episodes/</code> 单期目录。用 <code>just studio-plan</code> 只规划时，目录里只有 <code>plan.json</code>、<code>plan.md</code> 和 <code>request.json</code>；之后用 <code>just studio-run</code> 在同一个目录里接着执行。两条流水线的细节见 <a href="AG03-live-controls-course-studio.html">AG03</a>。</p>
 </section>
 
 <!-- ============ 6 ============ -->
@@ -207,9 +207,9 @@
     <div class="explain">时间用本地时间 <code>YYYY-MM-DD_HH-MM</code>；缩写转小写、标点换成 <code>-</code>、截到 40 个字符，所以 principles 只剩 <code>princi</code>。</div>
   </div>
   <div class="quiz" data-answer="0">
-    <div class="q">一期辩论开着语音录制，但其中一段语音合成失败了。导出结果是？</div>
+    <div class="q">一期辩论开着 Edge 语音（<code>voice=on</code>）录制，但其中一段 Edge 合成失败了。导出结果是？</div>
     <div class="opts"><button>有 transcript.md，没有 episode.mp3</button><button>有 episode.mp3，缺的那段是静音</button><button>什么都不导出</button><button>重新合成那一段后导出 MP3</button></div>
-    <div class="explain"><code>save()</code> 只在每一段都有音频时拼 MP3，否则只写文字稿。另外，合成失败时语音会自动关闭（见 <a href="AG04-voice.html#s4">AG04</a>）。</div>
+    <div class="explain"><code>save()</code> 只在每一段都有音频时拼 MP3，否则只写文字稿。Edge 合成失败时语音会自动关闭。用 <code>voice=qwen</code> 时，Qwen 一段失败会先改用 Edge 合成这一段，MP3 仍然完整（见 <a href="AG04-voice.html#s4">AG04</a>）。</div>
   </div>
   <div class="quiz" data-answer="1">
     <div class="q"><code>just course "Modern Distributed Systems" 4</code> 没写 record=on，会怎样？</div>
@@ -281,7 +281,7 @@ CL.onReady(function () {
       out: "读：course-planner.md、learn 提示词、run-course.ts。写：courses/ 下一个课程目录；每集在 episodes/ 下各一个单期目录（course 默认录制）。" },
     { name: "studio", cmd: "just studio \"Decide whether to open-source our SDK\"",
       rd: { justfile: "", agents: "", prompts: "producer.md、researcher.md、goal-critic.md、publisher.md + 格式提示词", ext: "producer.ts、critic.ts、research-publish.ts", scripts: "run-studio.ts" },
-      wr: { studio: "", st: "plan.json · plan.md · dossier.* · scenario.json · 交付物", episodes: "", ep: "录制的节目 + 交付物副本" },
+      wr: { studio: "", st: "plan.json · plan.md · request.json · dossier.* · scenario.json · 交付物", episodes: "", ep: "录制的节目 + 交付物副本" },
       out: "读：四类演播室提示词和 run-studio.ts。写两处：studio/ 下的方案、调研和交付物；episodes/ 下的节目和交付物副本。run-studio.ts 固定 AGORA_RECORD=on。" },
     { name: "voice-prep", cmd: "just voice-prep clip.mp4 huang",
       rd: { justfile: "", scripts: "voice-prep.py", media: "clip.mp4" },

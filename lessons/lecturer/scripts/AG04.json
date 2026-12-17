@@ -56,7 +56,7 @@
       "section": "s2",
       "kind": "say",
       "target": "#s2",
-      "say": "还要记住一条兜底规则。任何一段合成或播放失败，VoicePlayer 会清空队列、关闭语音。节目不会中断，只是变成纯文字继续。"
+      "say": "还要记住一条兜底规则。Qwen 合成某一段失败，这一段改用 Edge 合成，语音不关闭，录音仍然完整。Edge 也失败，VoicePlayer 才清空队列、关闭语音，节目变成纯文字继续。"
     },
     {
       "id": "s3-01",
@@ -101,7 +101,7 @@
       "section": "s3",
       "kind": "demo",
       "target": "#demo1",
-      "say": "现在把文件状态改成只有 wav。结果变成报错：文件不成对。这一段合成失败，VoicePlayer 关闭语音，节目以文字继续。",
+      "say": "现在把文件状态改成只有 wav。结果变成报错：文件不成对。这一段 Qwen 合成失败，VoicePlayer 改用 Edge 合成这一段，语音不关闭。",
       "actions": [
         {
           "set": "#d1-role",
@@ -173,7 +173,7 @@
       "section": "s4",
       "kind": "say",
       "target": "#s4 h2",
-      "say": "第三个重点，质检闸门。Qwen 合成的每一段都要回听检查。不合格就重来，最多三次。三次都不合格，Agora 关闭语音，节目以文字继续。"
+      "say": "第三个重点，质检闸门。Qwen 合成的每一段都要回听检查。不合格就重来，最多三次。三次都不合格，这一段改用 Edge 合成，后面的发言照常用 Qwen。"
     },
     {
       "id": "s4-02",
@@ -241,7 +241,7 @@
       "section": "s4",
       "kind": "demo",
       "target": "#demo2",
-      "say": "最后选三次都不合格。共运行 3 次，qwen 点 py 报三次合成都未通过质检。VoicePlayer 清空队列、关闭语音，节目以文字继续。",
+      "say": "最后选三次都不合格。共运行 3 次，qwen 点 py 报三次合成都未通过质检。VoicePlayer 改用 Edge 合成这一段，语音不关闭，录音仍然完整。",
       "actions": [
         {
           "click": "#demo2 [data-ref=\"1\"]"
@@ -372,9 +372,9 @@
       "section": "s7",
       "kind": "quiz",
       "target": "#s7 .quiz",
-      "say": "第二题。用 qwen 模式，角色是默认主持人 sorkin，voices 目录里只有 moderator 点 wav，没有 txt。结果是？A，回退到预置音色。B，报错，要求两个文件都提供。C，用 Whisper 自动生成逐字稿后克隆。D，改用 Edge。选完按空格。",
+      "say": "第二题。qwen 模式，主持人 sorkin，voices 里只有 moderator 点 wav，没有 txt。synthesize 怎么处理？A，回退到预置音色。B，报错，要求两个文件都提供。C，用 Whisper 自动生成逐字稿后克隆。D，改用 Edge。选完按空格。",
       "nth": 1,
-      "explain": "答案是 B。只要有一个文件存在，就要求两个都在。两个都没有，才回退到预置音色，所以 A 不对。自动生成逐字稿是 voice-prep 的事，合成时不做。"
+      "explain": "答案是 B。只要有一个文件存在，就要求两个都在。两个都没有，才回退到预置音色，所以 A 不对。自动生成逐字稿是 voice-prep 的事，合成时不做。D 是下一层 VoicePlayer 在报错之后做的事。"
     },
     {
       "id": "s7-03",
@@ -390,9 +390,9 @@
       "section": "s7",
       "kind": "quiz",
       "target": "#s7 .quiz",
-      "say": "第四题。三次合成都没通过质检，会发生什么？A，语音自动关闭，节目以文字继续。B，节目终止。C，跳过这一段，下一段继续出声。D，改用 Edge 再试。选完按空格。",
+      "say": "第四题。三次合成都没通过质检，会发生什么？A，语音自动关闭，节目以文字继续。B，节目终止。C，跳过这一段，下一段继续出声。D，这一段改用 Edge 合成。选完按空格。",
       "nth": 3,
-      "explain": "答案是 A。VoicePlayer 收到错误，清空队列并关闭语音。节目不会终止，也不会自动换成 Edge。"
+      "explain": "答案是 D。VoicePlayer 把这一段交给 Edge 合成，语音不关闭，录音仍然完整。只有 Edge 也失败，才关闭语音。"
     },
     {
       "id": "s7-05",

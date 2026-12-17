@@ -4,7 +4,8 @@ set positional-arguments
 moderator_model := "openai-codex/gpt-6.3-astra"
 # 语音：on 使用 Edge，qwen 使用本地 Qwen3-TTS，off 关闭语音
 voice := "on"
-host := "sorkin"
+# 主持人：留空等于 sorkin；studio 留空时由制片人选，填了就锁定
+host := ""
 cast := "trump,obama"
 guest := "huang"
 # 录制：on 导出文字稿和音频，off 不导出；留空按命令默认（course 录制，其他命令不录）
@@ -21,6 +22,8 @@ style := "socratic"
 background := ""
 source := ""
 plan_only := "off"
+# studio 的轮数上限：留空不限，填 1–12
+max_rounds := ""
 export AGORA_HOST := host
 export AGORA_CAST := cast
 export AGORA_GUEST := guest
@@ -37,6 +40,7 @@ export AGORA_STYLE := style
 export AGORA_BACKGROUND := background
 export AGORA_SOURCE := source
 export AGORA_PLAN_ONLY := plan_only
+export AGORA_MAX_ROUNDS := max_rounds
 export AGORA_VOICE := voice
 
 # 列出所有命令
@@ -282,6 +286,13 @@ studio goal="":
         read -r -p "Studio 目标：" goal
     fi
     AGORA_MODERATOR_MODEL="{{ moderator_model }}" exec bun scripts/run-studio.ts "$goal"
+
+# 执行已审阅的 Studio 方案（不重新规划）：just studio-run studio/2026-...-my-goal
+studio-run dir:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    AGORA_MODERATOR_MODEL="{{ moderator_model }}" exec bun scripts/run-studio.ts --run "$1"
 
 # 仅规划 Agora Studio 方案（不立即录制）：just studio-plan "Decide whether to open-source our SDK"
 studio-plan goal="":

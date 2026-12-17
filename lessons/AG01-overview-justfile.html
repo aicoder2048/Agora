@@ -107,7 +107,7 @@ just cast=huang,rubio voice=off record=on debate "Should schools set aside one d
   <p>变量必须写在命令名<b>前面</b>。justfile 顶部给每个变量一个默认值，再用 <code>export</code> 把它导出成环境变量。扩展和子进程读的是环境变量。</p>
   <div class="tbl-wrap"><table class="tbl">
     <tr><th>just 变量</th><th>导出为</th><th>默认值</th><th>作用</th></tr>
-    <tr><td><code>host</code></td><td><code>AGORA_HOST</code></td><td><code>sorkin</code></td><td>主持人 ID</td></tr>
+    <tr><td><code>host</code></td><td><code>AGORA_HOST</code></td><td>空（等于 <code>sorkin</code>；studio 留空时由制片人选）</td><td>主持人 ID</td></tr>
     <tr><td><code>cast</code></td><td><code>AGORA_CAST</code></td><td><code>trump,obama</code></td><td>多人格式的参与者</td></tr>
     <tr><td><code>guest</code></td><td><code>AGORA_GUEST</code></td><td><code>huang</code></td><td>podcast、learn 的嘉宾</td></tr>
     <tr><td><code>voice</code></td><td><code>AGORA_VOICE</code></td><td><code>on</code></td><td>on / edge / qwen / off</td></tr>
@@ -115,7 +115,7 @@ just cast=huang,rubio voice=off record=on debate "Should schools set aside one d
     <tr><td><code>judge</code>、<code>factcheck</code></td><td><code>AGORA_JUDGE</code>、<code>AGORA_FACTCHECK</code></td><td><code>off</code></td><td>AI 裁判、实时事实核查</td></tr>
     <tr><td><code>personas</code>、<code>models</code>、<code>scenario</code></td><td><code>AGORA_PERSONAS</code>、<code>AGORA_MODELS</code>、<code>AGORA_SCENARIO</code></td><td>空</td><td>自定义角色、模型覆盖、剧本</td></tr>
     <tr><td><code>level</code>、<code>duration</code>、<code>style</code>、<code>background</code>、<code>source</code></td><td><code>AGORA_LEVEL</code> 等</td><td><code>intermediate</code>、<code>30</code>、<code>socratic</code></td><td>learn 和 course 专用</td></tr>
-    <tr><td><code>max_cast</code>、<code>plan_only</code></td><td><code>AGORA_MAX_CAST</code>、<code>AGORA_PLAN_ONLY</code></td><td>空、<code>off</code></td><td>辩论人数上限、只规划不录制</td></tr>
+    <tr><td><code>max_cast</code>、<code>plan_only</code>、<code>max_rounds</code></td><td><code>AGORA_MAX_CAST</code>、<code>AGORA_PLAN_ONLY</code>、<code>AGORA_MAX_ROUNDS</code></td><td>空、<code>off</code>、空</td><td>辩论人数上限、只规划不录制、studio 轮数上限</td></tr>
     <tr><td><code>moderator_model</code></td><td>直接写进 <code>--model</code></td><td><code>openai-codex/gpt-6.3-astra</code></td><td>主持人模型</td></tr>
   </table></div>
   <div class="callout tip"><span class="ttl">统一的前缀</span>所有 just 变量都导出成 <code>AGORA_</code> 开头的环境变量。语音变量 <code>voice</code> 导出成 <code>AGORA_VOICE</code>。早期版本叫 <code>DEBATE_VOICE</code>，现在已经改名。旧名字不再生效，shell 里还设着它时要改掉。</div>
@@ -326,7 +326,7 @@ CL.onReady(function () {
     const vars = [o.host !== "sorkin" ? "host=" + o.host : "", key + "=" + o.people.replace(/\s/g, ""), "voice=" + o.voice, o.rec === "on" ? "record=on" : "", o.max && o.fmt === "debate" ? "max_cast=" + o.max : ""].filter(Boolean);
     const just = "just " + vars.join(" ") + " " + o.fmt + (o.topic.trim() ? " \"" + o.topic.trim() + "\"" : "") + (o.rounds.trim() ? " " + o.rounds.trim() : "");
     const res = evaluate(o);
-    const env = ["AGORA_HOST=" + o.host, "AGORA_" + key.toUpperCase() + "=" + o.people.replace(/\s/g, ""), "AGORA_VOICE=" + o.voice, "AGORA_RECORD=" + o.rec].concat(o.max && o.fmt === "debate" ? ["AGORA_MAX_CAST=" + o.max] : []);
+    const env = ["AGORA_HOST=" + (o.host !== "sorkin" ? o.host : "（空，等于 sorkin）"), "AGORA_" + key.toUpperCase() + "=" + o.people.replace(/\s/g, ""), "AGORA_VOICE=" + o.voice, "AGORA_RECORD=" + (o.rec === "on" ? "on" : "（空，等于 off）")].concat(o.max && o.fmt === "debate" ? ["AGORA_MAX_CAST=" + o.max] : []);
     CL.$("#d1-cmd").textContent = "$ " + just + "\n\n# 导出的环境变量（节选）\n" + env.join("  ") + (res.stopAt ? "" : "\n\n# 第 4 步实际执行\n" + piCommand(o, res));
     CL.$("#d1-checks").innerHTML = res.checks.map(([ok, t]) => "<li class=\"" + (ok ? "ok" : "bad") + "\">" + CL.esc(t) + "</li>").join("");
     CL.$("#d1-out").textContent = res.stopAt

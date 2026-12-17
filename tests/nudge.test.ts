@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildHostNudge, MAX_HOST_NUDGES, shouldNudgeHost } from "../extensions/agora/nudge.ts";
+import { buildHostNudge, MAX_HOST_NUDGES, shouldNudgeHost, planSettle } from "../extensions/agora/nudge.ts";
 
 const ongoing = { sessionActive: true, finished: false, concluded: false, aborted: false, spokeThisRun: false, nudgesSoFar: 0 };
 
@@ -34,4 +34,17 @@ describe("buildHostNudge", () => {
 		expect(text).toContain("speak");
 		expect(text).toContain("Do not repeat");
 	});
+});
+
+test("a settle that nudges the host keeps the episode open and the process alive", () => {
+	expect(planSettle({ nudged: true, headless: true })).toEqual({ finishEpisode: false, shutdown: false });
+	expect(planSettle({ nudged: true, headless: false })).toEqual({ finishEpisode: false, shutdown: false });
+});
+
+test("a headless run shuts pi down only after the episode is saved", () => {
+	expect(planSettle({ nudged: false, headless: true })).toEqual({ finishEpisode: true, shutdown: true });
+});
+
+test("an interactive session saves the episode but stays open", () => {
+	expect(planSettle({ nudged: false, headless: false })).toEqual({ finishEpisode: true, shutdown: false });
 });

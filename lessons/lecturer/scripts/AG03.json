@@ -190,7 +190,7 @@
       "section": "s5",
       "kind": "demo",
       "target": "#demo3",
-      "say": "我先勾上只规划，也就是 studio plan。点一次下一段，流水线在第一段之后就退出了，只写下方案文件。你先审阅方案，满意了再正式运行。",
+      "say": "我先勾上只规划，也就是 studio plan。点一次下一段，流水线在第一段之后就退出了，只写下方案文件。你先审阅方案，满意了用 just studio run 执行这份方案。注意，直接再跑 just studio 会重新规划。",
       "actions": [
         {
           "set": "#d3-plan",

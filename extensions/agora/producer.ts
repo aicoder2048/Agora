@@ -77,6 +77,10 @@ export interface ProducerPromptOptions {
 	hosts: readonly string[];
 	speakers: readonly string[];
 	sourceSummary?: string;
+	/** 用户指定的主持人；制片人必须用它，且不能把它排进阵容。 */
+	fixedHost?: string;
+	/** 用户指定的轮数上限。 */
+	maxRoundsCap?: number;
 }
 
 export interface ParseStudioPlanOptions {
@@ -88,6 +92,8 @@ export interface PlanStudioRunOptions {
 	hosts?: readonly string[];
 	speakers?: readonly string[];
 	sourceSummary?: string;
+	fixedHost?: string;
+	maxRoundsCap?: number;
 	model?: string;
 	signal?: AbortSignal;
 	runner?: ProducerRunner;
@@ -113,6 +119,12 @@ export function buildProducerPrompt(goal: string, options: ProducerPromptOptions
 		`Available Hosts: ${options.hosts.join(", ")}`,
 		`Available Speakers: ${options.speakers.join(", ")}`,
 	];
+	if (options.fixedHost) {
+		lines.push(`Required Host: ${options.fixedHost} (use exactly this host; never put them in cast or guest)`);
+	}
+	if (options.maxRoundsCap) {
+		lines.push(`Round Limit: maxRounds must not exceed ${options.maxRoundsCap}`);
+	}
 
 	if (options.sourceSummary?.trim()) {
 		lines.push(
@@ -536,6 +548,8 @@ export async function planStudioRun(
 		hosts,
 		speakers,
 		sourceSummary: options?.sourceSummary,
+		fixedHost: options?.fixedHost,
+		maxRoundsCap: options?.maxRoundsCap,
 	});
 	const raw = options?.runner
 		? await options.runner(prompt)
@@ -544,8 +558,27 @@ export async function planStudioRun(
 				model: options?.model,
 				signal: options?.signal,
 			});
-	return parseStudioPlan(raw, cleanedGoal, {
+	const plan = parseStudioPlan(raw, cleanedGoal, {
 		validHosts: hosts,
 		validSpeakers: speakers,
 	});
+	return applyUserConstraints(plan, options?.fixedHost, options?.maxRoundsCap);
+}
+
+/** 制片人是模型，可能不遵守约束；在这里强制执行用户指定的主持人和轮数上限。 */
+function applyUserConstraints(plan: StudioPlan, fixedHost?: string, maxRoundsCap?: number): StudioPlan {
+	let constrained = plan;
+	if (fixedHost && plan.host !== fixedHost) {
+		const participants = plan.guest ? [plan.guest] : (plan.cast ?? []);
+		if (participants.includes(fixedHost)) {
+			throw new Error(
+				`Studio plan cast the required host "${fixedHost}" as a participant; pick another host or rerun`,
+			);
+		}
+		constrained = { ...constrained, host: fixedHost };
+	}
+	if (maxRoundsCap && constrained.maxRounds > maxRoundsCap) {
+		constrained = { ...constrained, maxRounds: maxRoundsCap };
+	}
+	return constrained;
 }

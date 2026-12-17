@@ -112,7 +112,7 @@
     <li><b>清理文字。</b>朗读前删掉 <code>[S1]</code> 这类资料引用标记和 Markdown 符号。文字稿里的引用保留，只是不念出来。</li>
     <li><b>Edge 路径。</b>每个角色的音色、语速、音高写在 <code>speakers.ts</code> 的 <code>voice</code> 字段里。例如默认主持人 sorkin 用 <code>en-US-GuyNeural</code>、语速 <code>+12%</code>。自定义角色没写时用 <code>en-US-AndrewNeural</code>。</li>
     <li><b>Qwen 路径。</b>Agora 启动一个常驻的 <code>qwen.py</code> 进程，按行发送请求。模型加载一次，后面的发言复用。</li>
-    <li><b>出错就关。</b>任何一段合成或播放失败，<code>VoicePlayer</code> 清空队列、关闭语音，并提示“语音已关闭”。节目继续，只是没有声音。</li>
+    <li><b>先回退，再关闭。</b>Qwen 合成某一段失败时，这一段改用 Edge 合成，并提示“qwen 合成失败，这一段改用 edge-tts”。语音不关闭，录音仍然完整。Edge 也失败，或播放失败，<code>VoicePlayer</code> 才清空队列、关闭语音，并提示“语音已关闭”。节目继续，只是没有声音。</li>
   </ul>
   <div class="callout note"><span class="ttl">补充：为什么合成和播放分开排队</span>主持人请下一位发言时，上一位的声音可能还没播完。<code>say()</code> 让合成马上开始，播放排在前一段之后。这样下一段通常在轮到它时已经合成好，停顿更短。</div>
 </section>
@@ -161,7 +161,7 @@
 <!-- ============ 4 ============ -->
 <section class="lesson-sec" id="s4">
   <h2><span class="num">04</span>Qwen 的质检闸门</h2>
-  <p>结论：Qwen 合成的每一段都要回听检查。不合格就重新合成，最多 3 次。3 次都不合格，Agora 关闭语音，节目以文字继续。</p>
+  <p>结论：Qwen 合成的每一段都要回听检查。不合格就重新合成，最多 3 次。3 次都不合格，这一段改用 Edge 合成，后面的发言照常用 Qwen。</p>
   <blockquote class="src">每段 ≤50 词最多尝试 3 次并经 whisper-large-v3-turbo 错词率（≤15%）与声纹余弦相似度（≥0.70）质检，最后经 FFmpeg 两遍 loudnorm 标准化到 -20 LUFS / -1.5 dBTP。<cite>白皮书 §4</cite></blockquote>
   <ol class="steps">
     <li><b>分段。</b>一次发言按 ≤50 个英文单词切段，尽量在句号、问号处断开。段与段之间留 0.2 秒静音。</li>
@@ -241,19 +241,19 @@
     <div class="explain">Edge TTS 是在线服务，文字会发给微软。Qwen 在本机合成，参考录音和逐字稿只在本机使用。</div>
   </div>
   <div class="quiz" data-answer="1">
-    <div class="q">voice=qwen，角色是默认主持人 sorkin，<code>voices/</code> 里只有 <code>moderator.wav</code>，没有 <code>moderator.txt</code>。结果是？</div>
+    <div class="q">voice=qwen，角色是默认主持人 sorkin，<code>voices/</code> 里只有 <code>moderator.wav</code>，没有 <code>moderator.txt</code>。<code>qwen.py</code> 的 <code>synthesize()</code> 怎么处理？</div>
     <div class="opts"><button>回退到预置音色</button><button>报错：请同时提供 voices/moderator.wav 和 voices/moderator.txt</button><button>用 Whisper 自动生成逐字稿后克隆</button><button>改用 Edge</button></div>
-    <div class="explain">只要有一个文件存在，<code>synthesize()</code> 就要求两个都在。两个都没有时才回退到预置音色。自动生成逐字稿是 <code>voice-prep</code> 的事，合成时不做。</div>
+    <div class="explain">只要有一个文件存在，<code>synthesize()</code> 就要求两个都在。两个都没有时才回退到预置音色。自动生成逐字稿是 <code>voice-prep</code> 的事，合成时不做。报错之后，VoicePlayer 才把这一段改用 Edge 合成；那是下一层的事，不是 <code>synthesize()</code> 做的。</div>
   </div>
   <div class="quiz" data-answer="3">
     <div class="q">一段合成的错词率是 10%，声纹相似度是 0.65，有参考录音。这次尝试合格吗？</div>
     <div class="opts"><button>合格，因为错词率 ≤15%</button><button>合格，因为相似度只是参考</button><button>不合格，因为错词率太高</button><button>不合格，因为相似度低于 0.70</button></div>
     <div class="explain">两个条件都要满足：错词率 ≤15% 并且相似度 ≥0.70。克隆时相似度低于 0.70 直接判不合格。</div>
   </div>
-  <div class="quiz" data-answer="0">
+  <div class="quiz" data-answer="3">
     <div class="q">三次合成都没通过质检，会发生什么？</div>
-    <div class="opts"><button>语音自动关闭，节目以文字继续</button><button>节目终止</button><button>跳过这一段，下一段继续出声</button><button>改用 Edge 再试</button></div>
-    <div class="explain">qwen.py 报“三次合成都未通过语音质量检查”。VoicePlayer 收到错误后清空队列并关闭语音。节目继续，只有文字。</div>
+    <div class="opts"><button>语音自动关闭，节目以文字继续</button><button>节目终止</button><button>跳过这一段，下一段继续出声</button><button>这一段改用 Edge 合成</button></div>
+    <div class="explain">qwen.py 报“三次合成都未通过语音质量检查”。VoicePlayer 把这一段交给 Edge 合成，语音不关闭，录音仍然完整。只有 Edge 也失败才关闭语音。</div>
   </div>
 
   <h3>速记表</h3>
@@ -263,7 +263,7 @@
     <tr><td>槽位</td><td>sorkin→moderator；其他主持人和发言人用 ID；自定义可写 voice.slot</td></tr>
     <tr><td>克隆条件</td><td>wav + txt 都在→克隆；都不在→预置音色；不成对或 txt 空→报错</td></tr>
     <tr><td>质检</td><td>≤50 词一段，最多 3 次；错词 ≤15%，相似度 ≥0.70</td></tr>
-    <tr><td>失败</td><td>任何一段失败→关闭语音，节目以文字继续</td></tr>
+    <tr><td>失败</td><td>Qwen 一段失败→这一段改用 Edge；Edge 也失败→关闭语音，节目以文字继续</td></tr>
     <tr><td>响度</td><td>−20 LUFS，真峰值 −1.5 dBTP；Qwen 两遍，Edge 一遍</td></tr>
     <tr><td>缓存</td><td>键 = 路径 + 修改时间 + 大小；开场 warmup 预热</td></tr>
     <tr><td>导出</td><td>record=on 且每段都有音频→episode.mp3</td></tr>
@@ -315,10 +315,10 @@ CL.onReady(function () {
         out = "回退：两个文件都没有，用 CustomVoice 预置音色 " + r.qwen + "。不检查声纹相似度，节目正常出声。";
       } else if (!(wav && txt)) {
         lines.push("→ ValueError：请同时提供 voices/" + r.slot + ".wav 和 voices/" + r.slot + ".txt");
-        out = "报错：文件不成对。这一段合成失败，VoicePlayer 关闭语音，节目以文字继续。";
+        out = "报错：文件不成对。这一段 Qwen 合成失败，VoicePlayer 改用 Edge 合成这一段，语音不关闭。";
       } else if (f === "empty") {
         lines.push("→ ValueError：请填写 voices/" + r.slot + ".txt 的录音原文");
-        out = "报错：逐字稿为空。这一段合成失败，VoicePlayer 关闭语音，节目以文字继续。";
+        out = "报错：逐字稿为空。这一段 Qwen 合成失败，VoicePlayer 改用 Edge 合成这一段，语音不关闭。";
       } else {
         lines.push("→ model(\"Base\") + ref_audio=voices/" + r.slot + ".wav + ref_text=逐字稿");
         lines.push("→ 提取（或从缓存取）参考声纹，质检时比较相似度");
@@ -371,7 +371,7 @@ CL.onReady(function () {
     CL.$$("#d2-takes select").forEach((s) => s.addEventListener("change", () => { takes[+s.dataset.k] = s.value; draw2(); }));
     let out = "共运行 " + ran + " 次。";
     if (best) out += "选中第 " + (best.k + 1) + " 次（" + best.rank[0] + " 词差异）。这一段通过质检，进入两遍 loudnorm：目标 −20 LUFS，真峰值 ≤ −1.5 dBTP。";
-    else out += "三次都不合格 → qwen.py 报“三次合成都未通过语音质量检查” → VoicePlayer 清空队列、关闭语音，节目以文字继续。";
+    else out += "三次都不合格 → qwen.py 报“三次合成都未通过语音质量检查” → VoicePlayer 改用 Edge 合成这一段，语音不关闭，录音仍然完整。";
     if (ran === 3 && best && best.rank[0] > 0) out += " 跑满 3 次的原因：合格的几次都有错词，没有满足“至少 2 次且最好的一次 0 词差异”。";
     CL.$("#d2-out").textContent = out;
   }

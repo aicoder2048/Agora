@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { StudioPlan } from "../extensions/agora/producer.ts";
@@ -11,6 +11,9 @@ import {
 	materializeStudioConfig,
 	parseStudioCliArgs,
 	slugifyStudio,
+	parseMaxRoundsCap,
+	parseStudioHost,
+	loadReviewedPlan,
 } from "../scripts/run-studio.ts";
 
 test("parseStudioCliArgs parses goal and --plan-only flag in any position", () => {
@@ -203,5 +206,78 @@ test("bun build compiles scripts/run-studio.ts and extensions/agora/index.ts cle
 		expect(indexBuild.exitCode).toBe(0);
 	} finally {
 		await rm(outdir, { recursive: true, force: true });
+	}
+});
+
+test("studio host: empty lets the producer choose, a known ID locks it, an unknown ID fails fast", () => {
+	expect(parseStudioHost(undefined)).toBeUndefined();
+	expect(parseStudioHost("  ")).toBeUndefined();
+	expect(parseStudioHost("fridman")).toBe("fridman");
+	expect(() => parseStudioHost("nobody-here")).toThrow();
+});
+
+test("studio max_rounds: empty means no cap, 1..12 accepted, anything else rejected", () => {
+	expect(parseMaxRoundsCap("")).toBeUndefined();
+	expect(parseMaxRoundsCap("4")).toBe(4);
+	expect(() => parseMaxRoundsCap("0")).toThrow(/max_rounds/);
+	expect(() => parseMaxRoundsCap("13")).toThrow(/max_rounds/);
+	expect(() => parseMaxRoundsCap("2.5")).toThrow(/max_rounds/);
+});
+
+test("parseStudioCliArgs --run takes a plan directory and needs no goal", () => {
+	expect(parseStudioCliArgs(["--run", "studio/2026-x-goal"])).toEqual({
+		goal: "",
+		planOnly: false,
+		runDir: "studio/2026-x-goal",
+	});
+	expect(() => parseStudioCliArgs(["--run"])).toThrow("--run");
+	expect(() => parseStudioCliArgs(["--run", "studio/a", "--plan-only"])).toThrow("--plan-only");
+});
+
+const REVIEWED_PLAN: StudioPlan = {
+	format: "learn",
+	host: "dwarkesh",
+	guest: "amodei",
+	topic: "Agentic engineering from first principles",
+	maxRounds: 4,
+	exitCriteria: ["Explain prompt vs context engineering"],
+	deliverableType: "flashcards",
+};
+
+test("loadReviewedPlan reads plan.json plus the saved goal and source", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "studio-run-"));
+	try {
+		await writeFile(join(dir, "plan.json"), JSON.stringify(REVIEWED_PLAN));
+		await writeFile(join(dir, "request.json"), JSON.stringify({ goal: "Teach me agentic engineering", source: "README.md" }));
+		const loaded = await loadReviewedPlan(dir);
+		expect(loaded.plan.host).toBe("dwarkesh");
+		expect(loaded.plan.maxRounds).toBe(4);
+		expect(loaded.goal).toBe("Teach me agentic engineering");
+		expect(loaded.source).toBe("README.md");
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("loadReviewedPlan falls back to the plan topic for older plans without request.json", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "studio-run-"));
+	try {
+		await writeFile(join(dir, "plan.json"), JSON.stringify(REVIEWED_PLAN));
+		const loaded = await loadReviewedPlan(dir);
+		expect(loaded.goal).toBe("Agentic engineering from first principles");
+		expect(loaded.source).toBeUndefined();
+	} finally {
+		await rm(dir, { recursive: true, force: true });
+	}
+});
+
+test("loadReviewedPlan rejects a missing or edited-into-invalid plan", async () => {
+	const dir = await mkdtemp(join(tmpdir(), "studio-run-"));
+	try {
+		await expect(loadReviewedPlan(dir)).rejects.toThrow("plan.json");
+		await writeFile(join(dir, "plan.json"), JSON.stringify({ ...REVIEWED_PLAN, guest: "nobody-here" }));
+		await expect(loadReviewedPlan(dir)).rejects.toThrow("nobody-here");
+	} finally {
+		await rm(dir, { recursive: true, force: true });
 	}
 });

@@ -27,3 +27,13 @@ export function buildHostNudge(): string {
 		"Do not repeat the text you already said; it has been shown and recorded.",
 	].join(" ");
 }
+
+/**
+ * 一次 agent_settled 之后做什么。提醒了主持人，节目还会继续，所以不收尾。
+ * 无头运行（studio / course）由扩展在收尾完成后自己让 pi 退出：
+ * 调用方若在 agent_end 就关 stdin，pi 会立刻关机，打断语音合成和学习笔记。
+ */
+export function planSettle(input: { nudged: boolean; headless: boolean }): { finishEpisode: boolean; shutdown: boolean } {
+	if (input.nudged) return { finishEpisode: false, shutdown: false };
+	return { finishEpisode: true, shutdown: input.headless };
+}

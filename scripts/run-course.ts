@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 /** Agora 多集播客课程运行器：规划 N 集课程大纲并依次生成连贯剧集。 */
+import { formatRpcNotice, missingAudioWarning } from "../extensions/agora/rpc-notice.ts";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -31,7 +32,8 @@ import {
 } from "../extensions/agora/speakers.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const EPISODE_TIMEOUT_MS = 30 * 60_000;
+// 包含本地 qwen 语音合成的时间：长节目合成要比录制慢得多。
+const EPISODE_TIMEOUT_MS = 90 * 60_000;
 const DEFAULT_MODERATOR_MODEL = "openai-codex/gpt-6.3-astra";
 
 function durationToTurns(rawDuration: string | undefined): number {
@@ -152,6 +154,8 @@ async function runLearnEpisodeRpc(options: {
 		env: {
 			...process.env,
 			...options.env,
+			// 节目收尾后由扩展让 pi 退出（见 nudge.ts planSettle）。
+			AGORA_HEADLESS: "on",
 			AGORA_FORMAT: "learn",
 			AGORA_GUEST: options.guest,
 			AGORA_PRIOR_CONTEXT: options.priorContext,
@@ -184,12 +188,15 @@ async function runLearnEpisodeRpc(options: {
 			} catch {
 				continue;
 			}
+			const notice = formatRpcNotice(event);
+			if (notice) console.log(notice);
 			if (event.type === "response" && event.success === false) {
 				rpcError = typeof event.error === "string" ? event.error : "RPC command failed";
 				proc.stdin.end();
 			} else if (event.type === "agent_end") {
+				// 不在这里关 stdin：pi 会立刻关机，打断收尾（语音合成、学习笔记、提醒主持人）。
+				// 扩展（AGORA_HEADLESS=on）收尾完成后自己让 pi 退出。
 				finished = true;
-				proc.stdin.end();
 			}
 		}
 	})();
@@ -521,6 +528,8 @@ async function main(): Promise<void> {
 		}
 
 		const episodeDir = await findNewEpisodeDir(episodesRoot, beforeDirs);
+		const audioWarning = episodeDir && record === "on" ? missingAudioWarning(voice, episodeDir) : undefined;
+		if (audioWarning) console.warn(audioWarning);
 		const artifacts = collectEpisodeArtifacts(courseDir, episodeDir);
 		const recap: CompletedEpisodeRecap = {
 			number: episode.number,

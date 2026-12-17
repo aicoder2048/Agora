@@ -252,7 +252,7 @@
       "section": "s5",
       "kind": "demo",
       "target": "#demo3",
-      "say": "我们把四段完整播一遍，交付物选决策备忘录。看读数，四段跑完，studio 目录里一共 6 个文件，有 plan、dossier、scenario，最后的 decision memo 同时写进 studio 和 episodes 两个目录。",
+      "say": "我们把四段完整播一遍，交付物选决策备忘录。看读数，四段跑完，studio 目录里一共 7 个文件，有 plan、request、dossier、scenario，最后的 decision memo 同时写进 studio 和 episodes 两个目录。",
       "actions": [
         {
           "set": "#d3-plan",
@@ -291,7 +291,7 @@
       "section": "s5",
       "kind": "demo",
       "target": "#demo3",
-      "say": "再打开 plan only。流水线写完 plan 点 json 和 plan 点 md 就退出，后面三段都不运行。这样你可以先审方案，再决定花不花录制的钱。这就是文件交接的好处：中间状态看得见，也能停在任何一段。",
+      "say": "再打开 plan only。流水线写完 plan 点 json、plan 点 md 和 request 点 json 就退出，后面三段都不运行。这样你可以先审方案，再决定花不花录制的钱。这就是文件交接的好处：中间状态看得见，也能停在任何一段。",
       "actions": [
         {
           "set": "#d3-plan",
@@ -405,9 +405,9 @@
       "section": "s10",
       "kind": "quiz",
       "target": "#s10 .quiz",
-      "say": "第四题。运行 just studio plan 以后，studio 目录里有哪些文件？A，plan 点 json 和 plan 点 md。B，plan、dossier 和 scenario。C，只有决策备忘录。D，什么都没有。选完按空格。",
+      "say": "第四题。运行 just studio plan 以后，studio 目录里有哪些文件？A，plan 点 json、plan 点 md 和 request 点 json。B，plan、dossier 和 scenario。C，只有决策备忘录。D，什么都没有。选完按空格。",
       "nth": 3,
-      "explain": "答案是 A。run studio 先写两份 plan 文件，然后发现是 plan only，就退出了。D 不对，方案是写进文件的，不只打印到终端。"
+      "explain": "答案是 A。run studio 先写两份 plan 文件和一份 request，然后发现是 plan only，就退出了。D 不对，方案是写进文件的，不只打印到终端。"
     },
     {
       "id": "s10-05",

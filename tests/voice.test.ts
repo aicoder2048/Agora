@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { MODERATOR, SPEAKERS } from "../extensions/agora/speakers.ts";
 import { VoicePlayer } from "../extensions/agora/voice.ts";
 
-test("Qwen 复用进程，按发言顺序播放，合成失败时关闭语音", async () => {
+test("Qwen 复用进程，按发言顺序播放；一段合成失败改用 edge-tts，edge 也失败才关闭语音", async () => {
 	const bin = await mkdtemp(join(tmpdir(), "debate-test-"));
 	const { PATH, AGORA_VOICE } = process.env;
 	const errors: string[] = [];
@@ -15,7 +15,7 @@ test("Qwen 复用进程，按发言顺序播放，合成失败时关闭语音", 
 import json, os, sys
 for line in sys.stdin:
     request = json.loads(line)
-    if request["text"] == "失败":
+    if "失败" in request["text"]:
         print('{"error":"缺少录音"}', flush=True)
         continue
     with open(request["output"], "w") as f:
@@ -32,10 +32,28 @@ for line in sys.stdin:
 		expect(errors).toEqual([]);
 		const played = await readFile(join(bin, "played"), "utf8");
 		expect(played).toMatch(/^(\d+) moderator ryan 提问\n\1 trump uncle_fu 回答\n$/);
+		// qwen 合成一段失败：这一段改用 edge-tts，语音不关闭，节目照样有完整录音。
+		await writeFile(join(bin, "edge-tts"), `#!/bin/sh
+while [ $# -gt 0 ]; do case "$1" in --file) f="$2"; shift 2;; --write-media) o="$2"; shift 2;; *) shift;; esac; done
+if grep -q 彻底失败 "$f"; then echo "edge offline" >&2; exit 1; fi
+printf 'edge ' > "$o"; cat "$f" >> "$o"; echo >> "$o"
+`, { mode: 0o700 });
+		await writeFile(join(bin, "ffmpeg"), `#!/bin/sh
+for a in "$@"; do last="$a"; done
+while [ $# -gt 0 ]; do case "$1" in -i) i="$2"; shift 2;; *) shift;; esac; done
+cp "$i" "$last"
+`, { mode: 0o700 });
 		player.say("失败", SPEAKERS.obama.voice);
 		await player.idle();
+		expect(player.enabled).toBe(true);
+		expect(errors).toEqual(["qwen 合成失败，这一段改用 edge-tts：Qwen3-TTS：缺少录音"]);
+		expect(await readFile(join(bin, "played"), "utf8")).toEndWith("edge 失败\n");
+
+		// edge-tts 也失败，才关闭语音。
+		player.say("彻底失败", SPEAKERS.obama.voice);
+		await player.idle();
 		expect(player.enabled).toBe(false);
-		expect(errors).toEqual(["语音已关闭：Qwen3-TTS：缺少录音"]);
+		expect(errors.at(-1)).toStartWith("语音已关闭：");
 	} finally {
 		player.stop();
 		process.env.PATH = PATH;

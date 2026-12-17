@@ -14,7 +14,7 @@ import {
 	assertCanSpeak, buildDebaterMessage, currentRound, type Debate, isFinished, nextStep, parseDebateArgs, type Speech,
 } from "./debate.ts";
 import { Episode } from "./episode.ts";
-import { buildHostNudge, MAX_HOST_NUDGES, shouldNudgeHost } from "./nudge.ts";
+import { buildHostNudge, MAX_HOST_NUDGES, planSettle, shouldNudgeHost } from "./nudge.ts";
 import { checkSpeechClaims, type FactCheckResult, formatFactCheckHint, formatFactCheckMarkdown } from "./factcheck.ts";
 import {
 	assertCanBoardroomSpeak,
@@ -622,12 +622,14 @@ export default function (pi: ExtensionAPI) {
 				await evaluateWithJudge();
 			}
 		}
-		await finishEpisode();
-		nudgeHostIfStalled(event.aborted, ctx);
+		const nudged = nudgeHostIfStalled(event.aborted, ctx);
+		const next = planSettle({ nudged, headless: process.env.AGORA_HEADLESS === "on" });
+		if (next.finishEpisode) await finishEpisode();
+		if (next.shutdown) ctx.shutdown();
 	});
 
 	// 主持人一轮里没调用 speak 就停下（有的模型把问题写成普通文字），提醒它继续。
-	function nudgeHostIfStalled(aborted: boolean, ctx: ExtensionContext) {
+	function nudgeHostIfStalled(aborted: boolean, ctx: ExtensionContext): boolean {
 		const speechCount = session?.state.speeches.length ?? 0;
 		const spokeThisRun = speechCount > speechesAtLastSettle;
 		speechesAtLastSettle = speechCount;
@@ -640,10 +642,11 @@ export default function (pi: ExtensionAPI) {
 			spokeThisRun,
 			nudgesSoFar: hostNudges,
 		});
-		if (!stalled) return;
+		if (!stalled) return false;
 		hostNudges += 1;
 		ctx.ui.notify(`主持人这一轮没有调用 speak，已提醒它继续（${hostNudges}/${MAX_HOST_NUDGES}）`, "warning");
 		pi.sendMessage({ customType: HOST_NUDGE, content: buildHostNudge(), display: false }, { triggerTurn: true });
+		return true;
 	}
 
 	// 主持人的开场白和总结是普通回复，在这里送去朗读。
