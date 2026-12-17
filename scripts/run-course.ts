@@ -330,7 +330,7 @@ async function main(): Promise<void> {
 	const envBackground = process.env.AGORA_BACKGROUND?.trim() || undefined;
 	const envSourceSpec = process.env.AGORA_SOURCE?.trim() || undefined;
 	const record = process.env.AGORA_RECORD?.trim() || "on";
-	const voice = process.env.DEBATE_VOICE?.trim() || "on";
+	const voice = process.env.AGORA_VOICE?.trim() || "on";
 	const planOnly = (process.env.AGORA_PLAN_ONLY?.trim() || "off").toLowerCase();
 	const model = process.env.AGORA_MODERATOR_MODEL?.trim() || DEFAULT_MODERATOR_MODEL;
 
@@ -481,7 +481,7 @@ async function main(): Promise<void> {
 		AGORA_DURATION: duration,
 		AGORA_STYLE: style,
 		AGORA_RECORD: record,
-		DEBATE_VOICE: voice,
+		AGORA_VOICE: voice,
 	};
 	if (background) sharedEnv.AGORA_BACKGROUND = background;
 	if (sourceSpec) sharedEnv.AGORA_SOURCE = sourceSpec;

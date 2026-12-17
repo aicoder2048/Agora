@@ -14,6 +14,7 @@ import {
 	assertCanSpeak, buildDebaterMessage, currentRound, type Debate, isFinished, nextStep, parseDebateArgs, type Speech,
 } from "./debate.ts";
 import { Episode } from "./episode.ts";
+import { buildHostNudge, MAX_HOST_NUDGES, shouldNudgeHost } from "./nudge.ts";
 import { checkSpeechClaims, type FactCheckResult, formatFactCheckHint, formatFactCheckMarkdown } from "./factcheck.ts";
 import {
 	assertCanBoardroomSpeak,
@@ -101,6 +102,7 @@ const PITCH_START = "pitch-start";
 const LEARN_START = "learn-start";
 const LEARN_GUEST_PROMPT = "prompts/learn-guest.md";
 const SALON_START = "salon-start";
+const HOST_NUDGE = "host-nudge";
 const SALON_GUEST_PROMPT = "prompts/salon-guest.md";
 const TOOL = "speak";
 
@@ -314,6 +316,8 @@ export default function (pi: ExtensionAPI) {
 	let judgeVerdicts: JudgeVerdict[] = [];
 	let activeSourceBundle: SourceBundle | undefined;
 	let sourceIndex: SourceIndex | undefined;
+	let hostNudges = 0;
+	let speechesAtLastSettle = 0;
 	let sourceIndexFile: string | undefined;
 	let stageController = new StageController();
 	let whiteboard = new Whiteboard();
@@ -360,6 +364,8 @@ export default function (pi: ExtensionAPI) {
 	function resetRunState() {
 		cleanupSourceIndexFile();
 		sourceIndex = undefined;
+		hostNudges = 0;
+		speechesAtLastSettle = 0;
 		stageController = new StageController();
 		whiteboard = new Whiteboard();
 		audience = new AudienceQueue();
@@ -563,8 +569,8 @@ export default function (pi: ExtensionAPI) {
 
 	pi.on("session_start", async (_event, ctx) => {
 		voice.playback = ctx.mode === "tui";
-		voice.enabled = (voice.playback || process.env.AGORA_RECORD === "on") && process.env.DEBATE_VOICE !== "off";
-		if (voice.enabled && process.env.DEBATE_VOICE === "qwen") {
+		voice.enabled = (voice.playback || process.env.AGORA_RECORD === "on") && process.env.AGORA_VOICE !== "off";
+		if (voice.enabled && process.env.AGORA_VOICE === "qwen") {
 			voice.prewarm([MODERATOR.voice.slot, ...SPEAKER_IDS.map((id) => SPEAKERS[id].voice.slot)]);
 		}
 		restore(ctx);
@@ -592,7 +598,7 @@ export default function (pi: ExtensionAPI) {
 			cleanupSourceIndexFile();
 		}
 	});
-	pi.on("agent_settled", async (event) => {
+	pi.on("agent_settled", async (event, ctx) => {
 		if (event.aborted) {
 			voice.stop();
 		} else {
@@ -617,7 +623,28 @@ export default function (pi: ExtensionAPI) {
 			}
 		}
 		await finishEpisode();
+		nudgeHostIfStalled(event.aborted, ctx);
 	});
+
+	// 主持人一轮里没调用 speak 就停下（有的模型把问题写成普通文字），提醒它继续。
+	function nudgeHostIfStalled(aborted: boolean, ctx: ExtensionContext) {
+		const speechCount = session?.state.speeches.length ?? 0;
+		const spokeThisRun = speechCount > speechesAtLastSettle;
+		speechesAtLastSettle = speechCount;
+		if (spokeThisRun) hostNudges = 0;
+		const stalled = shouldNudgeHost({
+			sessionActive: session !== undefined,
+			finished: session !== undefined && isSessionFinished(session),
+			concluded: stageController.isConcluded(),
+			aborted,
+			spokeThisRun,
+			nudgesSoFar: hostNudges,
+		});
+		if (!stalled) return;
+		hostNudges += 1;
+		ctx.ui.notify(`主持人这一轮没有调用 speak，已提醒它继续（${hostNudges}/${MAX_HOST_NUDGES}）`, "warning");
+		pi.sendMessage({ customType: HOST_NUDGE, content: buildHostNudge(), display: false }, { triggerTurn: true });
+	}
 
 	// 主持人的开场白和总结是普通回复，在这里送去朗读。
 	pi.on("message_end", (event) => {
@@ -847,13 +874,15 @@ export default function (pi: ExtensionAPI) {
 				await finishEpisode();
 				resetRunState();
 				activeSourceBundle = bundle;
-				try {
-					sourceIndex = new SourceIndex(bundle);
-					sourceIndexFile = join(tmpdir(), `agora-source-index-${process.pid}-${Date.now()}.json`);
-					await writeSourceIndexFile(bundle, sourceIndexFile);
-				} catch (error) {
-					sourceIndexFile = undefined;
-					ctx.ui.notify(`构建资料索引失败：${(error as Error).message}`, "warning");
+				if (bundle) {
+					try {
+						sourceIndex = new SourceIndex(bundle);
+						sourceIndexFile = join(tmpdir(), `agora-source-index-${process.pid}-${Date.now()}.json`);
+						await writeSourceIndexFile(bundle, sourceIndexFile);
+					} catch (error) {
+						sourceIndexFile = undefined;
+						ctx.ui.notify(`构建资料索引失败：${(error as Error).message}`, "warning");
+					}
 				}
 
 				const guest = SPEAKER_IDS[0];

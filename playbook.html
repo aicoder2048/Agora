@@ -2325,7 +2325,7 @@
           <p data-i18n="recipesSub">Battle-tested commands covering every format, learning course, and power feature. Copy directly or load into the builder.</p>
         </div>
         <div class="filter-tabs" id="recipeFilters" role="tablist" aria-label="Filter recipes">
-          <button class="filter-tab active" type="button" data-filter="all" data-i18n="filterAll">All (12)</button>
+          <button class="filter-tab active" type="button" data-filter="all" data-i18n="filterAll">All (13)</button>
           <button class="filter-tab" type="button" data-filter="formats" data-i18n="filterFormats">Formats</button>
           <button class="filter-tab" type="button" data-filter="learning" data-i18n="filterLearning">Learning &amp; Courses</button>
           <button class="filter-tab" type="button" data-filter="power" data-i18n="filterPower">Power Features</button>
@@ -2566,7 +2566,7 @@ just test</code>
           copyFailedLabel: "Copy failed",
           recipesTitle: "Curated Recipes Gallery",
           recipesSub: "Battle-tested commands covering every format, learning course, and power feature. Copy directly or load into the builder.",
-          filterAll: "All (12)",
+          filterAll: "All (13)",
           filterFormats: "Formats",
           filterLearning: "Learning & Courses",
           filterPower: "Power Features",
@@ -2750,7 +2750,7 @@ just test</code>
           featJudge: "AI 裁判",
           featJudgeDesc: "赛后评分并裁定胜者",
           featFactcheck: "事实核查",
-          featFactcheckDesc: "异步核验关键论断",
+          featFactcheckDesc: "发言后即时核验关键论断",
           labelScenario: "动态剧本",
           scenarioNone: "无剧本",
           scenarioCustom: "自定义路径…",
@@ -2765,7 +2765,7 @@ just test</code>
           copyFailedLabel: "复制失败",
           recipesTitle: "精选配方库",
           recipesSub: "覆盖全部节目格式、学习课程与进阶功能的实战命令。可直接复制或一键载入生成器微调。",
-          filterAll: "全部 (12)",
+          filterAll: "全部 (13)",
           filterFormats: "节目格式",
           filterLearning: "学习与课程",
           filterPower: "进阶功能",
@@ -3216,8 +3216,8 @@ just test</code>
           categories: ["learning", "power"],
           tags: { en: ["course", "8 episodes", "plan_only=on"], zh: ["系列课程", "8 集课纲", "大纲预览"] },
           description: {
-            en: "Generates a structured 8-episode podcast curriculum from foundations to frontier. Preview the syllabus first with plan_only=on.",
-            zh: "自动规划并录制从基础到前沿的 8 集连载播客课程；加上 plan_only=on 可先预览完整课纲再正式开录。"
+            en: "Generates a structured 8-episode podcast curriculum from foundations to frontier. Preview the syllabus first with plan_only=on. Episodes are recorded by default; add record=off to skip exports.",
+            zh: "自动规划并录制从基础到前沿的 8 集连载播客课程；加上 plan_only=on 可先预览完整课纲再正式开录。默认录制每一集；加 record=off 可不导出单期文件。"
           },
           customCommands: [
             'just course "Understanding modern LLM architecture" 8',
@@ -3337,6 +3337,21 @@ just test</code>
           }
         },
         {
+          id: "autonomous-studio",
+          title: { en: "Autonomous Studio: One Goal to a Deliverable", zh: "自主演播室：一句目标到交付物" },
+          categories: ["power", "learning"],
+          tags: { en: ["studio", "studio-plan", "auto-converge"], zh: ["自主演播室", "先审方案", "收敛收尾"] },
+          description: {
+            en: "Give one goal. A producer agent picks the format, host, cast, rounds and exit criteria; pre-show research, convergence-aware recording and a written deliverable (decision memo, diligence Q&A, flashcards or synthesis brief) follow. Always records; outputs land in studio/<timestamp>-<slug>/. Review the plan first with studio-plan.",
+            zh: "只给一句目标：制片人智能体决定格式、主持人、阵容、轮数和退出条件，随后自动完成会前研究、收敛驱动录制，并写出交付物（决策备忘录、尽调问答、复习闪卡或综合简报）。总是录制，产物在 studio/<时间戳>-<slug>/。可先用 studio-plan 审阅方案。"
+          },
+          customCommands: [
+            'just studio-plan "Decide whether to open-source our SDK"',
+            'just voice=off studio "Decide whether to open-source our SDK"',
+            'just source=./docs/ studio "Due diligence on our Series A pitch"'
+          ]
+        },
+        {
           id: "crisis-studio",
           title: { en: "Full Studio Crisis Simulation", zh: "全功能危机推演演播室" },
           categories: ["power"],
@@ -3452,8 +3467,8 @@ just test</code>
           syntax: "/factcheck",
           category: { en: "Studio Toggle", zh: "演播室开关" },
           desc: {
-            en: "Toggle real-time asynchronous fact-checking on/off. Flags questionable claims for follow-up.",
-            zh: "实时开关异步事实核查，自动标记存疑数据与论断供主持人追问。"
+            en: "Toggle real-time fact-checking on/off (runs after each speech, before the host continues). Flags questionable claims for follow-up.",
+            zh: "实时开关事实核查（每次发言后、主持人继续前完成），自动标记存疑数据与论断供主持人追问。"
           },
           example: "/factcheck"
         },
@@ -5031,7 +5046,7 @@ just test</code>
             '<pre class="recipe-cmd">' + escapeHtml(fullCmd) + "</pre>" +
             '<div class="recipe-actions">' +
               '<button class="btn-card" type="button" data-action="copy">' + escapeHtml(t("btnCopy")) + "</button>" +
-              '<button class="btn-card accent" type="button" data-action="load">' + escapeHtml(t("btnLoadBuilder")) + "</button>" +
+              (recipe.config ? '<button class="btn-card accent" type="button" data-action="load">' + escapeHtml(t("btnLoadBuilder")) + "</button>" : "") +
             "</div>";
 
           const copyBtn = card.querySelector('[data-action="copy"]');
@@ -5040,9 +5055,11 @@ just test</code>
           copyBtn.addEventListener("click", function () {
             copyText(fullCmd, copyBtn, "btnCopy");
           });
-          loadBtn.addEventListener("click", function () {
-            loadRecipeIntoBuilder(recipe);
-          });
+          if (loadBtn) {
+            loadBtn.addEventListener("click", function () {
+              loadRecipeIntoBuilder(recipe);
+            });
+          }
 
           el.recipeGrid.appendChild(card);
         });

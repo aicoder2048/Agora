@@ -7,7 +7,7 @@ import { VoicePlayer } from "../extensions/agora/voice.ts";
 
 test("Qwen 复用进程，按发言顺序播放，合成失败时关闭语音", async () => {
 	const bin = await mkdtemp(join(tmpdir(), "debate-test-"));
-	const { PATH, DEBATE_VOICE } = process.env;
+	const { PATH, AGORA_VOICE } = process.env;
 	const errors: string[] = [];
 	const player = new VoicePlayer((error) => errors.push(error));
 	try {
@@ -24,7 +24,7 @@ for line in sys.stdin:
 `, { mode: 0o700 });
 		await writeFile(join(bin, "afplay"), '#!/bin/sh\ncat "$1" >> "$(dirname "$0")/played"\n', { mode: 0o700 });
 		process.env.PATH = bin + ":" + PATH;
-		process.env.DEBATE_VOICE = "qwen";
+		process.env.AGORA_VOICE = "qwen";
 		player.enabled = true;
 		player.say("**提问**", MODERATOR.voice);
 		player.say("回答", SPEAKERS.trump.voice);
@@ -39,15 +39,15 @@ for line in sys.stdin:
 	} finally {
 		player.stop();
 		process.env.PATH = PATH;
-		if (DEBATE_VOICE === undefined) delete process.env.DEBATE_VOICE;
-		else process.env.DEBATE_VOICE = DEBATE_VOICE;
+		if (AGORA_VOICE === undefined) delete process.env.AGORA_VOICE;
+		else process.env.AGORA_VOICE = AGORA_VOICE;
 		await rm(bin, { recursive: true, force: true });
 	}
 });
 
 test("prewarm 提前启动 Qwen 并发送 warmup 请求，后续 say 复用同一进程", async () => {
 	const bin = await mkdtemp(join(tmpdir(), "debate-prewarm-"));
-	const { PATH, DEBATE_VOICE } = process.env;
+	const { PATH, AGORA_VOICE } = process.env;
 	const errors: string[] = [];
 	const player = new VoicePlayer((error) => errors.push(error));
 	try {
@@ -67,7 +67,7 @@ for line in sys.stdin:
 `, { mode: 0o700 });
 		await writeFile(join(bin, "afplay"), '#!/bin/sh\ncat "$1" >> "$(dirname "$0")/played"\n', { mode: 0o700 });
 		process.env.PATH = bin + ":" + PATH;
-		process.env.DEBATE_VOICE = "qwen";
+		process.env.AGORA_VOICE = "qwen";
 
 		// 未启用时 prewarm 不应启动进程
 		player.enabled = false;
@@ -75,11 +75,11 @@ for line in sys.stdin:
 
 		// 非 qwen 模式时 prewarm 不应启动进程
 		player.enabled = true;
-		process.env.DEBATE_VOICE = "edge";
+		process.env.AGORA_VOICE = "edge";
 		player.prewarm(["moderator"]);
 
 		// 启用且为 qwen 时发送 warmup，随后 say 复用同一进程
-		process.env.DEBATE_VOICE = "qwen";
+		process.env.AGORA_VOICE = "qwen";
 		player.prewarm(["moderator", "trump"]);
 		player.say("Hello", MODERATOR.voice);
 		await player.idle();
@@ -97,15 +97,15 @@ for line in sys.stdin:
 	} finally {
 		player.stop();
 		process.env.PATH = PATH;
-		if (DEBATE_VOICE === undefined) delete process.env.DEBATE_VOICE;
-		else process.env.DEBATE_VOICE = DEBATE_VOICE;
+		if (AGORA_VOICE === undefined) delete process.env.AGORA_VOICE;
+		else process.env.AGORA_VOICE = AGORA_VOICE;
 		await rm(bin, { recursive: true, force: true });
 	}
 });
 
 test("prewarm 失败时通过 onError 报告且不崩溃，stop 中止时不报错", async () => {
 	const bin = await mkdtemp(join(tmpdir(), "debate-prewarm-err-"));
-	const { PATH, DEBATE_VOICE } = process.env;
+	const { PATH, AGORA_VOICE } = process.env;
 	const errors: string[] = [];
 	let notifyError: (() => void) | undefined;
 	const player = new VoicePlayer((error) => {
@@ -124,7 +124,7 @@ for line in sys.stdin:
         print('{"ok":true,"warmed":true}', flush=True)
 `, { mode: 0o700 });
 		process.env.PATH = bin + ":" + PATH;
-		process.env.DEBATE_VOICE = "qwen";
+		process.env.AGORA_VOICE = "qwen";
 		player.enabled = true;
 
 		const gotError = new Promise<void>((resolve, reject) => {
@@ -150,15 +150,15 @@ for line in sys.stdin:
 	} finally {
 		player.stop();
 		process.env.PATH = PATH;
-		if (DEBATE_VOICE === undefined) delete process.env.DEBATE_VOICE;
-		else process.env.DEBATE_VOICE = DEBATE_VOICE;
+		if (AGORA_VOICE === undefined) delete process.env.AGORA_VOICE;
+		else process.env.AGORA_VOICE = AGORA_VOICE;
 		await rm(bin, { recursive: true, force: true });
 	}
 });
 
 test("say 过滤 [S#] 来源引用标记，且无头录制模式（playback=false）在 idle 前完成保存而不调用 afplay", async () => {
 	const bin = await mkdtemp(join(tmpdir(), "debate-citations-"));
-	const { PATH, DEBATE_VOICE } = process.env;
+	const { PATH, AGORA_VOICE } = process.env;
 	const errors: string[] = [];
 	const saved: string[] = [];
 	const player = new VoicePlayer((error) => errors.push(error));
@@ -173,7 +173,7 @@ for line in sys.stdin:
 `, { mode: 0o700 });
 		await writeFile(join(bin, "afplay"), '#!/bin/sh\necho "SHOULD_NOT_PLAY" >&2\nexit 1\n', { mode: 0o700 });
 		process.env.PATH = bin + ":" + PATH;
-		process.env.DEBATE_VOICE = "qwen";
+		process.env.AGORA_VOICE = "qwen";
 		player.enabled = true;
 		player.playback = false;
 
@@ -190,8 +190,8 @@ for line in sys.stdin:
 	} finally {
 		player.stop();
 		process.env.PATH = PATH;
-		if (DEBATE_VOICE === undefined) delete process.env.DEBATE_VOICE;
-		else process.env.DEBATE_VOICE = DEBATE_VOICE;
+		if (AGORA_VOICE === undefined) delete process.env.AGORA_VOICE;
+		else process.env.AGORA_VOICE = AGORA_VOICE;
 		await rm(bin, { recursive: true, force: true });
 	}
 });

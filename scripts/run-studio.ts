@@ -290,7 +290,7 @@ async function main(): Promise<void> {
 	}
 	const planOnly = cli.planOnly || envPlanOnly === "on";
 	const model = process.env.AGORA_MODERATOR_MODEL?.trim() || DEFAULT_MODERATOR_MODEL;
-	const voice = process.env.DEBATE_VOICE?.trim() || "on";
+	const voice = process.env.AGORA_VOICE?.trim() || "on";
 	const sourceSpec = process.env.AGORA_SOURCE?.trim() || undefined;
 
 	// Step 1: Optional source grounding
@@ -351,7 +351,7 @@ async function main(): Promise<void> {
 		AGORA_GOAL: cli.goal,
 		AGORA_EXIT_CRITERIA: JSON.stringify(plan.exitCriteria),
 		AGORA_CONVERGENCE: "on",
-		DEBATE_VOICE: voice,
+		AGORA_VOICE: voice,
 	};
 	if (plan.guest) {
 		rpcEnv.AGORA_GUEST = plan.guest;

@@ -7,7 +7,8 @@ voice := "on"
 host := "sorkin"
 cast := "trump,obama"
 guest := "huang"
-record := "off"
+# 录制：on 导出文字稿和音频，off 不导出；留空按命令默认（course 录制，其他命令不录）
+record := ""
 personas := ""
 models := ""
 scenario := ""
@@ -36,7 +37,7 @@ export AGORA_STYLE := style
 export AGORA_BACKGROUND := background
 export AGORA_SOURCE := source
 export AGORA_PLAN_ONLY := plan_only
-export DEBATE_VOICE := voice
+export AGORA_VOICE := voice
 
 # 列出所有命令
 default:
@@ -50,8 +51,8 @@ speakers:
 debate topic="" rounds="3":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
@@ -78,8 +79,8 @@ debate topic="" rounds="3":
 podcast topic="" turns="6":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
@@ -106,8 +107,8 @@ podcast topic="" turns="6":
 boardroom topic="" rounds="3":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
@@ -134,8 +135,8 @@ boardroom topic="" rounds="3":
 pitch topic="" rounds="2":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
@@ -162,8 +163,8 @@ pitch topic="" rounds="2":
 learn topic="" turns="":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_LEVEL" in beginner|intermediate|advanced) ;; *) echo "level 请选择 beginner、intermediate 或 advanced" >&2; exit 2 ;; esac
@@ -198,8 +199,8 @@ learn topic="" turns="":
 salon topic="" rounds="3":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_JUDGE" in on|off) ;; *) echo "judge 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_FACTCHECK" in on|off) ;; *) echo "factcheck 请选择 on 或 off" >&2; exit 2 ;; esac
     extra_args=()
@@ -226,8 +227,8 @@ salon topic="" rounds="3":
 course topic="" count="6":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_LEVEL" in beginner|intermediate|advanced) ;; *) echo "level 请选择 beginner、intermediate 或 advanced" >&2; exit 2 ;; esac
     case "$AGORA_DURATION" in 10|30|60) ;; *) echo "duration 请选择 10、30 或 60" >&2; exit 2 ;; esac
     case "$AGORA_STYLE" in socratic|technical|storytelling) ;; *) echo "style 请选择 socratic、technical 或 storytelling" >&2; exit 2 ;; esac
@@ -245,8 +246,8 @@ course topic="" count="6":
 course-plan topic="" count="6":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_LEVEL" in beginner|intermediate|advanced) ;; *) echo "level 请选择 beginner、intermediate 或 advanced" >&2; exit 2 ;; esac
     case "$AGORA_DURATION" in 10|30|60) ;; *) echo "duration 请选择 10、30 或 60" >&2; exit 2 ;; esac
     case "$AGORA_STYLE" in socratic|technical|storytelling) ;; *) echo "style 请选择 socratic、technical 或 storytelling" >&2; exit 2 ;; esac
@@ -263,8 +264,8 @@ course-plan topic="" count="6":
 course-resume dir:
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
-    case "$AGORA_RECORD" in on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_RECORD" in ""|on|off) ;; *) echo "record 请选择 on 或 off" >&2; exit 2 ;; esac
     case "$AGORA_LEVEL" in beginner|intermediate|advanced) ;; *) echo "level 请选择 beginner、intermediate 或 advanced" >&2; exit 2 ;; esac
     case "$AGORA_DURATION" in 10|30|60) ;; *) echo "duration 请选择 10、30 或 60" >&2; exit 2 ;; esac
     case "$AGORA_STYLE" in socratic|technical|storytelling) ;; *) echo "style 请选择 socratic、technical 或 storytelling" >&2; exit 2 ;; esac
@@ -274,7 +275,7 @@ course-resume dir:
 studio goal="":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
     case "$AGORA_PLAN_ONLY" in on|off) ;; *) echo "plan_only 请选择 on 或 off" >&2; exit 2 ;; esac
     goal="${1:-}"
     if [[ -z "$goal" ]]; then
@@ -286,7 +287,7 @@ studio goal="":
 studio-plan goal="":
     #!/usr/bin/env bash
     set -euo pipefail
-    case "$DEBATE_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
+    case "$AGORA_VOICE" in on|edge|qwen|off) ;; *) echo "voice 请选择 on、edge、qwen 或 off" >&2; exit 2 ;; esac
     goal="${1:-}"
     if [[ -z "$goal" ]]; then
         read -r -p "Studio 目标：" goal
@@ -302,3 +303,23 @@ test:
     bun test
     uv run --script tests/test_qwen.py
     uv run --script tests/test_voice_prep.py
+
+# ---- 互动课程（lessons/）。原模板里的 course 与 Agora 的 course 重名，这里改叫 lessons ----
+
+# 启动互动课程（含 AI 助教）；加 --lecture [AG02] 让 AI 讲师开讲。如：just lessons --lecture AG01
+[continue]
+lessons *args:
+    cd lessons && uv run --no-project python tools/course.py "$@"
+
+# AI 讲师开讲（课程服务已在另一个终端运行时用），如：just lecture AG02 --from s3
+[continue]
+lecture lesson *args:
+    cd lessons/lecturer && uv run lecturer.py run "$@"
+
+# 预合成 AI 讲师音频；不写课号 = 全部。如：just lecture-audio AG02
+lecture-audio *lessons:
+    cd lessons/lecturer && uv run lecturer.py audio "$@"
+
+# 讲稿自检（不用启动服务，不调用模型）；不写课号 = 全部。如：just lecture-check AG02 --readouts
+lecture-check *args:
+    cd lessons/lecturer && uv run lecturer.py check "$@"

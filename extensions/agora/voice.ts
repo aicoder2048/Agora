@@ -31,7 +31,7 @@ export class VoicePlayer {
 		const dir = await mkdtemp(join(tmpdir(), "debate-voice-"));
 		try {
 			signal.throwIfAborted();
-			if (process.env.DEBATE_VOICE === "qwen") {
+			if (process.env.AGORA_VOICE === "qwen") {
 				const output = join(dir, "speech.wav");
 				this.qwen ??= startQwen(signal);
 				await this.qwen({ text, slot, voice: qwen, output });
@@ -57,7 +57,7 @@ export class VoicePlayer {
 
 	/** 提前启动 Qwen3-TTS 并预热模型与参考录音 embedding。 */
 	prewarm(slots?: string[]): void {
-		if (!this.enabled || process.env.DEBATE_VOICE !== "qwen") return;
+		if (!this.enabled || process.env.AGORA_VOICE !== "qwen") return;
 		const { signal } = this.abort;
 		try {
 			this.qwen ??= startQwen(signal);

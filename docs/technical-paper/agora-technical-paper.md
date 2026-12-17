@@ -26,7 +26,7 @@ User CLI (`just cast=huang,amodei voice=qwen debate "Topic" 3` or `just studio "
 [Layer 1: justfile / scripts/run-studio.ts / scripts/run-course.ts]
    • Exports env vars: AGORA_HOST, AGORA_CAST, AGORA_GUEST, AGORA_FORMAT,
      AGORA_MODELS, AGORA_PERSONAS, AGORA_SCENARIO, AGORA_RECORD, AGORA_CONVERGENCE,
-     AGORA_SOURCE_INDEX, DEBATE_VOICE...
+     AGORA_SOURCE_INDEX, AGORA_VOICE...
    • Pre-computes optional --append-system-prompt via `bun -e` if host != sorkin
    • Execs `pi` with `--no-extensions --extension extensions/agora/index.ts`
      and `--tools speak,search_source,stage_control,whiteboard,verify_claim`
@@ -76,7 +76,7 @@ User CLI (`just cast=huang,amodei voice=qwen debate "Topic" 3` or `just studio "
 
 Every interactive session begins in `justfile`. Each format recipe (`debate`, `podcast`, `boardroom`, `pitch`, `learn`, `salon`) performs four deterministic steps before handing control to `pi`:
 
-1. **Environment validation:** Checks `DEBATE_VOICE`, `AGORA_RECORD`, `AGORA_JUDGE`, `AGORA_FACTCHECK`, and (for `learn`/`course`) `AGORA_LEVEL`, `AGORA_DURATION`, `AGORA_STYLE`.
+1. **Environment validation:** Checks `AGORA_VOICE`, `AGORA_RECORD`, `AGORA_JUDGE`, `AGORA_FACTCHECK`, and (for `learn`/`course`) `AGORA_LEVEL`, `AGORA_DURATION`, `AGORA_STYLE`.
 2. **Host identity resolution:** Runs a quick Bun one-liner importing `MODERATOR` and `buildHostAppendPrompt` from `extensions/agora/speakers.ts`. When `host=sorkin` (default), `host_append` is empty. For `dwarkesh`, `fridman`, `rogan`, or any speaker-as-host, `buildHostAppendPrompt` returns an identity override block passed via `--append-system-prompt`.
 3. **Interactive fallback:** If the user omitted the topic or round count on the CLI, the bash recipe prompts interactively on stdin.
 4. **Process replacement (`exec pi`):** Launches `pi` with `--no-extensions --extension extensions/agora/index.ts`, disables default skills/MCP/prompt templates, restricts tools to `--tools speak,search_source,stage_control,whiteboard,verify_claim`, attaches the format's host system prompt (`--system-prompt prompts/<format>-host.md`), and feeds the initial slash command (`"/debate $rounds $topic"`) as the first input.
@@ -114,9 +114,9 @@ Agora spawns subagents in two patterns:
 
 Agora provides a goal-first autonomous production pipeline via `just studio "<goal>"` and `just studio-plan "<goal>"` (plan-only preview), storing all artifacts under gitignored `studio/<ts>-<slug>/`:
 
-1. **Autonomous Producer (`extensions/agora/producer.ts`, `prompts/producer.md`):** Translates a free-form user goal into a validated `StudioPlan` JSON object specifying `format`, `host`, `cast` (and optional `inlinePersonas` generated on the fly), `scenario` (briefing, private objectives, round events), `exitCriteria`, and `deliverableType` (`decision-memo`, `diligence-qa`, `flashcards`, or `synthesis-brief`).
+1. **Autonomous Producer (`extensions/agora/producer.ts`, `prompts/producer.md`):** Translates a free-form user goal into a validated `StudioPlan` JSON object specifying `format`, `host`, `cast` (and optional `inlinePersonas` generated on the fly), `scenario` (briefing, private objectives, round events), `exitCriteria` (the prompt asks for 2–5; the validator only requires at least one non-empty entry), and `deliverableType` (`decision-memo`, `diligence-qa`, `flashcards`, or `synthesis-brief`).
 2. **Pre-Show Researcher (`extensions/agora/research-publish.ts`, `prompts/researcher.md`):** Synthesizes a structured `ResearchDossier` from supplied sources or topic context and writes an indexed corpus (`AGORA_SOURCE_INDEX`) so both Host (`search_source`) and Speakers (`lookup_source`) can cite grounded evidence.
-3. **Convergence-Guided RPC Production (`extensions/agora/critic.ts`, `prompts/goal-critic.md`):** Launches the planned session headlessly via `pi --mode rpc` with `AGORA_CONVERGENCE=on`. At every round boundary, the **Convergence Goal Critic** evaluates the transcript against `StudioPlan.exitCriteria`. When criteria converge (`confidence >= 0.7`) or `round >= maxRounds`, the extension automatically calls `stageController.conclude()`, steering the host into a crisp closing summary instead of running superfluous rounds.
+3. **Convergence-Guided RPC Production (`extensions/agora/critic.ts`, `prompts/goal-critic.md`):** Launches the planned session headlessly via `pi --mode rpc` with `AGORA_CONVERGENCE=on`. When the planned cast exceeds 6, `run-studio.ts` sets `AGORA_MAX_CAST` to the cast size, so the default 6-speaker cap does not apply. At every round boundary, the **Convergence Goal Critic** evaluates the transcript against `StudioPlan.exitCriteria`. When criteria converge (`confidence >= 0.7`) or `round >= maxRounds`, the extension automatically calls `stageController.conclude()`, steering the host into a crisp closing summary instead of running superfluous rounds.
 4. **Post-Show Publisher (`extensions/agora/research-publish.ts`, `prompts/publisher.md`):** Distills the completed transcript, whiteboard ledger, judge scorecard, and research dossier into a decision-ready deliverable: `decision-memo.md`, `diligence-qa.md`, `flashcards.md`, or `synthesis-brief.md`.
 
 ---

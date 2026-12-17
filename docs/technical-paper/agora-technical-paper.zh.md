@@ -72,7 +72,7 @@ Agora 将“节目编排”“角色生成”与“自主制片/研究/出版”
 
 每次交互式运行都始于 `justfile`。六个节目格式入口（`debate`、`podcast`、`boardroom`、`pitch`、`learn`、`salon`）与工具命令（`voice-prep`、`course`、`course-plan`、`course-resume`、`studio`、`studio-plan`）在启动 `pi` 之前完成四项确定性准备：
 
-1. **环境变量校验：** 校验 `DEBATE_VOICE`、`AGORA_RECORD`、`AGORA_JUDGE`、`AGORA_FACTCHECK`，以及学习/课程模式下的 `AGORA_LEVEL`、`AGORA_DURATION`、`AGORA_STYLE`。
+1. **环境变量校验：** 校验 `AGORA_VOICE`、`AGORA_RECORD`、`AGORA_JUDGE`、`AGORA_FACTCHECK`，以及学习/课程模式下的 `AGORA_LEVEL`、`AGORA_DURATION`、`AGORA_STYLE`。
 2. **主持人身份解析：** 运行单行 Bun 脚本导入 `extensions/agora/speakers.ts` 中的 `MODERATOR` 与 `buildHostAppendPrompt`。当 `host=sorkin`（默认）时 `host_append` 为空；当选择 `dwarkesh`、`fridman`、`rogan` 或任意嘉宾角色兼任主持人时，`buildHostAppendPrompt` 生成身份覆盖指令并通过 `--append-system-prompt` 附加到基础主持提示词之后。
 3. **交互式补全：** 若命令行未提供主题、目标或轮数，Bash 脚本在终端提示用户输入。
 4. **进程替换（`exec pi`）：** 以 `--no-extensions --extension extensions/agora/index.ts` 启动 `pi`，关闭默认 skills、MCP 与 prompt templates，将工具白名单精确锁定为 `--tools speak,search_source,stage_control,whiteboard,verify_claim`，绑定格式主持系统提示词（`--system-prompt prompts/<format>-host.md`），并直接传入初始斜杠命令（如 `"/debate 3 Topic"`）。
@@ -233,7 +233,7 @@ Agora 在进程派生参数层面实施严格的**分级最小权限工具隔离
    │
    ├─► [1] 自主制片人（producer.ts + prompts/producer.md）
    │       输出经校验的 StudioPlan（format, host, cast/guest/inlinePersonas,
-   │       scenario, maxRounds, 2–5 条 exitCriteria, deliverableType）
+   │       scenario, maxRounds, exitCriteria, deliverableType）
    │       写入 studio/<时间戳>-<slug>/{plan.json, plan.md}
    │       （若指定 --plan-only 或 AGORA_PLAN_ONLY=on，在此审阅并退出）
    │
@@ -254,8 +254,8 @@ Agora 在进程派生参数层面实施严格的**分级最小权限工具隔离
 
 四大核心模块与职责边界如下：
 
-1. **自主制片人（`extensions/agora/producer.ts`、`prompts/producer.md`）：** 接收目标描述、内置主持人/发言人清单及可选资料摘要，输出并严格校验 `StudioPlan`（检查格式合法性、主持人与嘉宾无冲突、轮次上下界 `MULTI_SPEAKER_MAX_ROUNDS = 10` / `SINGLE_GUEST_MAX_ROUNDS = 12`、2–5 条可检验的 `exitCriteria`、可选按需创建的 `inlinePersonas` 与场景设定、以及目标产物类型 `deliverableType`）。
-2. **赛前研究员（`extensions/agora/research-publish.ts`、`prompts/researcher.md`）：** 开播前对目标与资料源执行结构化研判，产出 `ResearchDossier`（含带引用的 `keyFacts`、`speakerBriefs` 与 `openingQuestions`）。`scripts/run-studio.ts` 的 `materializeStudioConfig()` 会将其与制片人场景合并为可直接由 `loadScenario()` 加载的 `scenario.json`，确保每位嘉宾仅看到自身立场简报。
+1. **自主制片人（`extensions/agora/producer.ts`、`prompts/producer.md`）：** 接收目标描述、内置主持人/发言人清单及可选资料摘要，输出并严格校验 `StudioPlan`（检查格式合法性、主持人与嘉宾无冲突、轮次上下界 `MULTI_SPEAKER_MAX_ROUNDS = 10` / `SINGLE_GUEST_MAX_ROUNDS = 12`、至少 1 条可检验的 `exitCriteria`（提示词要求 2–5 条，代码只校验非空）、可选按需创建的 `inlinePersonas` 与场景设定、以及目标产物类型 `deliverableType`）。
+2. **赛前研究员（`extensions/agora/research-publish.ts`、`prompts/researcher.md`）：** 开播前对目标与资料源执行结构化研判，产出 `ResearchDossier`（含带引用的 `keyFacts`、`speakerBriefs` 与 `openingQuestions`）。`scripts/run-studio.ts` 的 `materializeStudioConfig()` 会将其与制片人场景合并为可直接由 `loadScenario()` 加载的 `scenario.json`，确保每位嘉宾仅看到自身立场简报。阵容超过 6 人时，`run-studio.ts` 会把 `AGORA_MAX_CAST` 设为阵容人数，因此不受辩论默认 6 人上限的限制。
 3. **收敛评估器（`extensions/agora/critic.ts`、`prompts/goal-critic.md`）：** 当 `AGORA_CONVERGENCE=on` 时，`extensions/agora/index.ts` 在每个轮次边界（`!finished && nextRound > round && !stageController.isConcluded()`）非致命地评估 `AGORA_GOAL` 与 `AGORA_EXIT_CRITERIA`（支持 JSON 数组或 `||` 分隔）。`shouldStopSession()` 在评估置信度 `confidence >= 0.7` 且判定收敛，或已触及 `maxRounds` 时触发 `stageController.conclude()` 并引导主持人收尾；否则通过 `formatCriticHint()` 把尚未满足的条件注入下一轮 `[流程提示]`。
 4. **赛后出版人（`extensions/agora/research-publish.ts`、`prompts/publisher.md`）：** RPC 录制结束后自动定位新生成的剧集目录，综合 `transcript.md`、白板记录与参考资料，按 `DeliverableFileMap` 输出四种目标专属交付物之一——`decision-memo.md`（决策备忘录）、`diligence-qa.md`（尽调问答）、`flashcards.md`（复习闪卡）或 `synthesis-brief.md`（综合简报）——并同时保存至 `studio/` 与 `episodes/` 目录。
 

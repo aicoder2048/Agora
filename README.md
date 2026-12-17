@@ -17,7 +17,7 @@ just cast=huang,rubio voice=qwen record=on debate "Should schools set aside one 
 - `transcript.md` 按发言顺序记录开场、提问、回答和总结，并在启用对应功能时附上观众提问、事实核查报告、AI 裁判评判与参考资料索引。
 - `study-notes.md` 与 `quiz.md`（学习模式下录制或运行 `/notes`、`/quiz` 时生成）分别提供核心要点、概念梳理、常见误区及带答案解析的测验题。
 - `episode.mp3` 依次拼接已生成的语音。静音或缺少任一段音频时，只导出文字稿。
-- `record` 默认为 `off`。录制选项仅控制 Agora 的节目导出，Pi 仍按自己的会话设置保存记录。
+- `record` 默认留空：`course` 视为 `on`，其他命令视为 `off`。显式写 `record=on` 或 `record=off` 时以你写的为准。录制选项仅控制 Agora 的节目导出，Pi 仍按自己的会话设置保存记录。
 
 ## 六种节目格式
 
@@ -92,12 +92,35 @@ just cast=hassabis,huang,gates voice=off salon "The future of scientific discove
 # 仅规划课程大纲，审阅后再决定是否全集录制
 just level=intermediate style=socratic course-plan "Transformer architecture and LLMs" 6
 # 规划并依次生成连贯的多集学习播客（每集自动承接前序集数摘要，避免重复讲解）
-just level=intermediate duration=30 record=on voice=off course "Modern Distributed Systems" 4
-just guest=hassabis source=./papers/ record=on course "Reinforcement Learning Foundations" 5
+just level=intermediate duration=30 voice=off course "Modern Distributed Systems" 4
+just guest=hassabis source=./papers/ course "Reinforcement Learning Foundations" 5
 ```
 
 - `just course-plan "主题" [集数]`（或 `just plan_only=on course ...`）：调用课程规划师生成 2–12 集（默认 6 集）的结构化大纲，保存到 `courses/<时间戳>-<slug>/syllabus.md` 与 `course.json`。
 - `just course "主题" [集数]`：在规划大纲后，依次以 `learn` 模式生成第 01..N 集，自动注入前置集数连续性摘要（`AGORA_PRIOR_CONTEXT`），并在每集完成后更新 `syllabus.md` 中的文字稿、音频、学习笔记与测验题链接。支持 `level`、`duration`、`style`、`background`、`source`、`guest`（默认按每集 `suggestedGuest` 或 `huang` 选择）、`record` 与 `voice`。
+- `course` 默认录制：每集的文字稿、音频、学习笔记与测验题都导出到 `episodes/`。只想跑一遍不留单期文件时写 `record=off`。
+
+### 自主演播室（studio / studio-plan）
+
+只给一句目标，由制片人智能体决定格式、主持人、阵容、轮数和剧本，然后自动录完一期节目并写出交付物。
+
+```sh
+# 只出方案，审阅后再决定是否录制
+just studio-plan "Decide whether to open-source our SDK"
+# 规划 → 会前研究 → 录制 → 会后出版，一条命令跑完
+just voice=off studio "Decide whether to open-source our SDK"
+just source=./docs/ studio "Due diligence on our Series A pitch"
+```
+
+- 流水线四步：
+  1. 自主制片人（`producer.ts`）生成 `StudioPlan`：格式、主持人、阵容、轮数上限、退出条件 `exitCriteria`（提示词要求 2–5 条，代码只校验至少 1 条）和交付物类型。
+  2. 会前研究员生成研报，每位嘉宾只拿到自己的立场简报。
+  3. 以无头 RPC 模式录制，`AGORA_CONVERGENCE=on`：每轮结束时由收敛评估器对照退出条件，达标就提前收尾。
+  4. 会后出版人写出交付物：`decision-memo.md`、`diligence-qa.md`、`flashcards.md` 或 `synthesis-brief.md`。
+- 产物在 `studio/<时间戳>-<slug>/`（`plan.json`、`plan.md`、`dossier.*`、`scenario.json`、交付物）；单期文字稿和音频照常在 `episodes/`，交付物也会复制一份到那里。
+- 支持 `voice`、`source`、`plan_only`（等同 `studio-plan`）和 `moderator_model`。演播室总是录制（`AGORA_RECORD=on`），不受 `record` 影响。
+- 阵容超过 6 人时，`run-studio.ts` 会把 `AGORA_MAX_CAST` 设成阵容人数，不受辩论默认 6 人上限的限制。
+- 单期录制最长 30 分钟。制片、研究和出版各是一次后台模型调用，收敛评估每轮一次。
 
 ## 切换主持人（Switchable Host）与自定义角色（Personas）
 
@@ -130,7 +153,7 @@ just personas=personas.example.json guest=jobs learn "Taste, craft, and product 
 ## 观众互动、实时事实核查与 AI 裁判
 
 - **观众提问**：节目进行中在 Pi 内输入 `/ask <问题>` 或 `/ask @huang <问题>` 将问题加入队列，主持人会在下一轮自然引入并追问，导出时附在 `transcript.md`。
-- **实时事实核查**：启动时设置 `factcheck=on`（`AGORA_FACTCHECK=on`），或在会话中输入 `/factcheck` 随时开关。每次发言后异步核查关键事实主张，发现存疑之处会提示主持人追问并写入文字稿附录。
+- **实时事实核查**：启动时设置 `factcheck=on`（`AGORA_FACTCHECK=on`），或在会话中输入 `/factcheck` 随时开关。每次发言后、`speak` 返回主持人之前核查关键事实主张，发现存疑之处会随这次返回提示主持人当场追问，并写入文字稿附录。开启后每次发言多等一次模型调用；核查失败只弹警告，不中断节目。
 - **独立 AI 裁判**：启动时设置 `judge=on`（`AGORA_JUDGE=on`）可在节目结束时自动评分并宣布胜出者；也可随时输入 `/judge` 手动触发评判，结果会写入 `transcript.md`。
 
 ```sh
@@ -193,6 +216,17 @@ just cast=huang,amodei voice=qwen record=on debate "Who should pay for AI resear
 ```
 
 仅播放时（`record=off`），合成音频写入系统临时目录并在播放结束后自动删除；开启 `record=on` 后，完整音频拼接保存为 `episodes/<时间戳>-<id>/episode.mp3`。分享节目时请保留 AI 模拟声明。
+
+## 互动课程（lessons/）
+
+`lessons/` 是一门 12 课的中文互动课程：功能篇讲 justfile、六种格式、语音和目录结构；技术篇讲智能体四大基石（模型、提示词、上下文、工具）和提示词工程、上下文工程、Harness 工程。每课有互动演示和自测，右栏有 AI 助教，还有带语音的 AI 讲师。
+
+```sh
+just lessons                 # 打开课程：http://127.0.0.1:8777/lessons/
+just lessons --lecture AG01  # AI 讲师从第 1 课开讲
+```
+
+AI 助教和讲师的提问走 DeepSeek 官方 API（按量计费），key 放在 `lessons/.env`。详见 [lessons/README.md](lessons/README.md)。
 
 ## 测试
 
