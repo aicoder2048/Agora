@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Podcast 时序：AI Agent 会取代 SaaS 吗？",
+    "output": "podcast-fridman-nadella.html",
+    "column_fit": "spread",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "just … 4",
+      "explanation": "just host=fridman guest=nadella factcheck=on podcast \"AI Agent 会取代 SaaS 吗?\" 4"
+    },
+    {
+      "id": "host",
+      "type": "frontend",
+      "label": "Lex Fridman",
+      "sublabel": "Host · host=fridman",
+      "explanation": "--system-prompt prompts/podcast-host.md；host=fridman 时 buildHostAppendPrompt 读 prompts/hosts/fridman.md，生成 Host Identity Override 作为 --append-system-prompt。模型仍是 moderator_model。"
+    },
+    {
+      "id": "ext",
+      "type": "backend",
+      "label": "Agora 扩展",
+      "sublabel": "speak 工具 · 状态机",
+      "explanation": "extensions/agora/index.ts。speak 先用格式状态机检查轮到谁，再起 Speaker 子进程（pi -p，无会话），最后把发言和 [流程提示] 返回给主持人。"
+    },
+    {
+      "id": "nadella",
+      "type": "backend",
+      "label": "Satya Nadella",
+      "sublabel": "Guest · Codex",
+      "explanation": "prompts/nadella.md + 叠层 prompts/podcast-guest.md，openai-codex/gpt-6.3-astra。每次回答是一个新的子进程。"
+    },
+    {
+      "id": "fc",
+      "type": "security",
+      "label": "事实核查",
+      "sublabel": "factchecker · 无工具",
+      "explanation": "prompts/factchecker.md，utility-runner 零工具、无状态。在 speak 工具内部同步运行；只把评级不是 accurate 的说法写成 Fact-check alert。核查失败只发警告，不中断节目。"
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 242,
+      "label": "开场"
+    },
+    {
+      "from": 259,
+      "to": 436,
+      "label": "第 1 问"
+    },
+    {
+      "from": 453,
+      "to": 630,
+      "label": "第 2 问"
+    },
+    {
+      "from": 647,
+      "to": 764,
+      "label": "第 3 问：追问存疑点"
+    },
+    {
+      "from": 781,
+      "to": 868,
+      "label": "第 4 问 + 收尾"
+    }
+  ],
+  "messages": [
+    {
+      "id": "cmd",
+      "from": "user",
+      "to": "ext",
+      "y": 170,
+      "label": "/podcast 4 <主题>",
+      "variant": "emphasis"
+    },
+    {
+      "id": "start",
+      "from": "ext",
+      "to": "host",
+      "y": 200,
+      "label": "START：4 问 · 嘉宾 Nadella"
+    },
+    {
+      "id": "open",
+      "from": "host",
+      "to": "user",
+      "y": 230,
+      "label": "开场：AI 模拟声明 + 介绍",
+      "variant": "return"
+    },
+    {
+      "id": "q1",
+      "from": "host",
+      "to": "ext",
+      "y": 274,
+      "label": "speak(nadella, Q1)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "q1-run",
+      "from": "ext",
+      "to": "nadella",
+      "y": 304,
+      "label": "transcript + 本轮问题"
+    },
+    {
+      "id": "q1-ans",
+      "from": "nadella",
+      "to": "ext",
+      "y": 334,
+      "label": "回答（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "q1-fc",
+      "from": "ext",
+      "to": "fc",
+      "y": 364,
+      "label": "核查这段回答",
+      "variant": "security"
+    },
+    {
+      "id": "q1-fc-ok",
+      "from": "fc",
+      "to": "ext",
+      "y": 394,
+      "label": "全部 accurate",
+      "variant": "return"
+    },
+    {
+      "id": "q1-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 424,
+      "label": "回答 + 提示：第 2 问",
+      "variant": "return"
+    },
+    {
+      "id": "q2",
+      "from": "host",
+      "to": "ext",
+      "y": 468,
+      "label": "speak(nadella, Q2)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "q2-run",
+      "from": "ext",
+      "to": "nadella",
+      "y": 498,
+      "label": "transcript + 本轮问题"
+    },
+    {
+      "id": "q2-ans",
+      "from": "nadella",
+      "to": "ext",
+      "y": 528,
+      "label": "回答（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "q2-fc",
+      "from": "ext",
+      "to": "fc",
+      "y": 558,
+      "label": "核查这段回答",
+      "variant": "security"
+    },
+    {
+      "id": "q2-fc-flag",
+      "from": "fc",
+      "to": "ext",
+      "y": 588,
+      "label": "1 条说法存疑",
+      "variant": "return"
+    },
+    {
+      "id": "q2-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 618,
+      "label": "回答 + Fact-check alert",
+      "variant": "return"
+    },
+    {
+      "id": "q3",
+      "from": "host",
+      "to": "ext",
+      "y": 662,
+      "label": "speak(nadella, 追问该说法)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "q3-run",
+      "from": "ext",
+      "to": "nadella",
+      "y": 692,
+      "label": "transcript + 追问"
+    },
+    {
+      "id": "q3-ans",
+      "from": "nadella",
+      "to": "ext",
+      "y": 722,
+      "label": "澄清或修正",
+      "variant": "return"
+    },
+    {
+      "id": "q3-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 752,
+      "label": "回答 + 核查 + 提示：最后一问",
+      "variant": "return"
+    },
+    {
+      "id": "q4",
+      "from": "host",
+      "to": "ext",
+      "y": 796,
+      "label": "speak(nadella, Q4)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "q4-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 826,
+      "label": "回答 + 核查 + 提示：请总结",
+      "variant": "return"
+    },
+    {
+      "id": "close",
+      "from": "host",
+      "to": "user",
+      "y": 856,
+      "label": "总结（不再调 speak）",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "ext",
+      "from": 165,
+      "to": 831,
+      "type": "backend"
+    },
+    {
+      "participant": "host",
+      "from": 225,
+      "to": 861,
+      "type": "frontend"
+    },
+    {
+      "participant": "nadella",
+      "from": 299,
+      "to": 339,
+      "type": "backend"
+    },
+    {
+      "participant": "fc",
+      "from": 359,
+      "to": 399,
+      "type": "security"
+    },
+    {
+      "participant": "nadella",
+      "from": 493,
+      "to": 533,
+      "type": "backend"
+    },
+    {
+      "participant": "fc",
+      "from": 553,
+      "to": 593,
+      "type": "security"
+    },
+    {
+      "participant": "nadella",
+      "from": 687,
+      "to": 727,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "一对一追问",
+      "items": [
+        "4 个问题对应 4 次 speak，只有 1 位嘉宾",
+        "主持人人设来自 host=fridman 的叠层提示词",
+        "第 3、4 问省略了相同的子进程与核查往返"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "事实核查",
+      "items": [
+        "每段回答都在 speak 内同步核查",
+        "只有存疑说法才回灌 Fact-check alert",
+        "主持人据此追问；/factcheck 可随时开关"
+      ]
+    }
+  ]
+}

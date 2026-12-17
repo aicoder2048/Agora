@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Learn 时序：强化学习入门",
+    "output": "learn-dwarkesh-hassabis.html",
+    "column_fit": "spread",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "just … \"强化学习入门\"",
+      "explanation": "just host=dwarkesh guest=hassabis level=beginner duration=10 style=socratic source=docs/technical-paper/agora-technical-paper.zh.md record=on learn \"强化学习入门\""
+    },
+    {
+      "id": "host",
+      "type": "frontend",
+      "label": "Dwarkesh Patel",
+      "sublabel": "Host · host=dwarkesh",
+      "explanation": "--system-prompt prompts/learn-host.md，加 prompts/hosts/dwarkesh.md 的人设叠层。START 消息带学员画像（beginner · socratic · 10 分钟 4 步）、阶段路线图和资料片段。"
+    },
+    {
+      "id": "ext",
+      "type": "backend",
+      "label": "Agora 扩展",
+      "sublabel": "speak 工具 · 状态机",
+      "explanation": "extensions/agora/index.ts。speak 先用格式状态机检查轮到谁，再起 Speaker 子进程（pi -p，无会话），最后把发言和 [流程提示] 返回给主持人。"
+    },
+    {
+      "id": "src",
+      "type": "database",
+      "label": "资料",
+      "sublabel": "sources.ts · [S1..Sn]",
+      "explanation": "AGORA_SOURCE 指向的文件被 loadSources 读入并切块编号；切块写入临时索引文件，路径经 AGORA_SOURCE_INDEX 交给 Speaker 的 lookup_source 工具。"
+    },
+    {
+      "id": "hassabis",
+      "type": "backend",
+      "label": "Demis Hassabis",
+      "sublabel": "Expert · Codex",
+      "explanation": "prompts/hassabis.md + 叠层 prompts/learn-guest.md，openai-codex/gpt-6.3-astra。工具：calc、lookup_source。"
+    },
+    {
+      "id": "notes",
+      "type": "security",
+      "label": "学习笔记",
+      "sublabel": "study-notes · 无工具",
+      "explanation": "prompts/study-notes.md，utility-runner 零工具、无状态。learn 结束且 record=on 时在 agent_settled 里运行。"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "episodes/",
+      "sublabel": "record=on",
+      "explanation": "finishEpisode 写入文字稿、study-notes.md、quiz.md 和 MP3。"
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 302,
+      "label": "准备"
+    },
+    {
+      "from": 319,
+      "to": 496,
+      "label": "第 1 步 Intuition"
+    },
+    {
+      "from": 513,
+      "to": 690,
+      "label": "第 2–4 步 Mechanics · Application · Recap"
+    },
+    {
+      "from": 707,
+      "to": 824,
+      "label": "总结 + 学习包"
+    }
+  ],
+  "messages": [
+    {
+      "id": "cmd",
+      "from": "user",
+      "to": "ext",
+      "y": 170,
+      "label": "/learn 强化学习入门",
+      "variant": "emphasis"
+    },
+    {
+      "id": "load",
+      "from": "ext",
+      "to": "src",
+      "y": 200,
+      "label": "loadSources：读资料并切块"
+    },
+    {
+      "id": "chunks",
+      "from": "src",
+      "to": "ext",
+      "y": 230,
+      "label": "[S1..Sn] + 索引文件",
+      "variant": "return"
+    },
+    {
+      "id": "start",
+      "from": "ext",
+      "to": "host",
+      "y": 260,
+      "label": "START：4 步路线图 + 资料"
+    },
+    {
+      "id": "open",
+      "from": "host",
+      "to": "user",
+      "y": 290,
+      "label": "开场：AI 模拟声明 + 主题",
+      "variant": "return"
+    },
+    {
+      "id": "s1",
+      "from": "host",
+      "to": "ext",
+      "y": 334,
+      "label": "speak(hassabis, 直觉问题)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "s1-run",
+      "from": "ext",
+      "to": "hassabis",
+      "y": 364,
+      "label": "sources + transcript + 问题"
+    },
+    {
+      "id": "s1-look",
+      "from": "hassabis",
+      "to": "src",
+      "y": 394,
+      "label": "lookup_source(S3)",
+      "variant": "dashed"
+    },
+    {
+      "id": "s1-text",
+      "from": "src",
+      "to": "hassabis",
+      "y": 424,
+      "label": "原文段落",
+      "variant": "return"
+    },
+    {
+      "id": "s1-ans",
+      "from": "hassabis",
+      "to": "ext",
+      "y": 454,
+      "label": "讲解 + [S3] 引用",
+      "variant": "return"
+    },
+    {
+      "id": "s1-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 484,
+      "label": "讲解 + 提示：Mechanics",
+      "variant": "return"
+    },
+    {
+      "id": "s2",
+      "from": "host",
+      "to": "ext",
+      "y": 528,
+      "label": "speak(hassabis, 机制问题)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "s2-run",
+      "from": "ext",
+      "to": "hassabis",
+      "y": 558,
+      "label": "sources + transcript + 问题"
+    },
+    {
+      "id": "s2-ans",
+      "from": "hassabis",
+      "to": "ext",
+      "y": 588,
+      "label": "讲解（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "s2-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 618,
+      "label": "讲解 + 提示：Application",
+      "variant": "return"
+    },
+    {
+      "id": "s34",
+      "from": "host",
+      "to": "ext",
+      "y": 648,
+      "label": "再 2 次 speak：应用 · 回顾",
+      "variant": "emphasis"
+    },
+    {
+      "id": "s34-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 678,
+      "label": "提示：总结 5 条要点",
+      "variant": "return"
+    },
+    {
+      "id": "close",
+      "from": "host",
+      "to": "user",
+      "y": 722,
+      "label": "总结 5 条要点",
+      "variant": "return"
+    },
+    {
+      "id": "notes-run",
+      "from": "ext",
+      "to": "notes",
+      "y": 752,
+      "label": "agent_settled：文字稿 + 资料",
+      "variant": "security"
+    },
+    {
+      "id": "notes-out",
+      "from": "notes",
+      "to": "ext",
+      "y": 782,
+      "label": "study-notes + quiz",
+      "variant": "return"
+    },
+    {
+      "id": "save",
+      "from": "ext",
+      "to": "store",
+      "y": 812,
+      "label": "finishEpisode：文字稿 + 笔记 + 测验 + MP3",
+      "variant": "dashed"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "ext",
+      "from": 165,
+      "to": 817,
+      "type": "backend"
+    },
+    {
+      "participant": "host",
+      "from": 285,
+      "to": 727,
+      "type": "frontend"
+    },
+    {
+      "participant": "hassabis",
+      "from": 359,
+      "to": 459,
+      "type": "backend"
+    },
+    {
+      "participant": "hassabis",
+      "from": 419,
+      "to": 459,
+      "type": "backend"
+    },
+    {
+      "participant": "hassabis",
+      "from": 553,
+      "to": 593,
+      "type": "backend"
+    },
+    {
+      "participant": "notes",
+      "from": 747,
+      "to": 787,
+      "type": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "渐进阶段",
+      "items": [
+        "duration=10 → 4 步：Intuition → Mechanics → Application → Recap",
+        "每步一次 speak，提示里给出下一阶段名",
+        "第 3–4 步的子进程往返与第 2 步相同，图中折叠"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "资料与引用",
+      "items": [
+        "资料切成 [S1..Sn]，同时进 START 和专家的 <sources>",
+        "专家可用 lookup_source 查原文段落",
+        "资料之外的推断要明确说明"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "学习包",
+      "items": [
+        "record=on 才生成 study-notes.md 和 quiz.md",
+        "笔记子 Agent 无工具、无状态，只看文字稿和资料"
+      ]
+    }
+  ]
+}

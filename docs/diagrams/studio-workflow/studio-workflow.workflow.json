@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": { "title": "自主演播室（just studio）流程", "output": "studio-workflow.html", "quality_profile": "showcase" },
+  "lanes": [
+    { "id": "user", "label": "用户 / just" },
+    { "id": "agent", "label": "Utility 子 Agent" },
+    { "id": "files", "label": "studio/ 方案目录" },
+    { "id": "rpc", "label": "录制（pi RPC）" }
+  ],
+  "phases": [
+    { "id": "p1", "label": "① 制片", "fromCol": 0, "toCol": 1 },
+    { "id": "p-gate", "label": "审阅关口", "fromCol": 2, "toCol": 2, "variant": "dashed" },
+    { "id": "p2", "label": "② 会前研究", "fromCol": 3, "toCol": 3 },
+    { "id": "p3", "label": "③ 录制 + 收敛", "fromCol": 4, "toCol": 4, "variant": "emphasis" },
+    { "id": "p4", "label": "④ 会后出版", "fromCol": 5, "toCol": 5 }
+  ],
+  "mainPath": ["goal", "produce", "planfiles", "gate", "research", "materialize", "record", "publish", "deliver"],
+  "nodes": [
+    { "id": "goal", "lane": "user", "col": 0, "type": "external", "label": "just studio", "sublabel": "一句目标 · source",
+      "explanation": "just studio \"目标\"，可带 source、host（锁定主持人）、max_rounds（轮数上限）、judge、factcheck、personas、voice。" },
+    { "id": "produce", "lane": "agent", "col": 1, "type": "backend", "label": "制片人", "sublabel": "producer → StudioPlan",
+      "explanation": "prompts/producer.md 决定格式、主持人、阵容、轮数、退出条件 exitCriteria 和交付物类型；再按 host / max_rounds 约束修正方案。" },
+    { "id": "planfiles", "lane": "files", "col": 1, "type": "database", "label": "写方案", "sublabel": "plan.json · request.json",
+      "explanation": "studio/<时间戳>-<slug>/ 下写 plan.json、plan.md 和 request.json（目标与 source），供 studio-run 复用。" },
+    { "id": "gate", "lane": "user", "col": 2, "type": "security", "label": "plan_only?", "sublabel": "studio-plan 停在这里",
+      "explanation": "just studio-plan（或 plan_only=on）只出方案并打印 just studio-run <目录>；再跑 just studio 会重新规划出一份新方案。" },
+    { "id": "review", "lane": "user", "col": 3, "type": "frontend", "label": "人工审阅", "sublabel": "可手改 plan.json",
+      "explanation": "just studio-run <方案目录>：重新校验 plan.json（主持人、阵容合法），沿用 request.json 的目标和 source，不再调用制片人。" },
+    { "id": "research", "lane": "agent", "col": 3, "type": "backend", "label": "会前研究员", "sublabel": "研报 + 立场简报",
+      "explanation": "prompts/researcher.md 生成研报和每位嘉宾的立场简报；每位嘉宾只拿到自己的简报。" },
+    { "id": "materialize", "lane": "files", "col": 3, "type": "database", "label": "落地配置", "sublabel": "dossier · scenario.json",
+      "explanation": "写 dossier.json / dossier.md、personas、scenario.json；简报作为私密目标并进剧本，主持人拿研报摘要。" },
+    { "id": "record", "lane": "rpc", "col": 4, "type": "backend", "label": "无头录制", "sublabel": "AGORA_CONVERGENCE=on",
+      "explanation": "按方案的格式启动 pi --mode rpc（AGORA_RECORD=on、AGORA_HEADLESS=on），注入目标、退出条件和剧本。单期最长 90 分钟。" },
+    { "id": "critic", "lane": "agent", "col": 4, "type": "security", "label": "收敛评估", "sublabel": "goal-critic · 每轮",
+      "explanation": "每轮结束在 speak 内调用 prompts/goal-critic.md，对照 exitCriteria 打分。达标或到轮数上限就 stage_control(conclude)，主持人直接总结。" },
+    { "id": "publish", "lane": "agent", "col": 5, "type": "backend", "label": "出版人", "sublabel": "publisher",
+      "explanation": "prompts/publisher.md 读节目文字稿，写出方案指定的交付物。" },
+    { "id": "deliver", "lane": "files", "col": 5, "type": "database", "label": "交付物", "sublabel": "decision-memo 等",
+      "explanation": "decision-memo.md、diligence-qa.md、flashcards.md 或 synthesis-brief.md，写进 studio/ 目录，并复制一份到本期 episodes/ 目录。" }
+  ],
+  "edges": [
+    { "from": "goal", "to": "produce", "variant": "emphasis" },
+    { "from": "produce", "to": "planfiles" },
+    { "from": "planfiles", "to": "gate" },
+    { "from": "gate", "to": "research", "label": "off", "variant": "emphasis" },
+    { "from": "gate", "to": "review", "label": "on", "role": "branch" },
+    { "from": "review", "to": "research", "label": "studio-run", "variant": "dashed", "role": "branch" },
+    { "from": "research", "to": "materialize" },
+    { "from": "materialize", "to": "record" },
+    { "from": "record", "to": "critic", "label": "每轮结束", "role": "branch" },
+    { "from": "critic", "to": "record", "label": "继续 / conclude", "variant": "dashed", "role": "return" },
+    { "from": "record", "to": "publish", "label": "节目结束", "variant": "emphasis" },
+    { "from": "publish", "to": "deliver" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "四步流水线", "items": ["制片 → 会前研究 → 录制 → 会后出版", "制片、研究、出版各一次后台调用，收敛评估每轮一次", "全程总是录制，产物在 studio/ 和 episodes/"] },
+    { "dot": "amber", "title": "审阅分支", "items": ["studio-plan 只出方案，可以手改 plan.json", "studio-run 重新校验方案，沿用 request.json，不再规划", "再跑 studio 会得到一份新方案"] },
+    { "dot": "emerald", "title": "收敛提前收尾", "items": ["每轮对照 exitCriteria 评估", "达标或到 max_rounds 就 conclude", "主持人直接总结，节目提前结束"] }
+  ]
+}

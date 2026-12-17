@@ -1,0 +1,254 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "多集课程生成器（just course）流程",
+    "output": "course-workflow.html",
+    "quality_profile": "showcase"
+  },
+  "lanes": [
+    {
+      "id": "user",
+      "label": "用户 / just"
+    },
+    {
+      "id": "agent",
+      "label": "课程规划师"
+    },
+    {
+      "id": "state",
+      "label": "courses/ 课程状态"
+    },
+    {
+      "id": "rpc",
+      "label": "逐集录制（pi RPC）"
+    },
+    {
+      "id": "error",
+      "label": "失败与恢复",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "p-plan",
+      "label": "规划",
+      "fromCol": 0,
+      "toCol": 1
+    },
+    {
+      "id": "p-gate",
+      "label": "审阅关口",
+      "fromCol": 2,
+      "toCol": 2,
+      "variant": "dashed"
+    },
+    {
+      "id": "p-loop",
+      "label": "逐集循环",
+      "fromCol": 3,
+      "toCol": 4,
+      "variant": "emphasis"
+    }
+  ],
+  "mainPath": [
+    "cmd",
+    "plan",
+    "save",
+    "gate",
+    "prior",
+    "episode",
+    "backfill",
+    "done"
+  ],
+  "nodes": [
+    {
+      "id": "cmd",
+      "lane": "user",
+      "col": 0,
+      "type": "external",
+      "label": "just course",
+      "sublabel": "主题 · 集数 · guest",
+      "explanation": "just course \"主题\" [集数]，可带 level、duration、style、background、source、guest、record、voice。course-plan 等同 plan_only=on。"
+    },
+    {
+      "id": "plan",
+      "lane": "agent",
+      "col": 1,
+      "type": "backend",
+      "label": "规划大纲",
+      "sublabel": "course-planner",
+      "tag": "2–12 集",
+      "explanation": "planCourse 调用 prompts/course-planner.md（utility-runner，无工具、无状态），生成每集标题、摘要和建议嘉宾。"
+    },
+    {
+      "id": "save",
+      "lane": "state",
+      "col": 1,
+      "type": "database",
+      "label": "保存大纲",
+      "sublabel": "course.json + syllabus.md",
+      "explanation": "目录 courses/<时间戳>-<slug>/。course.json 记录大纲、每集进度和运行参数，供 course-resume 恢复。"
+    },
+    {
+      "id": "gate",
+      "lane": "user",
+      "col": 2,
+      "type": "security",
+      "label": "plan_only?",
+      "sublabel": "审阅关口",
+      "explanation": "AGORA_PLAN_ONLY=on（或 just course-plan）时打印大纲后退出，不录任何一集。"
+    },
+    {
+      "id": "review",
+      "lane": "user",
+      "col": 3,
+      "type": "frontend",
+      "label": "人工审阅",
+      "sublabel": "读 syllabus.md",
+      "explanation": "审阅大纲后用 just course-resume <课程目录> 开始逐集生成；没开 plan_only 时跳过这一步。"
+    },
+    {
+      "id": "prior",
+      "lane": "rpc",
+      "col": 3,
+      "type": "backend",
+      "label": "拼前情摘要",
+      "sublabel": "AGORA_PRIOR_CONTEXT",
+      "explanation": "buildPriorContext 把已完成各集的标题和摘要拼成连续性上下文，注入本集，避免重复讲基础概念。"
+    },
+    {
+      "id": "episode",
+      "lane": "rpc",
+      "col": 4,
+      "type": "backend",
+      "label": "录一集 learn",
+      "sublabel": "pi --mode rpc · /learn",
+      "explanation": "runLearnEpisodeRpc 启动无头 pi（AGORA_HEADLESS=on），发 /learn 命令；嘉宾默认固定 huang，guest=auto 时按每集建议选。单集最长 90 分钟。"
+    },
+    {
+      "id": "backfill",
+      "lane": "state",
+      "col": 4,
+      "type": "database",
+      "label": "回填大纲",
+      "sublabel": "文字稿 · MP3 · 笔记链接",
+      "explanation": "找到新生成的 episodes/ 目录，收集文字稿、音频、study-notes、quiz 链接，标记本集 completed，重写 course.json 和 syllabus.md。"
+    },
+    {
+      "id": "done",
+      "lane": "user",
+      "col": 5,
+      "type": "external",
+      "label": "课程完成",
+      "sublabel": "syllabus.md 课程手册"
+    },
+    {
+      "id": "failed",
+      "lane": "error",
+      "col": 4,
+      "type": "security",
+      "label": "标记 failed",
+      "sublabel": "保存进度后退出",
+      "explanation": "单集失败时把状态写成 failed 并保存，打印 just course-resume \"<课程目录>\" 的恢复命令。恢复时只跑未完成的集数。"
+    }
+  ],
+  "edges": [
+    {
+      "from": "cmd",
+      "to": "plan",
+      "variant": "emphasis"
+    },
+    {
+      "from": "plan",
+      "to": "save"
+    },
+    {
+      "from": "save",
+      "to": "gate"
+    },
+    {
+      "from": "gate",
+      "to": "prior",
+      "label": "off",
+      "variant": "emphasis"
+    },
+    {
+      "from": "gate",
+      "to": "review",
+      "label": "on",
+      "role": "branch"
+    },
+    {
+      "from": "review",
+      "to": "prior",
+      "label": "course-resume",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "from": "prior",
+      "to": "episode"
+    },
+    {
+      "from": "episode",
+      "to": "backfill",
+      "label": "成功",
+      "variant": "emphasis"
+    },
+    {
+      "from": "backfill",
+      "to": "prior",
+      "label": "下一集",
+      "variant": "dashed",
+      "role": "return"
+    },
+    {
+      "from": "backfill",
+      "to": "done",
+      "label": "全部完成",
+      "variant": "emphasis"
+    },
+    {
+      "from": "episode",
+      "to": "failed",
+      "label": "出错",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "from": "failed",
+      "to": "prior",
+      "label": "course-resume",
+      "variant": "dashed",
+      "role": "return"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "规划与审阅",
+      "items": [
+        "course-planner 一次调用出全部大纲",
+        "plan_only=on 只出大纲，审阅后用 course-resume 开录"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "逐集循环",
+      "items": [
+        "每集都是一次独立的无头 learn 节目",
+        "前情摘要让后一集接着前一集讲",
+        "每集完成就回填 syllabus.md，进度随时落盘"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "失败恢复",
+      "items": [
+        "单集失败保存进度并提示恢复命令",
+        "course-resume 只补跑没完成的集数"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,273 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Agora 架构",
+    "output": "agora-architecture.html",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "终端 / pi TUI",
+      "pos": [
+        40,
+        300
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "recipes",
+      "type": "frontend",
+      "label": "justfile 配方",
+      "sublabel": "AGORA_* 环境变量",
+      "pos": [
+        240,
+        300
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "explanation": "20 个变量，除 moderator_model 外都 export 成 AGORA_* 环境变量，由扩展或 runner 读取。① 阵容：host / cast / guest / personas / max_cast → AGORA_HOST、AGORA_CAST、AGORA_GUEST、AGORA_PERSONAS、AGORA_MAX_CAST。② 模型：moderator_model 直接作 pi --model（runner 经 AGORA_MODERATOR_MODEL）；models → AGORA_MODELS 按角色覆盖。③ 学习参数：level / duration / style / background → AGORA_LEVEL 等。④ 开关：judge / factcheck / scenario / plan_only / max_rounds → AGORA_JUDGE 等。⑤ 资料：source → AGORA_SOURCE。⑥ 录制与语音：record / voice → AGORA_RECORD、AGORA_VOICE。配方：6 个格式（debate、podcast、boardroom、pitch、learn、salon）、course / course-plan / course-resume、studio / studio-plan / studio-run，以及 speakers、test、voice-prep、lessons、lecture 等工具。交互式命令构建器见 playbook.html。"
+    },
+    {
+      "id": "runners",
+      "type": "backend",
+      "label": "无人值守 runner",
+      "sublabel": "run-course / run-studio",
+      "pos": [
+        240,
+        500
+      ],
+      "size": [
+        150,
+        64
+      ],
+      "tag": "pi --mode rpc"
+    },
+    {
+      "id": "host",
+      "type": "backend",
+      "label": "Agora 扩展",
+      "sublabel": "index.ts · 主持人 + 格式状态机",
+      "pos": [
+        460,
+        300
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "sources",
+      "type": "database",
+      "label": "资料研读",
+      "sublabel": "sources.ts · [S1..Sn]",
+      "pos": [
+        460,
+        110
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "judge",
+      "type": "security",
+      "label": "裁判 / 事实核查",
+      "sublabel": "judge.ts · factcheck.ts",
+      "pos": [
+        700,
+        110
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "personas",
+      "type": "backend",
+      "label": "角色子进程",
+      "sublabel": "run.ts · speak 工具",
+      "pos": [
+        700,
+        300
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "models",
+      "type": "cloud",
+      "label": "大模型",
+      "sublabel": "openai-codex · deepseek",
+      "pos": [
+        940,
+        300
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "episodes",
+      "type": "database",
+      "label": "episodes/",
+      "sublabel": "文字稿 · 笔记 · MP3",
+      "pos": [
+        460,
+        500
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "voice",
+      "type": "backend",
+      "label": "语音队列",
+      "sublabel": "voice.ts",
+      "pos": [
+        700,
+        500
+      ],
+      "size": [
+        170,
+        64
+      ]
+    },
+    {
+      "id": "tts",
+      "type": "external",
+      "label": "本地 TTS",
+      "sublabel": "qwen.py → edge-tts 回退",
+      "pos": [
+        940,
+        500
+      ],
+      "size": [
+        170,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "user-recipes",
+      "from": "user",
+      "to": "recipes",
+      "label": "just …",
+      "variant": "emphasis"
+    },
+    {
+      "id": "recipes-host",
+      "from": "recipes",
+      "to": "host",
+      "label": "pi -e",
+      "variant": "emphasis"
+    },
+    {
+      "id": "recipes-runners",
+      "from": "recipes",
+      "to": "runners",
+      "label": "course / studio"
+    },
+    {
+      "id": "runners-host",
+      "from": "runners",
+      "to": "host",
+      "label": "RPC",
+      "variant": "dashed"
+    },
+    {
+      "id": "sources-host",
+      "from": "sources",
+      "to": "host",
+      "label": "引用片段"
+    },
+    {
+      "id": "host-personas",
+      "from": "host",
+      "to": "personas",
+      "label": "speak",
+      "variant": "emphasis"
+    },
+    {
+      "id": "personas-models",
+      "from": "personas",
+      "to": "models",
+      "label": "发言",
+      "variant": "emphasis"
+    },
+    {
+      "id": "host-judge",
+      "from": "host",
+      "to": "judge",
+      "label": "评判 / 核查",
+      "variant": "dashed"
+    },
+    {
+      "id": "judge-models",
+      "from": "judge",
+      "to": "models"
+    },
+    {
+      "id": "host-voice",
+      "from": "host",
+      "to": "voice",
+      "label": "台词"
+    },
+    {
+      "id": "voice-tts",
+      "from": "voice",
+      "to": "tts",
+      "label": "合成"
+    },
+    {
+      "id": "host-episodes",
+      "from": "host",
+      "to": "episodes",
+      "label": "导出"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "入口",
+      "items": [
+        "交互：just 配方启动 pi 并加载扩展",
+        "无人值守：runner 用 RPC 驱动 course / studio"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "节目核心",
+      "items": [
+        "主持人按格式状态机推进轮次",
+        "speak 工具让角色子进程逐一发言",
+        "资料以 [S1..Sn] 注入并可引用"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "产出",
+      "items": [
+        "文字稿、学习笔记、测验写入 episodes/",
+        "qwen 失败的段落回退 edge-tts，再合成 MP3"
+      ]
+    }
+  ]
+}

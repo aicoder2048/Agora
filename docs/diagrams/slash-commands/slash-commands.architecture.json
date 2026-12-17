@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": { "title": "会话内斜杠命令：改了什么、何时生效", "output": "slash-commands.html", "quality_profile": "showcase" },
+  "components": [
+    { "id": "c-voice", "type": "external", "label": "/voice", "sublabel": "开关朗读", "pos": [40, 60], "size": [150, 64],
+      "explanation": "翻转 voice.enabled；关闭时立即 stop() 清空播放队列。" },
+    { "id": "m-voice", "type": "backend", "label": "语音队列", "sublabel": "voice.ts · 立即停或续", "pos": [300, 60], "size": [190, 64] },
+    { "id": "c-fc", "type": "external", "label": "/factcheck", "sublabel": "开关核查", "pos": [40, 170], "size": [150, 64],
+      "explanation": "翻转 factCheckEnabled。开启后，从下一段发言起在 speak 内同步调用 factchecker。" },
+    { "id": "m-fc", "type": "security", "label": "核查开关", "sublabel": "factCheckEnabled", "pos": [300, 170], "size": [190, 64] },
+
+    { "id": "c-judge", "type": "external", "label": "/judge", "sublabel": "立即评判", "pos": [40, 310], "size": [150, 64],
+      "explanation": "有发言记录时立即调用 evaluateWithJudge，不等节目结束；评过后 judge=on 的自动评判不再重复。" },
+    { "id": "m-judge", "type": "security", "label": "AI 裁判", "sublabel": "judge 子 Agent", "pos": [300, 310], "size": [190, 64] },
+    { "id": "c-notes", "type": "external", "label": "/notes · /quiz", "sublabel": "立即出学习包", "pos": [40, 420], "size": [150, 64],
+      "explanation": "两个命令都调用 generateAndAttachStudyPack，一次生成 study-notes.md 和 quiz.md。" },
+    { "id": "m-notes", "type": "security", "label": "学习笔记", "sublabel": "study-notes 子 Agent", "pos": [300, 420], "size": [190, 64] },
+    { "id": "store", "type": "database", "label": "节目附录", "sublabel": "finishEpisode 时写入", "pos": [600, 365], "size": [190, 64],
+      "explanation": "裁决写进文字稿附录；学习包作为附加文件随 episodes/ 一起保存（record=on 时落盘）。" },
+
+    { "id": "c-scenario", "type": "external", "label": "/scenario", "sublabel": "加载剧本 JSON", "pos": [40, 560], "size": [150, 64],
+      "explanation": "loadScenario 读入私密目标和分轮事件，并清空已触发事件列表。" },
+    { "id": "c-event", "type": "external", "label": "/event", "sublabel": "追加突发事件", "pos": [40, 670], "size": [150, 64],
+      "explanation": "injectBreakingEvent 往剧本 events 追加一条不限轮次的事件；没有剧本时先建一个 Live Scenario。" },
+    { "id": "m-scenario", "type": "messagebus", "label": "剧本", "sublabel": "私密目标 · 待触发事件", "pos": [300, 615], "size": [190, 64] },
+    { "id": "c-ask", "type": "external", "label": "/ask", "sublabel": "@角色 + 问题", "pos": [40, 780], "size": [150, 64],
+      "explanation": "audience.enqueue 入队，不打断当前发言；@ 的角色必须在本场名单里。" },
+    { "id": "m-audience", "type": "messagebus", "label": "观众提问队列", "sublabel": "audience.ts", "pos": [300, 780], "size": [190, 64] },
+
+    { "id": "speak", "type": "backend", "label": "下一次 speak 返回", "sublabel": "核查 → 收敛 → 事件 → 观众", "pos": [600, 700], "size": [210, 64],
+      "explanation": "speak 记录发言后依次附加：事实核查提示、目标收敛评估、drainRoundEvents 取出的事件、audience.consumeNext 的一条观众提问，作为 [流程提示] 返回。" },
+    { "id": "host", "type": "frontend", "label": "主持人", "sublabel": "读 [流程提示]", "pos": [900, 615], "size": [170, 64] },
+    { "id": "speaker", "type": "backend", "label": "后续 Speaker", "sublabel": "breaking_news · 私密目标", "pos": [900, 780], "size": [190, 64],
+      "explanation": "已触发事件以 <breaking_news> 插在 <current_question> 前；私密目标经 --append-system-prompt 只给对应角色。" }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "立即生效：开关", "wraps": ["c-voice", "m-voice", "c-fc", "m-fc"] },
+    { "kind": "region", "label": "立即调用子 Agent", "wraps": ["c-judge", "m-judge", "c-notes", "m-notes"] },
+    { "kind": "region", "label": "下一次 speak 生效", "wraps": ["c-scenario", "c-event", "m-scenario", "c-ask", "m-audience"] }
+  ],
+  "connections": [
+    { "id": "voice", "from": "c-voice", "to": "m-voice", "label": "开 / 关" },
+    { "id": "fc", "from": "c-fc", "to": "m-fc", "label": "开 / 关" },
+    { "id": "fc-speak", "from": "m-fc", "to": "speak", "label": "下一段起核查", "variant": "dashed" },
+    { "id": "judge", "from": "c-judge", "to": "m-judge", "label": "立即调用" },
+    { "id": "notes", "from": "c-notes", "to": "m-notes", "label": "立即调用" },
+    { "id": "judge-store", "from": "m-judge", "to": "store", "label": "裁决" },
+    { "id": "notes-store", "from": "m-notes", "to": "store", "label": "notes + quiz" },
+    { "id": "scenario", "from": "c-scenario", "to": "m-scenario", "label": "加载" },
+    { "id": "event", "from": "c-event", "to": "m-scenario", "label": "追加" },
+    { "id": "ask", "from": "c-ask", "to": "m-audience", "label": "入队" },
+    { "id": "scenario-speak", "from": "m-scenario", "to": "speak", "label": "待触发事件" },
+    { "id": "audience-speak", "from": "m-audience", "to": "speak", "label": "取一条" },
+    { "id": "speak-host", "from": "speak", "to": "host", "label": "流程提示", "variant": "emphasis" },
+    { "id": "speak-speaker", "from": "speak", "to": "speaker", "label": "breaking_news" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "立即生效", "items": ["/voice、/factcheck 只翻转开关", "/judge、/notes、/quiz 马上调用 Utility 子 Agent，不等节目结束"] },
+    { "dot": "amber", "title": "下一次 speak 生效", "items": ["/ask、/event 不打断当前发言，只进队列或剧本", "下一段发言返回时随 [流程提示] 交给主持人", "/scenario 的私密目标从下一次发言起注入对应角色"] },
+    { "dot": "emerald", "title": "格式命令", "items": ["/debate、/podcast 等 6 个命令开新一场", "它们的流程见“六种对话模式”各图"] }
+  ]
+}

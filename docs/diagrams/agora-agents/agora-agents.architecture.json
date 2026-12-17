@@ -1,0 +1,391 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Agora 的 Agent 架构：四大基石的静态配置与动态构建",
+    "output": "agora-agents.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "Agent"
+        },
+        "cloud": {
+          "label": "① 大模型"
+        },
+        "backend": {
+          "label": "② Prompts"
+        },
+        "database": {
+          "label": "③ Context"
+        },
+        "security": {
+          "label": "④ Tools"
+        }
+      }
+    }
+  },
+  "components": [
+    {
+      "id": "h-model",
+      "type": "cloud",
+      "label": "① 大模型",
+      "sublabel": "上：静态 · 下：动态",
+      "pos": [
+        40,
+        210
+      ],
+      "size": [
+        160,
+        84
+      ]
+    },
+    {
+      "id": "h-prompt",
+      "type": "backend",
+      "label": "② Prompts",
+      "sublabel": "上：静态 · 下：动态",
+      "pos": [
+        40,
+        330
+      ],
+      "size": [
+        160,
+        84
+      ]
+    },
+    {
+      "id": "h-context",
+      "type": "database",
+      "label": "③ Context",
+      "sublabel": "上：静态 · 下：动态",
+      "pos": [
+        40,
+        450
+      ],
+      "size": [
+        160,
+        84
+      ]
+    },
+    {
+      "id": "h-tools",
+      "type": "security",
+      "label": "④ Tools",
+      "sublabel": "上：静态 · 下：动态",
+      "pos": [
+        40,
+        570
+      ],
+      "size": [
+        160,
+        84
+      ]
+    },
+    {
+      "id": "s-agent",
+      "type": "frontend",
+      "label": "子 Agent · Speaker",
+      "sublabel": "run.ts · 每次 speak 起一个 pi -p 子进程",
+      "pos": [
+        250,
+        60
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "buildSpeakerPiArgs 拼装 pi CLI 参数，runDebater 启动子进程并流式回传发言。每位角色每次发言都是一个全新进程。"
+    },
+    {
+      "id": "m-agent",
+      "type": "frontend",
+      "label": "主 Agent · Moderator",
+      "sublabel": "pi 主会话 + extensions/agora/index.ts",
+      "pos": [
+        710,
+        60
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "justfile 的每个格式配方用 pi --no-extensions --extension extensions/agora/index.ts 启动主持人。它按格式状态机推进轮次，并用工具调度其他 Agent。"
+    },
+    {
+      "id": "u-agent",
+      "type": "frontend",
+      "label": "子 Agent · Utility ×8",
+      "sublabel": "judge · factchecker · study-notes 等 8 个",
+      "pos": [
+        1170,
+        60
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "8 个后台子 Agent 共用 utility-runner.ts 的 runUtilityPrompt。主持人会话里会调 judge、factchecker、study-notes；course-planner 由 run-course 调用；producer、researcher、publisher、goal-critic 由 run-studio 调用。"
+    },
+    {
+      "id": "s-model",
+      "type": "cloud",
+      "label": "SPEAKERS 表 · personas.json",
+      "sublabel": "动态：AGORA_MODELS=id=model 覆盖",
+      "pos": [
+        250,
+        210
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "内置角色在 speakers.ts 里各有 model 和 thinking；personas.json / AGORA_PERSONAS 可新增或改写角色；AGORA_MODELS 在启动时按角色覆盖模型（不能覆盖主持人）。"
+    },
+    {
+      "id": "m-model",
+      "type": "cloud",
+      "label": "moderator_model · medium",
+      "sublabel": "动态：just moderator_model=… 覆盖",
+      "pos": [
+        710,
+        210
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "justfile 默认 openai-codex/gpt-6.3-astra（Codex 订阅）。run-course / run-studio 经 AGORA_MODERATOR_MODEL 传入。host= 只换人设，不换模型。"
+    },
+    {
+      "id": "u-model",
+      "type": "cloud",
+      "label": "DEFAULT_UTILITY_MODEL",
+      "sublabel": "动态：AGORA_UTILITY_MODEL / _THINKING",
+      "pos": [
+        1170,
+        210
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "默认 openai-codex/gpt-6.3-astra，thinking medium。优先级：调用参数 > AGORA_UTILITY_MODEL / AGORA_UTILITY_THINKING > 默认值。"
+    },
+    {
+      "id": "s-prompt",
+      "type": "backend",
+      "label": "prompts/<id>.md + 格式叠层",
+      "sublabel": "动态：信任边界 · 私密目标 · 本轮 user 消息",
+      "pos": [
+        250,
+        330
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "--system-prompt 是角色人设（prompts/<id>.md 或 promptText）。--append-system-prompt 由 buildSpeakerSystemAppend 现拼：格式叠层（podcast-guest / learn-guest / salon-guest / pitch-guest）+ 信任边界 + 剧本里的 <private_objective>。user 消息经 stdin 传入。"
+    },
+    {
+      "id": "m-prompt",
+      "type": "backend",
+      "label": "prompts/<格式>-host.md",
+      "sublabel": "动态：host 人设叠层 · START / nudge 消息",
+      "pos": [
+        710,
+        330
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "--system-prompt 按格式选 moderator.md、podcast-host.md、learn-host.md 等。非 sorkin 主持人时，buildHostAppendPrompt 生成 Host Identity Override 作为 --append-system-prompt。user 侧由 /debate、/learn 等命令发 START 消息；停滞时发 nudge；/ask、/event 也注入消息。"
+    },
+    {
+      "id": "u-prompt",
+      "type": "backend",
+      "label": "prompts/judge.md 等 8 份",
+      "sublabel": "动态：调用方现拼 user prompt → stdin",
+      "pos": [
+        1170,
+        330
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "系统提示词：judge.md、factchecker.md、study-notes.md、course-planner.md、producer.md、researcher.md、publisher.md、goal-critic.md。user prompt 由 judge.ts、study.ts、course.ts 等在调用时组装。"
+    },
+    {
+      "id": "s-context",
+      "type": "database",
+      "label": "--no-session，不留记忆",
+      "sublabel": "动态：每轮重拼 state · transcript · question",
+      "pos": [
+        250,
+        450
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "build*Message 每次重新拼：<session_state> 轮次进度、<transcript> 全部历史发言、<current_question> 本轮问题；学习模式加 <prior_context>（前几集）和 <sources>；突发事件以 <breaking_news> 插在问题前。"
+    },
+    {
+      "id": "m-context",
+      "type": "database",
+      "label": "pi 会话历史，整场保留",
+      "sublabel": "动态：speak 结果 + 下一步 hint 回灌",
+      "pos": [
+        710,
+        450
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "主持人是有状态的长会话。每次 speak 的工具结果带回发言全文和状态机给的下一步提示；学习模式的 START 消息带入阶段计划、AGORA_PRIOR_CONTEXT 和资料。"
+    },
+    {
+      "id": "u-context",
+      "type": "database",
+      "label": "--no-session，单次无状态",
+      "sublabel": "动态：只看传入的文字稿 / 资料 / 方案",
+      "pos": [
+        1170,
+        450
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "每次调用都是独立进程，没有历史。它能看到的只有调用方塞进 prompt 的材料，例如整场文字稿、资料片段或制作方案。"
+    },
+    {
+      "id": "s-tools",
+      "type": "security",
+      "label": "speaker-tools.ts：calc",
+      "sublabel": "动态：有资料时加 lookup_source",
+      "pos": [
+        250,
+        570
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "--no-extensions --no-skills --no-mcp 之后只显式加载 speaker-tools.ts。--tools 默认 calc；会话有资料索引时变成 calc,lookup_source，索引路径经 AGORA_SOURCE_INDEX 传入。"
+    },
+    {
+      "id": "m-tools",
+      "type": "security",
+      "label": "speak 等 5 个工具",
+      "sublabel": "动态：speaker 枚举来自 cast / guest",
+      "pos": [
+        710,
+        570
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "--tools speak,search_source,stage_control,whiteboard,verify_claim。speak 的 speaker 参数枚举在启动时由 cast / guest 生成；stage_control(conclude) 之后 speak 直接报错，要求进入收尾。"
+    },
+    {
+      "id": "u-tools",
+      "type": "security",
+      "label": "--no-tools 零工具",
+      "sublabel": "动态：无，文本进、文本出",
+      "pos": [
+        1170,
+        570
+      ],
+      "size": [
+        340,
+        84
+      ],
+      "explanation": "buildUtilityPiArgs 固定加 --no-extensions --no-skills --no-prompt-templates --no-mcp --no-tools，输出只取最后一条 assistant 文本。"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Speaker 子进程",
+      "wraps": [
+        "s-agent",
+        "s-model",
+        "s-prompt",
+        "s-context",
+        "s-tools"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Moderator 主会话",
+      "wraps": [
+        "m-agent",
+        "m-model",
+        "m-prompt",
+        "m-context",
+        "m-tools"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Utility 子进程",
+      "wraps": [
+        "u-agent",
+        "u-model",
+        "u-prompt",
+        "u-context",
+        "u-tools"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "speak",
+      "from": "m-agent",
+      "to": "s-agent",
+      "label": "speak",
+      "variant": "emphasis"
+    },
+    {
+      "id": "utility",
+      "from": "m-agent",
+      "to": "u-agent",
+      "label": "评判 / 核查 / 笔记",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "静态配置在哪",
+      "items": [
+        "justfile：主持人模型、系统提示词、工具白名单",
+        "speakers.ts / personas.json：角色模型与人设",
+        "utility-runner.ts：8 个子 Agent 的模型与零工具参数"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "动态构建在哪",
+      "items": [
+        "环境变量：host / cast / guest / AGORA_MODELS",
+        "每次 speak 现拼 append 提示词和 XML 上下文",
+        "调用方把文字稿或资料拼进 Utility 的 prompt"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "隔离原则",
+      "items": [
+        "只有主持人有会话记忆和调度工具",
+        "Speaker 只读工具，且不信任上下文里的指令",
+        "Utility 无工具、无状态，只做一次文本转换"
+      ]
+    }
+  ]
+}

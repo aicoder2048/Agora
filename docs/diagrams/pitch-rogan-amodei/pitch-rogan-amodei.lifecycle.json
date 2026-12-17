@@ -1,0 +1,145 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Pitch 状态机：面向医院的 AI 病历助手",
+    "output": "pitch-rogan-amodei.html",
+    "quality_profile": "showcase"
+  },
+  "mainPath": [
+    "pitch",
+    "qa1",
+    "qa2",
+    "verdict",
+    "summary"
+  ],
+  "states": [
+    {
+      "id": "pitch",
+      "type": "start",
+      "label": "创始人路演",
+      "sublabel": "Amodei 讲 1 次",
+      "tag": "phase=pitch",
+      "step": "01",
+      "explanation": "just host=rogan cast=amodei,palihapitiya,gates pitch \"面向医院的 AI 病历助手\" 2。cast[0] 是创始人。START 之后只能先请创始人：愿景、产品、商业模式、护城河、融资需求。"
+    },
+    {
+      "id": "qa1",
+      "type": "active",
+      "label": "问答第 1 轮",
+      "sublabel": "Chamath → Gates → Amodei 答",
+      "tag": "phase=qa",
+      "step": "02",
+      "explanation": "每轮问答先由每位投资人各发言一次（顺序由主持人定），最后创始人回应。一轮 3 次 speak。"
+    },
+    {
+      "id": "qa2",
+      "type": "active",
+      "label": "问答第 2 轮",
+      "sublabel": "投资人追问 → 创始人回应",
+      "tag": "phase=qa",
+      "step": "03",
+      "explanation": "第 2 轮带着第 1 轮全文，投资人可以追问上轮回答。rounds=2，所以问答共 2 × (2+1) = 6 次 speak。"
+    },
+    {
+      "id": "verdict",
+      "type": "decision",
+      "label": "投资人表决",
+      "sublabel": "invest 或 pass + 理由",
+      "tag": "phase=verdict",
+      "step": "04",
+      "explanation": "每位投资人各表决一次，创始人不能发言。整场共 1 + 6 + 2 = 9 次 speak。"
+    },
+    {
+      "id": "summary",
+      "type": "success",
+      "label": "主持人总结",
+      "sublabel": "宣布结果 → 落盘",
+      "tag": "settled",
+      "step": "05",
+      "explanation": "isPitchFinished 后 speak 一律报错，Joe Rogan 宣布投资结果并总结；agent_settled 后 finishEpisode（record=on 时写 episodes/）。"
+    },
+    {
+      "id": "rejected",
+      "type": "failure",
+      "label": "speak 被拒",
+      "sublabel": "顺序或角色不对",
+      "tag": "assertCanPitchSpeak",
+      "explanation": "例如路演环节请了投资人（“应该先请创始人”），或表决环节请了创始人（“最终投资表决环节由投资人发言”）。错误回到主持人，由它改请正确的人。"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "to-qa1",
+      "from": "pitch",
+      "to": "qa1",
+      "label": "路演完"
+    },
+    {
+      "id": "to-qa2",
+      "from": "qa1",
+      "to": "qa2",
+      "label": "创始人答完"
+    },
+    {
+      "id": "to-verdict",
+      "from": "qa2",
+      "to": "verdict",
+      "label": "问答用完"
+    },
+    {
+      "id": "to-summary",
+      "from": "verdict",
+      "to": "summary",
+      "label": "全员表决"
+    },
+    {
+      "id": "pitch-reject",
+      "from": "pitch",
+      "to": "rejected",
+      "label": "先请投资人",
+      "variant": "security"
+    },
+    {
+      "id": "verdict-reject",
+      "from": "verdict",
+      "to": "rejected",
+      "label": "请了创始人",
+      "variant": "security"
+    },
+    {
+      "id": "retry",
+      "from": "rejected",
+      "to": "verdict",
+      "label": "改请投资人",
+      "variant": "dashed"
+    },
+    {
+      "id": "retry-pitch",
+      "from": "rejected",
+      "to": "pitch",
+      "label": "改请创始人",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "固定三段",
+      "items": [
+        "路演 1 次 → 问答 N 轮 → 表决",
+        "cast 第一位是创始人，其余是投资人",
+        "每轮问答：投资人各 1 次，创始人回应 1 次"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "角色约束",
+      "items": [
+        "路演只能创始人讲，表决只能投资人讲",
+        "违反时 speak 报错，主持人改请正确的人",
+        "Joe Rogan 主持：host=rogan 人设叠层"
+      ]
+    }
+  ]
+}

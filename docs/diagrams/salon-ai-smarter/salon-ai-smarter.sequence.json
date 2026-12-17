@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Salon 时序：AI 会让人类更聪明还是更懒？",
+    "output": "salon-ai-smarter.html",
+    "column_fit": "spread",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "just … 3",
+      "explanation": "just cast=hassabis,obama,huang salon \"AI 会让人类更聪明还是更懒?\" 3"
+    },
+    {
+      "id": "host",
+      "type": "frontend",
+      "label": "Sorkin",
+      "sublabel": "Host · 默认主持人",
+      "explanation": "Andrew Ross Sorkin，--system-prompt prompts/salon-host.md。协作式对谈：引导多元视角、碰撞和融合，而不是判输赢。"
+    },
+    {
+      "id": "ext",
+      "type": "backend",
+      "label": "Agora 扩展",
+      "sublabel": "speak 工具 · 状态机",
+      "explanation": "extensions/agora/index.ts。speak 先用格式状态机检查轮到谁，再起 Speaker 子进程（pi -p，无会话），最后把发言和 [流程提示] 返回给主持人。"
+    },
+    {
+      "id": "hassabis",
+      "type": "backend",
+      "label": "Demis Hassabis",
+      "sublabel": "嘉宾 · Codex",
+      "explanation": "prompts/hassabis.md + 叠层 prompts/salon-guest.md，openai-codex/gpt-6.3-astra。"
+    },
+    {
+      "id": "obama",
+      "type": "backend",
+      "label": "Barack Obama",
+      "sublabel": "嘉宾 · Codex",
+      "explanation": "prompts/obama.md + 叠层 prompts/salon-guest.md，openai-codex/gpt-6.3-astra。"
+    },
+    {
+      "id": "huang",
+      "type": "backend",
+      "label": "Jensen Huang",
+      "sublabel": "嘉宾 · deepseek-flash",
+      "explanation": "prompts/huang.md + 叠层 prompts/salon-guest.md，deepseek/deepseek-flash（按量计费）。"
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 242,
+      "label": "开场"
+    },
+    {
+      "from": 259,
+      "to": 676,
+      "label": "第 1 轮 多元视角"
+    },
+    {
+      "from": 693,
+      "to": 840,
+      "label": "第 2–3 轮 思想碰撞 · 融会贯通"
+    }
+  ],
+  "messages": [
+    {
+      "id": "cmd",
+      "from": "user",
+      "to": "ext",
+      "y": 170,
+      "label": "/salon 3 <主题>",
+      "variant": "emphasis"
+    },
+    {
+      "id": "start",
+      "from": "ext",
+      "to": "host",
+      "y": 200,
+      "label": "START：3 轮 · 3 位嘉宾"
+    },
+    {
+      "id": "open",
+      "from": "host",
+      "to": "user",
+      "y": 230,
+      "label": "开场：AI 模拟声明 + 介绍",
+      "variant": "return"
+    },
+    {
+      "id": "r1a",
+      "from": "host",
+      "to": "ext",
+      "y": 274,
+      "label": "speak(hassabis, 你的视角)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "ask",
+      "from": "user",
+      "to": "ext",
+      "y": 304,
+      "label": "/ask @obama <问题>",
+      "variant": "dashed"
+    },
+    {
+      "id": "ask-ok",
+      "from": "ext",
+      "to": "user",
+      "y": 334,
+      "label": "已加入观众提问队列",
+      "variant": "return"
+    },
+    {
+      "id": "r1a-run",
+      "from": "ext",
+      "to": "hassabis",
+      "y": 364,
+      "label": "transcript + 本轮问题"
+    },
+    {
+      "id": "r1a-ans",
+      "from": "hassabis",
+      "to": "ext",
+      "y": 394,
+      "label": "发言（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "r1a-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 424,
+      "label": "发言 + 提示：请 Obama + 观众提问",
+      "variant": "return"
+    },
+    {
+      "id": "r1b",
+      "from": "host",
+      "to": "ext",
+      "y": 454,
+      "label": "speak(obama, 观众提问)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r1b-run",
+      "from": "ext",
+      "to": "obama",
+      "y": 484,
+      "label": "transcript + 观众提问"
+    },
+    {
+      "id": "r1b-ans",
+      "from": "obama",
+      "to": "ext",
+      "y": 514,
+      "label": "回答观众（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "r1b-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 544,
+      "label": "发言 + 提示：请 Huang",
+      "variant": "return"
+    },
+    {
+      "id": "r1c",
+      "from": "host",
+      "to": "ext",
+      "y": 574,
+      "label": "speak(huang, 你的视角)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r1c-run",
+      "from": "ext",
+      "to": "huang",
+      "y": 604,
+      "label": "transcript + 本轮问题"
+    },
+    {
+      "id": "r1c-ans",
+      "from": "huang",
+      "to": "ext",
+      "y": 634,
+      "label": "发言（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "r1c-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 664,
+      "label": "提示：第 2 轮 思想碰撞",
+      "variant": "return"
+    },
+    {
+      "id": "r2",
+      "from": "host",
+      "to": "ext",
+      "y": 708,
+      "label": "第 2 轮：3 次 speak",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r2-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 738,
+      "label": "提示：第 3 轮 融会贯通（最终轮）",
+      "variant": "return"
+    },
+    {
+      "id": "r3",
+      "from": "host",
+      "to": "ext",
+      "y": 768,
+      "label": "第 3 轮：3 次 speak",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r3-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 798,
+      "label": "提示：全部轮次结束，请总结",
+      "variant": "return"
+    },
+    {
+      "id": "close",
+      "from": "host",
+      "to": "user",
+      "y": 828,
+      "label": "总结共识与分歧",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "ext",
+      "from": 165,
+      "to": 803,
+      "type": "backend"
+    },
+    {
+      "participant": "host",
+      "from": 225,
+      "to": 833,
+      "type": "frontend"
+    },
+    {
+      "participant": "hassabis",
+      "from": 359,
+      "to": 399,
+      "type": "backend"
+    },
+    {
+      "participant": "obama",
+      "from": 479,
+      "to": 519,
+      "type": "backend"
+    },
+    {
+      "participant": "huang",
+      "from": 599,
+      "to": 639,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "三个阶段",
+      "items": [
+        "第 1 轮多元视角，最后一轮融会贯通，中间是思想碰撞",
+        "每轮每位嘉宾各发言一次，共 9 次 speak",
+        "第 2–3 轮的子进程往返与第 1 轮相同，图中折叠"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "观众提问",
+      "items": [
+        "/ask 只把问题放进队列，不打断当前发言",
+        "下一次 speak 返回时，问题随提示交给主持人",
+        "主持人把它转问给 @ 指定的嘉宾"
+      ]
+    }
+  ]
+}

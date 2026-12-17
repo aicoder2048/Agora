@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agora 图解索引</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #111827; --muted: #6b7280;
+    --line: #e5e7eb; --accent: #0891b2; --tag: #ecfeff; --tag-text: #0e7490;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1020; --card: #121a2e; --text: #e5e7eb; --muted: #94a3b8;
+      --line: #1f2a44; --accent: #22d3ee; --tag: #0e2a33; --tag-text: #67e8f9;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+  }
+  main { max-width: 1240px; margin: 0 auto; padding: 40px 28px 64px; }
+  h1 { font-size: 28px; margin: 0 0 6px; }
+  .lead { color: var(--muted); margin: 0 0 32px; }
+  h2 { font-size: 18px; margin: 36px 0 14px; display: flex; align-items: baseline; gap: 10px; }
+  h2 small { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+  a.card {
+    display: flex; flex-direction: column; text-decoration: none; color: inherit;
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+  }
+  a.card:hover, a.card:focus-visible {
+    transform: translateY(-2px); border-color: var(--accent);
+    box-shadow: 0 8px 24px rgba(0,0,0,.08); outline: none;
+  }
+  .thumb { aspect-ratio: 16 / 10; overflow: hidden; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+  .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; }
+  .title { font-weight: 600; font-size: 16px; }
+  .desc { color: var(--muted); font-size: 13.5px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .tag { background: var(--tag); color: var(--tag-text); border-radius: 999px; padding: 1px 9px; font-size: 12px; }
+  footer { margin-top: 44px; color: var(--muted); font-size: 13px; }
+  code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .92em; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Agora 图解索引</h1>
+  <p class="lead">用 archify 生成的 12 张交互图。点开后可缩放、搜索、点节点看说明，右上角切换浅色 / 深色。</p>
+
+  <h2>总体架构 <small>系统、Agent 与状态机</small></h2>
+  <div class="grid">
+    <a class="card" href="agora-architecture/agora-architecture.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="agora-architecture/agora-architecture.visual-check.1440x900.dark.png">
+        <img src="agora-architecture/agora-architecture.visual-check.1440x900.light.png" alt="Agora 架构缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Agora 架构</div>
+        <div class="desc">从 just 配方到 Agora 扩展、角色子进程、大模型，以及资料、裁判、语音和落盘。</div>
+        <div class="tags"><span class="tag">architecture</span><span class="tag">11 个组件</span></div>
+      </div>
+    </a>
+    <a class="card" href="agora-agents/agora-agents.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="agora-agents/agora-agents.visual-check.1440x900.dark.png">
+        <img src="agora-agents/agora-agents.visual-check.1440x900.light.png" alt="Agent 架构缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Agent 架构：四大基石</div>
+        <div class="desc">Moderator、Speaker、8 个 Utility 子 Agent 的大模型、Prompts、Context、Tools，静态配置与动态构建对照。</div>
+        <div class="tags"><span class="tag">architecture</span><span class="tag">3 × 4 矩阵</span></div>
+      </div>
+    </a>
+    <a class="card" href="moderator-state/moderator-state.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="moderator-state/moderator-state.visual-check.1440x900.dark.png">
+        <img src="moderator-state/moderator-state.visual-check.1440x900.light.png" alt="Moderator 状态机缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Moderator 会话状态机</div>
+        <div class="desc">主持人回合与 speak 交替循环；被拒、停滞提醒、Esc 中断与无头退出四个旁支。</div>
+        <div class="tags"><span class="tag">lifecycle</span><span class="tag">9 个状态</span></div>
+      </div>
+    </a>
+    <a class="card" href="slash-commands/slash-commands.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="slash-commands/slash-commands.visual-check.1440x900.dark.png">
+        <img src="slash-commands/slash-commands.visual-check.1440x900.light.png" alt="斜杠命令缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">会话内斜杠命令</div>
+        <div class="desc">7 个控制命令按生效时机分三组：立即切换开关、立即调用子 Agent、下一次 speak 返回时生效。</div>
+        <div class="tags"><span class="tag">architecture</span><span class="tag">/ask · /event · /judge …</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2>从命令开始 <small>justfile 变量与配方</small></h2>
+  <div class="grid">
+    <a class="card" href="../../playbook.html#builder">
+      <div class="body">
+        <div class="title">justfile 命令构建器 →</div>
+        <div class="desc">20 个变量（除 moderator_model 外都映射到 AGORA_* 环境变量）和全部配方，用 playbook.html 的交互式构建器拼出命令。变量分组说明见“Agora 架构”图里 justfile 节点的说明。</div>
+        <div class="tags"><span class="tag">playbook.html</span><span class="tag">just</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2>六种对话模式 <small>一场节目从命令到落盘</small></h2>
+  <div class="grid">
+    <a class="card" href="debate-huang-rubio/debate-huang-rubio.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="debate-huang-rubio/debate-huang-rubio.visual-check.1440x900.dark.png">
+        <img src="debate-huang-rubio/debate-huang-rubio.visual-check.1440x900.light.png" alt="Debate 时序缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Debate：英伟达是否应该出口次一级芯片给中国？</div>
+        <div class="desc">Sorkin 主持，Jensen Huang 对 Marco Rubio，2 轮，结束后 AI 裁判四维打分。</div>
+        <div class="tags"><span class="tag">sequence</span><span class="tag">judge=on</span></div>
+      </div>
+    </a>
+    <a class="card" href="podcast-fridman-nadella/podcast-fridman-nadella.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="podcast-fridman-nadella/podcast-fridman-nadella.visual-check.1440x900.dark.png">
+        <img src="podcast-fridman-nadella/podcast-fridman-nadella.visual-check.1440x900.light.png" alt="Podcast 时序缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Podcast：AI Agent 会取代 SaaS 吗？</div>
+        <div class="desc">Lex Fridman 访谈 Satya Nadella，4 问；每段回答同步事实核查，存疑点触发追问。</div>
+        <div class="tags"><span class="tag">sequence</span><span class="tag">host=fridman</span><span class="tag">factcheck=on</span></div>
+      </div>
+    </a>
+    <a class="card" href="boardroom-ai-chips/boardroom-ai-chips.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="boardroom-ai-chips/boardroom-ai-chips.visual-check.1440x900.dark.png">
+        <img src="boardroom-ai-chips/boardroom-ai-chips.visual-check.1440x900.light.png" alt="Boardroom 时序缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Boardroom：一半资本开支投入自研 AI 芯片？</div>
+        <div class="desc">Sorkin 任主席，Nadella、Pichai、Gates 过 3 项议程，最后逐一表决，裁判打分。</div>
+        <div class="tags"><span class="tag">sequence</span><span class="tag">judge=on</span></div>
+      </div>
+    </a>
+    <a class="card" href="pitch-rogan-amodei/pitch-rogan-amodei.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="pitch-rogan-amodei/pitch-rogan-amodei.visual-check.1440x900.dark.png">
+        <img src="pitch-rogan-amodei/pitch-rogan-amodei.visual-check.1440x900.light.png" alt="Pitch 状态机缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Pitch：面向医院的 AI 病历助手</div>
+        <div class="desc">Joe Rogan 主持；创始人 Amodei 路演 → 2 轮问答 → Chamath 与 Gates 表决；角色不对会被拒。</div>
+        <div class="tags"><span class="tag">lifecycle</span><span class="tag">host=rogan</span></div>
+      </div>
+    </a>
+    <a class="card" href="learn-dwarkesh-hassabis/learn-dwarkesh-hassabis.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="learn-dwarkesh-hassabis/learn-dwarkesh-hassabis.visual-check.1440x900.dark.png">
+        <img src="learn-dwarkesh-hassabis/learn-dwarkesh-hassabis.visual-check.1440x900.light.png" alt="Learn 时序缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Learn：强化学习入门</div>
+        <div class="desc">Dwarkesh Patel 与 Demis Hassabis，4 步渐进；资料切块引用，结束后生成学习笔记与测验。</div>
+        <div class="tags"><span class="tag">sequence</span><span class="tag">source</span><span class="tag">record=on</span></div>
+      </div>
+    </a>
+    <a class="card" href="salon-ai-smarter/salon-ai-smarter.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="salon-ai-smarter/salon-ai-smarter.visual-check.1440x900.dark.png">
+        <img src="salon-ai-smarter/salon-ai-smarter.visual-check.1440x900.light.png" alt="Salon 时序缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">Salon：AI 会让人类更聪明还是更懒？</div>
+        <div class="desc">Sorkin 主持 Hassabis、Obama、Huang 三轮圆桌；/ask 观众提问先入队，再由主持人转问。</div>
+        <div class="tags"><span class="tag">sequence</span><span class="tag">/ask</span></div>
+      </div>
+    </a>
+  </div>
+
+  <h2>编排工具 <small>runner 脚本以无头 RPC 驱动 pi，串起多个子 Agent</small></h2>
+  <div class="grid">
+    <a class="card" href="course-workflow/course-workflow.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="course-workflow/course-workflow.visual-check.1440x900.dark.png">
+        <img src="course-workflow/course-workflow.visual-check.1440x900.light.png" alt="课程生成器流程缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">多集课程生成器（just course）</div>
+        <div class="desc">course-planner 规划 2–12 集 → plan_only 审阅关口 → 逐集 learn 并注入前情摘要 → 回填 syllabus.md；失败可 course-resume。</div>
+        <div class="tags"><span class="tag">workflow</span><span class="tag">course-planner</span></div>
+      </div>
+    </a>
+    <a class="card" href="studio-workflow/studio-workflow.html">
+      <div class="thumb"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="studio-workflow/studio-workflow.visual-check.1440x900.dark.png">
+        <img src="studio-workflow/studio-workflow.visual-check.1440x900.light.png" alt="自主演播室流程缩略图" loading="lazy">
+      </picture></div>
+      <div class="body">
+        <div class="title">自主演播室（just studio）</div>
+        <div class="desc">制片 → 会前研究 → 无头录制 → 会后出版；studio-plan / studio-run 审阅分支，goal-critic 每轮评估、达标提前收尾。</div>
+        <div class="tags"><span class="tag">workflow</span><span class="tag">producer</span><span class="tag">researcher</span><span class="tag">goal-critic</span><span class="tag">publisher</span></div>
+      </div>
+    </a>
+  </div>
+
+  <footer>每个子目录里有图（<code>*.html</code>）、源数据（<code>*.architecture.json</code> / <code>*.sequence.json</code> / <code>*.lifecycle.json</code>）、交付回执和截图。改源数据后用 <code>archify deliver</code> 重新生成。</footer>
+</main>
+</body>
+</html>

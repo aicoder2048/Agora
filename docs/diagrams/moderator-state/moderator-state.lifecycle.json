@@ -1,0 +1,207 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "主 Agent（Moderator）的会话状态机",
+    "output": "moderator-state.html",
+    "quality_profile": "showcase"
+  },
+  "mainPath": [
+    "idle",
+    "hosting",
+    "speaking",
+    "closing",
+    "saved"
+  ],
+  "states": [
+    {
+      "id": "idle",
+      "type": "start",
+      "label": "待命",
+      "sublabel": "等格式命令",
+      "tag": "session_start",
+      "step": "01",
+      "explanation": "session_start 时恢复会话、加载剧本（AGORA_SCENARIO）、qwen 预热。此时 session 为空，speak 会报“没有进行中的场次”。"
+    },
+    {
+      "id": "hosting",
+      "type": "active",
+      "label": "主持人回合",
+      "sublabel": "开场 / 追问 / 调度",
+      "tag": "LLM turn",
+      "step": "02",
+      "explanation": "主持人模型思考并决定下一步：说开场白或提问，调用 speak；也可调 stage_control（追加反驳、草根投票、转折、提前结束）、search_source、whiteboard、verify_claim。普通文字回复经 message_end 送去朗读。"
+    },
+    {
+      "id": "speaking",
+      "type": "active",
+      "label": "speak 执行",
+      "sublabel": "Speaker 发言 + 回灌提示",
+      "tag": "tool",
+      "step": "03",
+      "explanation": "格式状态机先检查轮到谁（assert*）。通过后起 Speaker 子进程发言，记录发言，再依次附加：事实核查提示、目标收敛评估、剧本突发事件、观众提问，作为 [流程提示] 返回给主持人。"
+    },
+    {
+      "id": "closing",
+      "type": "decision",
+      "label": "收尾总结",
+      "sublabel": "轮次用完或已 conclude",
+      "tag": "summary",
+      "step": "04",
+      "explanation": "isFinished 为真，或 stage_control(conclude) / 收敛评估触发提前结束。此后 speak 一律报错，主持人只做总结。"
+    },
+    {
+      "id": "saved",
+      "type": "success",
+      "label": "落盘",
+      "sublabel": "agent_settled → finishEpisode",
+      "tag": "episode",
+      "step": "05",
+      "explanation": "agent_settled 里：learn 格式先生成 study-notes / quiz；AGORA_JUDGE=on 时跑裁判；最后 finishEpisode 写文字稿和 MP3 到 episodes/。交互模式下可再发新命令开始下一场。"
+    },
+    {
+      "id": "rejected",
+      "type": "failure",
+      "label": "speak 被拒",
+      "sublabel": "顺序不对 / 已结束",
+      "tag": "tool error",
+      "explanation": "assertCanSpeak 等检查失败时抛错（例如“X 本轮已经发言，现在应该请 Y”）。错误作为工具结果回到主持人，由它改正后重试。获批的反驳可绕过轮次检查。"
+    },
+    {
+      "id": "stalled",
+      "type": "waiting",
+      "label": "停滞",
+      "sublabel": "本轮没调用 speak",
+      "tag": "nudge ≤ 2",
+      "explanation": "agent_settled 时节目未结束、未中断、本轮没有新发言：shouldNudgeHost 为真，发一条隐藏的 [Flow Hint] 并触发新回合。连续最多 2 次，一旦 speak 成功就清零。"
+    },
+    {
+      "id": "aborted",
+      "type": "neutral",
+      "label": "已中断",
+      "sublabel": "Esc / 取消信号",
+      "tag": "aborted",
+      "explanation": "event.aborted：停止语音，不提醒主持人，不跑学习包和裁判，但仍执行 finishEpisode 保存已有内容。"
+    },
+    {
+      "id": "exited",
+      "type": "neutral",
+      "label": "进程退出",
+      "sublabel": "仅无头运行",
+      "tag": "ctx.shutdown()",
+      "explanation": "run-course / run-studio 设置 AGORA_HEADLESS=on。planSettle 在保存完成后调用 ctx.shutdown()，pi 空闲后自行退出；runner 不再提前关 stdin。"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "start",
+      "from": "idle",
+      "to": "hosting",
+      "label": "格式命令"
+    },
+    {
+      "id": "call-speak",
+      "from": "hosting",
+      "to": "speaking",
+      "label": "speak"
+    },
+    {
+      "id": "hint-back",
+      "from": "speaking",
+      "to": "hosting",
+      "label": "流程提示",
+      "variant": "dashed"
+    },
+    {
+      "id": "finish",
+      "from": "speaking",
+      "to": "closing",
+      "label": "轮满 / conclude"
+    },
+    {
+      "id": "settle",
+      "from": "closing",
+      "to": "saved",
+      "label": "settled"
+    },
+    {
+      "id": "reject",
+      "from": "speaking",
+      "to": "rejected",
+      "label": "检查失败",
+      "variant": "security"
+    },
+    {
+      "id": "retry",
+      "from": "rejected",
+      "to": "hosting",
+      "label": "报错回给主持人",
+      "variant": "dashed"
+    },
+    {
+      "id": "stall",
+      "from": "hosting",
+      "to": "stalled",
+      "label": "未调 speak"
+    },
+    {
+      "id": "nudge",
+      "from": "stalled",
+      "to": "hosting",
+      "label": "提醒",
+      "variant": "dashed"
+    },
+    {
+      "id": "give-up",
+      "from": "stalled",
+      "to": "saved",
+      "label": "提醒用尽"
+    },
+    {
+      "id": "abort",
+      "from": "hosting",
+      "to": "aborted",
+      "label": "Esc",
+      "variant": "security"
+    },
+    {
+      "id": "abort-save",
+      "from": "aborted",
+      "to": "saved",
+      "label": "仍保存"
+    },
+    {
+      "id": "exit",
+      "from": "saved",
+      "to": "exited",
+      "label": "AGORA_HEADLESS=on"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "主路径",
+      "items": [
+        "命令发 START，主持人和 speak 交替循环",
+        "每次 speak 都回灌 [流程提示]，告诉主持人下一步",
+        "轮次用完或 conclude 后只做总结，再落盘"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "自我纠偏",
+      "items": [
+        "顺序不对时 speak 报错，主持人改正后重试",
+        "主持人没调 speak 就停：最多提醒 2 次"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "退出",
+      "items": [
+        "Esc 中断也会保存已有内容",
+        "无头运行保存后自行退出，交互模式回到可再开一场"
+      ]
+    }
+  ]
+}

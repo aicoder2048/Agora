@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Debate 时序：英伟达是否应该出口次一级的芯片给中国？",
+    "output": "debate-huang-rubio.html",
+    "column_fit": "spread",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "just … debate",
+      "explanation": "just cast=huang,rubio judge=on debate \"英伟达是否应该出口次一级的芯片给中国?\" 2"
+    },
+    {
+      "id": "host",
+      "type": "frontend",
+      "label": "Sorkin",
+      "sublabel": "Moderator · 默认",
+      "explanation": "Andrew Ross Sorkin（host=sorkin，默认主持人）。pi 主会话，prompts/moderator.md，openai-codex/gpt-6.3-astra，thinking medium。工具：speak、search_source、stage_control、whiteboard、verify_claim。"
+    },
+    {
+      "id": "ext",
+      "type": "backend",
+      "label": "Agora 扩展",
+      "sublabel": "speak 工具 · 辩论状态机",
+      "explanation": "extensions/agora/index.ts + debate.ts。assertCanSpeak 检查轮次；buildDebaterMessage 拼 <session_state><transcript><current_question>；runDebater 起 Speaker 子进程。"
+    },
+    {
+      "id": "huang",
+      "type": "backend",
+      "label": "Jensen Huang",
+      "sublabel": "Speaker · deepseek-flash",
+      "explanation": "prompts/huang.md，默认 deepseek/deepseek-flash（按量计费）。每次发言是一个新的 pi -p 子进程，不留记忆。"
+    },
+    {
+      "id": "rubio",
+      "type": "backend",
+      "label": "Marco Rubio",
+      "sublabel": "Speaker · Codex",
+      "explanation": "prompts/rubio.md，默认 openai-codex/gpt-6.3-astra。每次发言是一个新的 pi -p 子进程，不留记忆。"
+    },
+    {
+      "id": "judge",
+      "type": "security",
+      "label": "AI 裁判",
+      "sublabel": "judge=on · 无工具",
+      "explanation": "prompts/judge.md，utility-runner 零工具、无状态。按 clarity / evidence / responsiveness / persuasion 四维 1–10 分打分，输出严格 JSON：winner、summary、scores。"
+    },
+    {
+      "id": "store",
+      "type": "database",
+      "label": "episodes/",
+      "sublabel": "record=on 时",
+      "explanation": "finishEpisode 把文字稿、AI 评委裁决附录和 MP3 写入 episodes/<时间>_<主题>/。辩论默认 record 为空，不落盘。"
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 242,
+      "label": "开场"
+    },
+    {
+      "from": 259,
+      "to": 496,
+      "label": "第 1 轮"
+    },
+    {
+      "from": 513,
+      "to": 750,
+      "label": "第 2 轮"
+    },
+    {
+      "from": 767,
+      "to": 914,
+      "label": "总结 + 裁判"
+    }
+  ],
+  "messages": [
+    {
+      "id": "cmd",
+      "from": "user",
+      "to": "ext",
+      "y": 170,
+      "label": "/debate 2 <主题>",
+      "variant": "emphasis"
+    },
+    {
+      "id": "start",
+      "from": "ext",
+      "to": "host",
+      "y": 200,
+      "label": "START：2 轮 · 2 位辩手"
+    },
+    {
+      "id": "open",
+      "from": "host",
+      "to": "user",
+      "y": 230,
+      "label": "开场：AI 模拟声明 + 介绍",
+      "variant": "return"
+    },
+    {
+      "id": "r1-q-huang",
+      "from": "host",
+      "to": "ext",
+      "y": 274,
+      "label": "speak(huang, Q1)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r1-run-huang",
+      "from": "ext",
+      "to": "huang",
+      "y": 304,
+      "label": "transcript + 本轮问题"
+    },
+    {
+      "id": "r1-ans-huang",
+      "from": "huang",
+      "to": "ext",
+      "y": 334,
+      "label": "发言（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "r1-hint-1",
+      "from": "ext",
+      "to": "host",
+      "y": 364,
+      "label": "发言 + 提示：请 Rubio",
+      "variant": "return"
+    },
+    {
+      "id": "r1-q-rubio",
+      "from": "host",
+      "to": "ext",
+      "y": 394,
+      "label": "speak(rubio, Q1)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r1-run-rubio",
+      "from": "ext",
+      "to": "rubio",
+      "y": 424,
+      "label": "transcript + 本轮问题"
+    },
+    {
+      "id": "r1-ans-rubio",
+      "from": "rubio",
+      "to": "ext",
+      "y": 454,
+      "label": "发言（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "r1-hint-2",
+      "from": "ext",
+      "to": "host",
+      "y": 484,
+      "label": "提示：进入第 2 轮",
+      "variant": "return"
+    },
+    {
+      "id": "r2-q-rubio",
+      "from": "host",
+      "to": "ext",
+      "y": 528,
+      "label": "speak(rubio, Q2 追问)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r2-run-rubio",
+      "from": "ext",
+      "to": "rubio",
+      "y": 558,
+      "label": "含第 1 轮全文"
+    },
+    {
+      "id": "r2-ans-rubio",
+      "from": "rubio",
+      "to": "ext",
+      "y": 588,
+      "label": "反驳（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "r2-hint-1",
+      "from": "ext",
+      "to": "host",
+      "y": 618,
+      "label": "发言 + 提示：请 Huang",
+      "variant": "return"
+    },
+    {
+      "id": "r2-q-huang",
+      "from": "host",
+      "to": "ext",
+      "y": 648,
+      "label": "speak(huang, Q2 追问)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "r2-run-huang",
+      "from": "ext",
+      "to": "huang",
+      "y": 678,
+      "label": "含第 1 轮全文"
+    },
+    {
+      "id": "r2-ans-huang",
+      "from": "huang",
+      "to": "ext",
+      "y": 708,
+      "label": "反驳（流式）",
+      "variant": "return"
+    },
+    {
+      "id": "r2-hint-2",
+      "from": "ext",
+      "to": "host",
+      "y": 738,
+      "label": "提示：轮次结束，请总结",
+      "variant": "return"
+    },
+    {
+      "id": "close",
+      "from": "host",
+      "to": "user",
+      "y": 782,
+      "label": "总结（不再调 speak）",
+      "variant": "return"
+    },
+    {
+      "id": "judge-run",
+      "from": "ext",
+      "to": "judge",
+      "y": 812,
+      "label": "agent_settled：完整文字稿",
+      "variant": "security"
+    },
+    {
+      "id": "verdict",
+      "from": "judge",
+      "to": "ext",
+      "y": 842,
+      "label": "JSON：四维打分 + winner",
+      "variant": "return"
+    },
+    {
+      "id": "notify",
+      "from": "ext",
+      "to": "user",
+      "y": 872,
+      "label": "通知：胜出者 + 一句话",
+      "variant": "return"
+    },
+    {
+      "id": "save",
+      "from": "ext",
+      "to": "store",
+      "y": 902,
+      "label": "finishEpisode：文字稿 + 裁决 + MP3",
+      "variant": "dashed"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "host",
+      "from": 195,
+      "to": 787,
+      "type": "frontend"
+    },
+    {
+      "participant": "ext",
+      "from": 165,
+      "to": 907,
+      "type": "backend"
+    },
+    {
+      "participant": "huang",
+      "from": 299,
+      "to": 339,
+      "type": "backend"
+    },
+    {
+      "participant": "rubio",
+      "from": 419,
+      "to": 459,
+      "type": "backend"
+    },
+    {
+      "participant": "rubio",
+      "from": 553,
+      "to": 593,
+      "type": "backend"
+    },
+    {
+      "participant": "huang",
+      "from": 673,
+      "to": 713,
+      "type": "backend"
+    },
+    {
+      "participant": "judge",
+      "from": 807,
+      "to": 847,
+      "type": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "轮次规则",
+      "items": [
+        "每轮每位辩手发言一次，共 4 次 speak",
+        "轮内先后由主持人决定；顺序不对 speak 会报错",
+        "图中第 2 轮先请 Rubio 只是示例"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "上下文",
+      "items": [
+        "辩手是一次性子进程，不留记忆",
+        "每次发言都带上完整文字稿，所以能反驳对方",
+        "流程提示告诉主持人下一位和第几轮"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "裁判与落盘",
+      "items": [
+        "judge=on：总结后在 agent_settled 里自动评判",
+        "裁判看不到主持人会话，只看文字稿",
+        "record=on 才写 episodes/，裁决附在文字稿末尾"
+      ]
+    }
+  ]
+}

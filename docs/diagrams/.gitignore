@@ -1,0 +1,3 @@
+# archify 的截图证据与交付回执：本地生成，不入库
+*.visual-check.*
+*.delivery.json

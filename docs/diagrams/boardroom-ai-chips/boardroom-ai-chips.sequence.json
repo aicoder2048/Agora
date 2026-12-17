@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Boardroom 时序：是否把一半资本开支投入自研 AI 芯片？",
+    "output": "boardroom-ai-chips.html",
+    "column_fit": "spread",
+    "quality_profile": "showcase"
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "用户",
+      "sublabel": "just … 3",
+      "explanation": "just cast=nadella,pichai,gates judge=on boardroom \"是否把一半资本开支投入自研 AI 芯片?\" 3"
+    },
+    {
+      "id": "host",
+      "type": "frontend",
+      "label": "Sorkin",
+      "sublabel": "主席 · 默认主持人",
+      "explanation": "Andrew Ross Sorkin，--system-prompt prompts/boardroom-host.md。以董事会主席身份按议程点名。"
+    },
+    {
+      "id": "ext",
+      "type": "backend",
+      "label": "Agora 扩展",
+      "sublabel": "speak 工具 · 状态机",
+      "explanation": "extensions/agora/index.ts。speak 先用格式状态机检查轮到谁，再起 Speaker 子进程（pi -p，无会话），最后把发言和 [流程提示] 返回给主持人。"
+    },
+    {
+      "id": "nadella",
+      "type": "backend",
+      "label": "Satya Nadella",
+      "sublabel": "高管 · Codex",
+      "explanation": "prompts/nadella.md，openai-codex/gpt-6.3-astra。"
+    },
+    {
+      "id": "pichai",
+      "type": "backend",
+      "label": "Sundar Pichai",
+      "sublabel": "高管 · Codex",
+      "explanation": "prompts/pichai.md，openai-codex/gpt-6.3-astra。"
+    },
+    {
+      "id": "gates",
+      "type": "backend",
+      "label": "Bill Gates",
+      "sublabel": "高管 · Codex",
+      "explanation": "prompts/gates.md，openai-codex/gpt-6.3-astra。"
+    },
+    {
+      "id": "judge",
+      "type": "security",
+      "label": "AI 裁判",
+      "sublabel": "judge=on · 无工具",
+      "explanation": "prompts/judge.md。agent_settled 时拿完整文字稿，按四维 1–10 分打分，返回 winner 和 summary 的 JSON。"
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 242,
+      "label": "开场"
+    },
+    {
+      "from": 259,
+      "to": 376,
+      "label": "议程 1–2：界定问题 · 权衡取舍"
+    },
+    {
+      "from": 393,
+      "to": 750,
+      "label": "议程 3：最终决策与表决"
+    },
+    {
+      "from": 767,
+      "to": 884,
+      "label": "决议 + 裁判"
+    }
+  ],
+  "messages": [
+    {
+      "id": "cmd",
+      "from": "user",
+      "to": "ext",
+      "y": 170,
+      "label": "/boardroom 3 <议题>",
+      "variant": "emphasis"
+    },
+    {
+      "id": "start",
+      "from": "ext",
+      "to": "host",
+      "y": 200,
+      "label": "START：3 项议程 · 3 位高管"
+    },
+    {
+      "id": "open",
+      "from": "host",
+      "to": "user",
+      "y": 230,
+      "label": "开场：AI 模拟声明 + 议题",
+      "variant": "return"
+    },
+    {
+      "id": "a1",
+      "from": "host",
+      "to": "ext",
+      "y": 274,
+      "label": "议程 1：3 次 speak",
+      "variant": "emphasis"
+    },
+    {
+      "id": "a1-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 304,
+      "label": "3 段发言 + 提示：议程 2",
+      "variant": "return"
+    },
+    {
+      "id": "a2",
+      "from": "host",
+      "to": "ext",
+      "y": 334,
+      "label": "议程 2：3 次 speak",
+      "variant": "emphasis"
+    },
+    {
+      "id": "a2-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 364,
+      "label": "提示：最终决策与表决",
+      "variant": "return"
+    },
+    {
+      "id": "v1",
+      "from": "host",
+      "to": "ext",
+      "y": 408,
+      "label": "speak(nadella, 请表决)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "v1-run",
+      "from": "ext",
+      "to": "nadella",
+      "y": 438,
+      "label": "transcript + 表决问题"
+    },
+    {
+      "id": "v1-ans",
+      "from": "nadella",
+      "to": "ext",
+      "y": 468,
+      "label": "表决 + 理由",
+      "variant": "return"
+    },
+    {
+      "id": "v1-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 498,
+      "label": "发言 + 提示：请 Pichai",
+      "variant": "return"
+    },
+    {
+      "id": "v2",
+      "from": "host",
+      "to": "ext",
+      "y": 528,
+      "label": "speak(pichai, 请表决)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "v2-run",
+      "from": "ext",
+      "to": "pichai",
+      "y": 558,
+      "label": "transcript + 表决问题"
+    },
+    {
+      "id": "v2-ans",
+      "from": "pichai",
+      "to": "ext",
+      "y": 588,
+      "label": "表决 + 理由",
+      "variant": "return"
+    },
+    {
+      "id": "v2-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 618,
+      "label": "发言 + 提示：请 Gates",
+      "variant": "return"
+    },
+    {
+      "id": "v3",
+      "from": "host",
+      "to": "ext",
+      "y": 648,
+      "label": "speak(gates, 请表决)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "v3-run",
+      "from": "ext",
+      "to": "gates",
+      "y": 678,
+      "label": "transcript + 表决问题"
+    },
+    {
+      "id": "v3-ans",
+      "from": "gates",
+      "to": "ext",
+      "y": 708,
+      "label": "表决 + 理由",
+      "variant": "return"
+    },
+    {
+      "id": "v3-hint",
+      "from": "ext",
+      "to": "host",
+      "y": 738,
+      "label": "提示：议程结束，宣布决议",
+      "variant": "return"
+    },
+    {
+      "id": "close",
+      "from": "host",
+      "to": "user",
+      "y": 782,
+      "label": "宣布决议 + 总结",
+      "variant": "return"
+    },
+    {
+      "id": "judge-run",
+      "from": "ext",
+      "to": "judge",
+      "y": 812,
+      "label": "agent_settled：完整文字稿",
+      "variant": "security"
+    },
+    {
+      "id": "verdict",
+      "from": "judge",
+      "to": "ext",
+      "y": 842,
+      "label": "JSON：四维打分 + winner",
+      "variant": "return"
+    },
+    {
+      "id": "notify",
+      "from": "ext",
+      "to": "user",
+      "y": 872,
+      "label": "通知：胜出者 + 一句话",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "ext",
+      "from": 165,
+      "to": 877,
+      "type": "backend"
+    },
+    {
+      "participant": "host",
+      "from": 225,
+      "to": 787,
+      "type": "frontend"
+    },
+    {
+      "participant": "nadella",
+      "from": 433,
+      "to": 473,
+      "type": "backend"
+    },
+    {
+      "participant": "pichai",
+      "from": 553,
+      "to": 593,
+      "type": "backend"
+    },
+    {
+      "participant": "gates",
+      "from": 673,
+      "to": 713,
+      "type": "backend"
+    },
+    {
+      "participant": "judge",
+      "from": 807,
+      "to": 847,
+      "type": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "议程推进",
+      "items": [
+        "每项议程每位高管各发言一次，共 9 次 speak",
+        "议程名由状态机给出：界定问题 → 权衡取舍 → 最终表决",
+        "议程 1–2 的子进程往返与议程 3 相同，图中折叠"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "表决",
+      "items": [
+        "最后一项议程要求每位高管明确表决",
+        "主持人以主席身份汇总并宣布决议"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "裁判",
+      "items": [
+        "judge=on：决议宣布后自动评判",
+        "裁判只看文字稿，不看主持人会话"
+      ]
+    }
+  ]
+}
