@@ -1,0 +1,398 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会话互动、剧本、多集课程与自主演播室 · AG03</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .ctl-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-3); }
+  .ctl-row select { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+  table.vis td, table.vis th { text-align: center; font-size: 12.5px; padding: 6px 6px; }
+  table.vis td:first-child, table.vis th:first-child { text-align: left; }
+  table.vis td.y { color: var(--brand); font-weight: 700; }
+  table.vis td.m { color: var(--accent); }
+  table.vis td.n { color: var(--ink-3); }
+  table.vis td.colhl { background: color-mix(in srgb, var(--brand) 12%, transparent) !important; }
+  table.vis th.colhl { box-shadow: inset 0 -4px 0 var(--accent); }
+  .eps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 6px 0; }
+  .ep { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 12.5px; color: var(--ink-3); background: var(--surface); }
+  .ep b { display: block; color: var(--ink); font-size: 13px; }
+  .ep.completed { border-color: var(--brand); }
+  .ep.completed i { color: var(--brand); }
+  .ep.failed { border-color: #d64541; }
+  .ep.failed i { color: #d64541; }
+  .ep.skip { opacity: .55; }
+  .ep i { font-style: normal; font-weight: 700; }
+  .pipe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 10px; }
+  .pipe .st { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; color: var(--ink-3); background: var(--surface); }
+  .pipe .st b { display: block; color: var(--ink); font-size: 13.5px; margin-bottom: 2px; }
+  .pipe .st.cur { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent); }
+  .pipe .st.skip { opacity: .35; }
+  .files { font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; background: var(--surface-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink); }
+  @media (max-width: 700px) { .pipe { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">会话内命令速查</a></li>
+    <li><a href="#s2">观众提问、事实核查与 AI 裁判</a></li>
+    <li><a href="#s3">剧本：私密目标与突发事件</a></li>
+    <li><a href="#s4">多集课程：规划、录制、续跑</a></li>
+    <li><a href="#s5">自主演播室：一句目标到一份交付物</a></li>
+    <li><a href="#s6">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG03 · 功能篇：上手使用</div>
+  <h1>会话互动、剧本、多集课程与自主演播室</h1>
+  <p>AG02 的六种格式是“一条命令一期节目”。这一课讲三种扩展用法。第一，节目中途用斜杠命令插话和调节。第二，用剧本给角色加私密目标和突发事件。第三，用 <code>just course</code> 和 <code>just studio</code> 让 Agora 自己编排多期节目。</p>
+  <div class="meta"><span>原文：README §观众互动 §剧本 §课程生成器 · 白皮书 §1.2、§1.3、§3</span><span>阅读约 20 分钟</span><span>含 3 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>用 8 个会话内<a class="term" href="glossary.html#slash-command">斜杠命令</a>控制一场正在录制的节目，并说出每个命令什么时候生效。</li>
+    <li>说出<a class="term" href="glossary.html#ai-judge">独立 AI 裁判</a>和<a class="term" href="glossary.html#fact-check">实时事实核查</a>的输出，以及它们写在哪里。</li>
+    <li>写一个<a class="term" href="glossary.html#scenario">剧本</a>，并说出 briefing、objectives、events 分别对谁可见。</li>
+    <li>用 <code>course-plan</code>、<code>course</code>、<code>course-resume</code> 生成多集课程，并在失败后续跑。</li>
+    <li>按顺序说出<a class="term" href="glossary.html#studio">自主演播室</a>的四段流水线和每段的产物文件。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>会话内命令速查</h2>
+  <p>结论：格式启动命令每个进程只注册一个，但下面 8 个控制命令在任何格式里都能用。它们不直接打断发言人。多数命令改变的是“下一次 speak 返回时，主持人收到什么”。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>命令</th><th>做什么</th><th>什么时候生效</th></tr>
+    <tr><td><code>/voice</code></td><td>开关语音。关闭时中止正在播放和等待合成的片段</td><td>立即</td></tr>
+    <tr><td><code>/ask [@角色] 问题</code></td><td>把观众提问放进<a class="term" href="glossary.html#audience-queue">队列</a>。<code>@</code> 指定提问对象，必须在本场名单里</td><td>下一次发言结束后，交给主持人</td></tr>
+    <tr><td><code>/factcheck</code></td><td>开关每次发言后的事实核查</td><td>下一次发言起</td></tr>
+    <tr><td><code>/judge</code></td><td>立即请独立 AI 裁判打分。没有发言记录时报错</td><td>立即</td></tr>
+    <tr><td><code>/scenario 路径</code></td><td>加载剧本 JSON</td><td>私密目标从下一次发言起生效</td></tr>
+    <tr><td><code>/event 标题</code></td><td>注入一条突发新闻（只有标题）。没加载剧本时自动建一个临时剧本</td><td>下一次发言结束后</td></tr>
+    <tr><td><code>/notes</code>、<code>/quiz</code></td><td>生成学习笔记和测验题。两个命令都会同时生成 <code>study-notes.md</code> 和 <code>quiz.md</code></td><td>立即</td></tr>
+  </table></div>
+  <div class="callout tip"><span class="ttl">“下一次发言结束后”是什么意思</span>主持人通过 speak 工具调用发言人。speak 返回时，Agora 在发言原文后面附一段 [流程提示]。它包含下一步指引、核查警告、收敛提示、突发新闻和观众提问。所以 <code>/ask</code> 和 <code>/event</code> 要等当前这次发言说完，主持人才看到。</div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>观众提问、事实核查与 AI 裁判</h2>
+  <p>这三个功能都让节目“更像真的”：有观众，有人查事实，有人判胜负。它们都可以在启动时用变量打开，也可以在会话里用命令触发。</p>
+  <pre>just cast=huang,amodei judge=on factcheck=on record=on voice=off debate "Open weights vs closed frontier models" 2</pre>
+  <div class="grid-3">
+    <div class="kp"><div class="k">/ask</div><div class="v">观众提问</div><p>每次 speak 返回时，最多取出 1 条排队的问题，写进 [流程提示]。主持人把它自然融进下一个问题。用过的提问写进 transcript.md 的 Audience Questions 附录。</p></div>
+    <div class="kp"><div class="k">factcheck=on · /factcheck</div><div class="v">事实核查</div><p>每次发言后核查关键事实主张，评级为 accurate、misleading、unverified、false。发现存疑主张时提示主持人追问，并写进文字稿附录。</p></div>
+    <div class="kp"><div class="k">judge=on · /judge</div><div class="v">AI 裁判</div><p>节目结束时自动评分，或随时手动触发。按 clarity、evidence、responsiveness、persuasion 四个维度打 1–10 分，并宣布胜出者。</p></div>
+  </div>
+  <div class="callout note"><span class="ttl">补充：核查和裁判是谁</span>二者都不是主持人。它们是独立的零工具子智能体，各有自己的系统提示词：<code>prompts/factchecker.md</code> 和 <code>prompts/judge.md</code>。主持人提示词要求“不宣布胜负”，所以胜负只能来自裁判。这类后台子智能体在 <a href="AG06-agents-models.html">AG06</a> 详讲。</div>
+  <div class="callout warn"><span class="ttl">核查会让主持人多等一会儿</span>核查在 speak 返回给主持人之前完成（index.ts）。核查结果随这次返回交给主持人，主持人下一句就能追问。代价是开核查后，每次发言之间多一次模型调用的时间。核查失败只弹警告，不中断节目。</div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>剧本：私密目标与突发事件</h2>
+  <p>剧本是一个 JSON 文件。它给节目加三样东西：共享的背景简报、每位角色的私密目标、按轮次触发的突发事件。</p>
+  <pre>just cast=huang,amodei,rubio scenario=scenarios/example-ai-crisis.json judge=on record=on voice=off debate "Emergency AI Chip Export Controls" 3</pre>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>字段</th><th>内容（以 example-ai-crisis.json 为例）</th></tr>
+    <tr><td><code>briefing</code></td><td>白宫和参议院准备 48 小时紧急方案：分级芯片出口许可 + 大规模训练前强制安全审计</td></tr>
+    <tr><td><code>objectives.huang</code></td><td>保护 NVIDIA 全球数据中心生态，避免全面禁运或硬件 kill-switch</td></tr>
+    <tr><td><code>objectives.amodei</code></td><td>争取有约束力的部署前评估和算力阈值报告，但不让危机变成一刀切的暂停令</td></tr>
+    <tr><td><code>objectives.rubio</code></td><td>把讨论锚定在国家安全和供应链主权上，逼两位 CEO 做出具体公开承诺</td></tr>
+    <tr><td><code>events[0]</code>（round 2）</td><td>Draft Commerce &amp; Treasury Interim Rule Leaked</td></tr>
+    <tr><td><code>events[1]</code>（round 3）</td><td>Unverified Overseas Open-Weight Frontier Model Released</td></tr>
+  </table></div>
+  <p>剧本的关键是“谁能看到什么”。<a class="term" href="glossary.html#private-objective">私密目标</a>只给对应的那位角色，其他角色、主持人和导出的文字稿都看不到。下面的矩阵按源码整理了每类信息的去向。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">剧本可见性矩阵：每条信息进了谁的哪个槽位</div>
+    </div>
+    <div class="demo">
+      <div class="ctl-row" id="d1-who">换个视角：</div>
+      <div class="tbl-wrap"><table class="tbl vis" id="d1-tbl"></table></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">✓ = 直接看到，◐ = 只能经主持人的提问或发言间接得知，✗ = 看不到。槽位：system = 该角色自己的系统提示词；[流程提示] 在主持人收到的 speak 工具返回值（tool 槽位）里；&lt;breaking_news&gt; 在发言人的 user 消息里；附录 = Audience Questions。点“huang”，再点“transcript.md”，比较两者能看到的私密目标数。<br><span class="data-note">依据 extensions/agora/index.ts（openingScenarioContext、composeSpeakerMessage、getPrivateObjective、finishEpisode 的附录）与 scenario.ts（drainRoundEvents）。突发事件在触发后累积：之后每次发言的 &lt;breaking_news&gt; 都带着它。</span></div>
+  </div>
+
+  <ul class="checklist">
+    <li><b>briefing</b> 只写进主持人的开场消息。发言人不直接收到 briefing，只能听主持人转述。</li>
+    <li><b>objectives</b> 按角色 ID 隔离，放进该角色自己的 system 槽位（<code>&lt;private_objective&gt;</code>）。ADR-0001 把它从 user 槽位迁到这里，见 <a href="AG11-adr-0001.html">AG11</a>。</li>
+    <li><b>events</b> 到了指定轮次自动触发。主持人在 [流程提示] 里收到；之后每位发言人在 <code>&lt;breaking_news&gt;</code> 里收到。没写 round 的事件（包括 <code>/event</code> 注入的）在下一次发言结束后触发。</li>
+  </ul>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>多集课程：规划、录制、续跑</h2>
+  <p>结论：<a class="term" href="glossary.html#course-gen">多集课程生成器</a>把一个大主题拆成 2–12 集 learn 节目。它先规划大纲，再逐集录制。每集开始前，它把前面已完成集数的摘要交给这一集，所以后面的集数不重复讲基础。</p>
+  <pre># 只规划大纲，先审阅
+just level=intermediate style=socratic course-plan "Transformer architecture and LLMs" 6
+# 规划并依次录制
+just level=intermediate duration=30 voice=off course "Modern Distributed Systems" 4
+# 中途失败后续跑
+just course-resume courses/2026-...</pre>
+  <ol class="steps">
+    <li>课程规划师（<code>prompts/course-planner.md</code>）生成大纲：每集有标题、summary、学习目标、承接关系，可选推荐嘉宾。</li>
+    <li>大纲写进 <code>courses/&lt;时间戳&gt;-&lt;slug&gt;/course.json</code> 和 <code>syllabus.md</code>。<code>course-plan</code>（或 <code>plan_only=on</code>）到这里就停。</li>
+    <li>脚本 <code>scripts/run-course.ts</code> 逐集启动无头 <code>pi --mode rpc</code>，以 learn 模式录制。嘉宾取 <code>guest=</code>，没给时取每集的 suggestedGuest，再没有就用 huang。</li>
+    <li>每集完成后，脚本更新 <code>course.json</code> 里的进度，并在 <code>syllabus.md</code> 里补上文字稿、音频、笔记和测验的链接。</li>
+    <li>某一集失败时，脚本记下 failed 和错误信息，打印续跑命令，然后退出。</li>
+  </ol>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">断点续跑模拟：失败在第 k 集，续跑从哪里开始</div>
+    </div>
+    <div class="demo">
+      <div class="ctl-row">
+        <label>集数 = <b id="d2-nv">6</b> <input id="d2-n" type="range" min="2" max="12" value="6"></label>
+        <label>第一次运行在第 <b id="d2-kv">4</b> 集失败 <input id="d2-k" type="range" min="0" max="6" value="4"></label>
+      </div>
+      <div class="ctl-row"><button class="btn" id="d2-run">运行 just course</button><button class="btn" id="d2-resume">运行 just course-resume</button><button class="btn" id="d2-reset">重来</button></div>
+      <div class="eps" id="d2-eps"></div>
+      <div class="files" id="d2-prior"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">先按“运行 just course”，看它在第 k 集停下。再按“运行 just course-resume”，看续跑怎样跳过已完成的集数。下面的框显示最后一集收到的 AGORA_PRIOR_CONTEXT。把 k 拖到 0 表示一次跑完。<br><span class="data-note">简化模型：假设失败是临时的（网络、配额、人工中断），续跑时同一集会成功。续跑逻辑和摘要格式依据 run-course.ts 与 course.ts 的 buildPriorContext()：摘要来自大纲里每集的 summary，不是这一集的文字稿。</span></div>
+  </div>
+  <div class="callout note"><span class="ttl">补充：为什么用大纲 summary 而不是文字稿</span>一集文字稿有几千词。把前 5 集全文都塞进第 6 集，上下文会随集数线性变长。buildPriorContext() 只给每集一行“标题 — summary”，长度几乎不变。这是上下文工程里“结构化状态压缩”的一个例子，<a href="AG08-context.html">AG08</a> 会再讲。</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>自主演播室：一句目标到一份交付物</h2>
+  <p>结论：在课程生成器里，你仍然要选主题和集数。自主演播室更进一步：你只给一句自然语言目标。Agora 自己决定格式、主持人、阵容、轮数和剧本，录完后再写一份交付物。</p>
+  <pre>just studio-plan "Decide whether to open-source our SDK"   # 只出方案，先审阅
+just studio "Decide whether to open-source our SDK"        # 规划 → 调研 → 录制 → 出版</pre>
+  <blockquote class="src">用户只需通过 just studio "&lt;goal&gt;"……给出一句自然语言目标，编排脚本 scripts/run-studio.ts 即全自动完成“制片规划 → 赛前调研 → 收敛感知录制 → 赛后出版”的闭环流水线。<cite>白皮书 §3</cite></blockquote>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>段</th><th>谁</th><th>做什么</th><th>产物</th></tr>
+    <tr><td>1 制片规划</td><td>自主制片人 producer.ts</td><td>输出并校验 StudioPlan：格式、主持人、阵容或内联角色、剧本、maxRounds（多人格式 ≤10，podcast/learn ≤12）、退出条件 exitCriteria、交付物类型</td><td><code>plan.json</code>、<code>plan.md</code></td></tr>
+    <tr><td>2 赛前调研</td><td>赛前研究员 research-publish.ts</td><td>产出 ResearchDossier：带引用的关键事实、每位角色的立场简报、开场问题；再和制片人剧本合并</td><td><code>dossier.json</code>、<code>dossier.md</code>、<code>scenario.json</code>、可选 <code>personas.json</code></td></tr>
+    <tr><td>3 收敛感知录制</td><td>无头主持人 + 收敛评估器 critic.ts</td><td>以 <code>AGORA_CONVERGENCE=on</code>、<code>AGORA_RECORD=on</code> 录制。每个轮次边界评估目标是否达成</td><td><code>episodes/</code> 下的一期节目</td></tr>
+    <tr><td>4 赛后出版</td><td>赛后出版人 research-publish.ts</td><td>读文字稿、白板和资料，写目标交付物</td><td>四选一，同时写进 studio/ 和 episodes/</td></tr>
+  </table></div>
+  <p>注意第 2 段：研究员给每位角色写的立场简报（speakerBriefs），会合并进 <code>scenario.json</code> 的 objectives。所以在演播室里，它们就是 s3 讲的私密目标，每位嘉宾只看到自己的那份。</p>
+
+  <div class="chart-card" id="demo3">
+    <div class="chart-head">
+      <div class="chart-title">演播室流水线：每段写下哪些文件</div>
+    </div>
+    <div class="demo">
+      <div class="ctl-row">
+        <label><input type="checkbox" id="d3-plan"> 只规划（studio-plan）</label>
+        <label><input type="checkbox" id="d3-inline"> 制片人创建了内联角色</label>
+        <label>交付物 <select id="d3-del"><option value="decision-memo">decision-memo</option><option value="diligence-qa">diligence-qa</option><option value="flashcards">flashcards</option><option value="synthesis-brief">synthesis-brief</option></select></label>
+      </div>
+      <div class="ctl-row">
+        <label>maxRounds = <b id="d3-mv">4</b> <input id="d3-m" type="range" min="1" max="10" value="4"></label>
+        <label>收敛评估器在第 <b id="d3-cv">3</b> 轮给出“收尾，置信度 ≥ 0.7” <input id="d3-c" type="range" min="1" max="11" value="3"></label>
+      </div>
+      <div class="pipe" id="d3-pipe"></div>
+      <div class="ctl-row"><button class="btn" id="d3-next">下一段 ▶</button><button class="btn" id="d3-reset">重来</button></div>
+      <div class="files" id="d3-files"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d3-out"></div></div>
+    <div class="chart-foot">勾上“只规划”，流水线在第 1 段后退出。把收敛轮次拖到比 maxRounds 大（最右端 = 一直不收敛），看录制怎样在 maxRounds 处强制收尾。<br><span class="data-note">简化模型：文件名依据 scripts/run-studio.ts 与 research-publish.ts 的 DeliverableFileMap；目录名里的时间戳和 slug 是演示用例子。收尾规则依据 critic.ts 的 shouldStopSession()，收敛评估在 AG12 详讲。</span></div>
+  </div>
+  <div class="callout warn"><span class="ttl">两个容易误解的细节</span><code>prompts/producer.md</code> 要求 2–5 条 exitCriteria，但 producer.ts 只校验至少 1 条。模型只写 1 条或多于 5 条，校验仍然通过。另外，演播室阵容超过 6 人时，run-studio.ts 会自动把 <code>AGORA_MAX_CAST</code> 设成阵容人数。</div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>自测与速记</h2>
+  <div class="quiz" data-answer="1">
+    <div class="q">huang 正在发言时，你输入 <code>/ask @amodei 你怎么看?</code>。主持人什么时候看到这个问题？</div>
+    <div class="opts"><button>立即，huang 的发言被打断</button><button>huang 这次发言结束、speak 返回时，在 [流程提示] 里</button><button>本轮全部发言结束后</button><button>节目结束后写进附录，主持人看不到</button></div>
+    <div class="explain">观众提问先排队。每次 speak 返回时，Agora 取出 1 条写进 [流程提示]，主持人把它融进下一个问题。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">加载 example-ai-crisis.json 后，下面谁能直接看到 huang 的私密目标？</div>
+    <div class="opts"><button>主持人</button><button>amodei 和 rubio</button><button>transcript.md</button><button>只有 huang 自己</button></div>
+    <div class="explain">私密目标只放进 huang 自己的 system 槽位（&lt;private_objective&gt;），不写进公开记录、工具返回值和 transcript.md。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q">6 集课程在第 4 集失败。运行 <code>just course-resume</code> 后，第 5 集收到的 AGORA_PRIOR_CONTEXT 里有几条前序摘要？</div>
+    <div class="opts"><button>4 条（第 1–4 集）</button><button>3 条（第 1–3 集）</button><button>5 条</button><button>0 条，续跑会清空进度</button></div>
+    <div class="explain">续跑跳过已完成的 1–3 集，先重跑第 4 集。第 4 集成功后，第 5 集的摘要包含第 1–4 集。</div>
+  </div>
+  <div class="quiz" data-answer="2">
+    <div class="q">自主演播室里，赛前研究员写的 speakerBriefs 最后变成了什么？</div>
+    <div class="opts"><button>主持人的系统提示词</button><button>transcript.md 的附录</button><button>scenario.json 里每位角色的私密目标</button><button>交付物 decision-memo.md 的第一节</button></div>
+    <div class="explain">materializeStudioConfig() 把研究员的立场简报和制片人剧本合并成 scenario.json，每位嘉宾只看到自己的那份。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>会话内命令</td><td>/voice /ask /factcheck /judge /scenario /event /notes /quiz；/ask 和 /event 在下一次发言结束后生效</td></tr>
+    <tr><td>裁判与核查</td><td>独立零工具子智能体；裁判 4 维度 1–10 分；核查 4 级评级；都写进 transcript.md 附录</td></tr>
+    <tr><td>剧本</td><td>briefing → 主持人开场；objectives → 各自 system 槽位；events → [流程提示] 与 &lt;breaking_news&gt;</td></tr>
+    <tr><td>多集课程</td><td>2–12 集；course.json 记进度；course-resume 跳过已完成；前序摘要来自大纲 summary</td></tr>
+    <tr><td>自主演播室</td><td>制片 → 调研 → 收敛感知录制 → 出版；studio-plan 只做第 1 段</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG04-voice.html"><small>下一课 · AG04</small>语音：Edge、Qwen3-TTS 与声纹克隆</a>
+    <a href="AG11-adr-0001.html"><small>AG11</small>实战：ADR-0001 槽位迁移与 XML 边界</a>
+    <a href="AG12-harness.html"><small>AG12</small>Harness 工程与全课复盘</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG03-live-controls-course-studio.html"></nav>
+<p class="disclaimer">原文：Agora 仓库 README.md（§观众互动、实时事实核查与 AI 裁判，§隐藏目标与动态危机剧本，§多集播客课程生成器）、《Agora：多智能体 Pi 演播室架构与工程白皮书》§1.2、§1.3、§3（v2.0），以及 scenarios/example-ai-crisis.json、scripts/run-course.ts、scripts/run-studio.ts、extensions/agora/index.ts、course.ts、scenario.ts、audience.ts。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 1. 剧本可见性矩阵 ---- */
+  const COLS = ["主持人", "huang", "amodei", "rubio", "transcript.md"];
+  // 每格：[符号类型 y/m/n, 说明]
+  const Y = (t) => ["y", "✓ " + t], M = (t) => ["m", "◐ " + t], N = ["n", "✗"];
+  function objRow(owner) {
+    return COLS.map((c) => c === owner ? Y("system") : N);
+  }
+  const ROWS = [
+    { name: "briefing 背景简报", cells: [Y("开场消息"), M("主持人转述"), M("主持人转述"), M("主持人转述"), M("主持人开场白")] },
+    { name: "objectives.huang", cells: objRow("huang") },
+    { name: "objectives.amodei", cells: objRow("amodei") },
+    { name: "objectives.rubio", cells: objRow("rubio") },
+    { name: "events · round 2 / 3", cells: [Y("[流程提示]"), Y("<breaking_news>"), Y("<breaking_news>"), Y("<breaking_news>"), M("主持人发言")] },
+    { name: "/event 实时注入", cells: [Y("[流程提示]"), Y("<breaking_news>"), Y("<breaking_news>"), Y("<breaking_news>"), M("主持人发言")] },
+    { name: "/ask 观众提问", cells: [Y("[流程提示]"), M("主持人提问"), M("主持人提问"), M("主持人提问"), Y("附录")] },
+  ];
+  let who = 1;
+  CL.$("#d1-who").innerHTML = "换个视角：" + COLS.map((c, i) => "<button class=\"btn\" data-w=\"" + i + "\">" + c + "</button>").join("");
+  function draw1() {
+    CL.$$("#d1-who [data-w]").forEach((b) => b.classList.toggle("on", +b.dataset.w === who));
+    let h = "<tr><th>信息</th>" + COLS.map((c, i) => "<th class=\"" + (i === who ? "colhl" : "") + "\">" + c + "</th>").join("") + "</tr>";
+    for (const r of ROWS) h += "<tr><td>" + CL.esc(r.name) + "</td>" + r.cells.map((c, i) => "<td class=\"" + c[0] + (i === who ? " colhl" : "") + "\">" + CL.esc(c[1]) + "</td>").join("") + "</tr>";
+    CL.$("#d1-tbl").innerHTML = h;
+    const direct = ROWS.filter((r) => r.cells[who][0] === "y").map((r) => r.name);
+    const indirect = ROWS.filter((r) => r.cells[who][0] === "m").map((r) => r.name);
+    const hidden = ROWS.filter((r) => r.cells[who][0] === "n").map((r) => r.name);
+    const objs = ROWS.filter((r) => r.name.startsWith("objectives") && r.cells[who][0] === "y").length;
+    CL.$("#d1-out").textContent = "视角：" + COLS[who] + "\n直接看到 " + direct.length + " 类：" + (direct.join("、") || "无") +
+      "\n间接得知 " + indirect.length + " 类：" + (indirect.join("、") || "无") + "\n看不到 " + hidden.length + " 类：" + (hidden.join("、") || "无") +
+      "\n能直接看到的私密目标：" + objs + " 条（共 3 条）。";
+  }
+  CL.$$("#d1-who [data-w]").forEach((b) => b.addEventListener("click", () => { who = +b.dataset.w; draw1(); }));
+  draw1();
+
+  /* ---- 2. 断点续跑 ---- */
+  let status = [], runs = 0, log = [], lastPrior = "";
+  function resetCourse() {
+    const n = +CL.$("#d2-n").value;
+    CL.$("#d2-k").max = n; if (+CL.$("#d2-k").value > n) CL.$("#d2-k").value = n;
+    status = Array.from({ length: n }, () => "pending"); runs = 0; log = []; lastPrior = ""; draw2();
+  }
+  function prior(upTo) {
+    const done = []; for (let i = 0; i < upTo; i++) if (status[i] === "completed") done.push(i + 1);
+    if (!done.length) return "";
+    return "Completed prior episodes in this course (explicitly build on these concepts without repeating their introductory explanations):\n" +
+      done.map((e) => "- Episode " + String(e).padStart(2, "0") + ": <第 " + e + " 集标题> — <大纲 summary>").join("\n");
+  }
+  function run(resume) {
+    const n = status.length, k = +CL.$("#d2-k").value;
+    if (!resume && runs > 0) { log.push("just course 每次都新建一个课程目录。要接着跑，用 course-resume。"); draw2(); return; }
+    if (resume && runs === 0) { log.push("还没有课程目录可以续跑。先运行 just course。"); draw2(); return; }
+    runs++;
+    const remaining = status.map((s, i) => i).filter((i) => status[i] !== "completed");
+    if (resume) log.push("续跑：已完成 " + (n - remaining.length) + "/" + n + " 集，待生成 " + remaining.length + " 集。");
+    if (!remaining.length) { log.push("全部 " + n + " 集课程均已完成。"); draw2(); return; }
+    for (const i of remaining) {
+      lastPrior = prior(i);
+      const failNow = !resume && k > 0 && i + 1 === k;
+      if (failNow) { status[i] = "failed"; log.push("第 " + (i + 1) + " 集失败。进度已保存至 course.json，可运行 just course-resume 恢复。"); break; }
+      status[i] = "completed";
+    }
+    if (status.every((s) => s === "completed")) log.push("全部 " + n + " 集已生成，syllabus.md 已补全链接。");
+    draw2();
+  }
+  function draw2() {
+    const n = status.length, k = +CL.$("#d2-k").value;
+    CL.$("#d2-nv").textContent = n; CL.$("#d2-kv").textContent = k === 0 ? "（不失败）" : k;
+    const LABEL = { pending: "pending", completed: "completed ✓", failed: "failed ✗" };
+    CL.$("#d2-eps").innerHTML = status.map((s, i) => {
+      const c = prior(i).split("\n").length - 1;
+      return "<div class=\"ep " + s + "\"><b>第 " + String(i + 1).padStart(2, "0") + " 集</b><i>" + LABEL[s] + "</i><br>前序摘要 " + Math.max(0, c) + " 条</div>";
+    }).join("");
+    CL.$("#d2-prior").textContent = "最近一集收到的 AGORA_PRIOR_CONTEXT：\n" + (lastPrior || "（空：这是第 1 集，或还没开始）");
+    const done = status.filter((s) => s === "completed").length, failed = status.filter((s) => s === "failed").length;
+    CL.$("#d2-out").textContent = (log.length ? log.join("\n") + "\n" : "按“运行 just course”开始。\n") +
+      "状态：completed " + done + "，failed " + failed + "，pending " + (n - done - failed) + "（共 " + n + " 集，已运行 " + runs + " 次）。";
+  }
+  CL.$("#d2-n").addEventListener("input", resetCourse);
+  CL.$("#d2-k").addEventListener("input", resetCourse);
+  CL.$("#d2-run").addEventListener("click", () => run(false));
+  CL.$("#d2-resume").addEventListener("click", () => run(true));
+  CL.$("#d2-reset").addEventListener("click", resetCourse);
+  resetCourse();
+
+  /* ---- 3. 演播室流水线 ---- */
+  const STAGES = ["制片规划", "赛前调研", "收敛感知录制", "赛后出版"];
+  const FILEMAP = { "decision-memo": "decision-memo.md", "diligence-qa": "diligence-qa.md", "flashcards": "flashcards.md", "synthesis-brief": "synthesis-brief.md" };
+  let pos3 = 0;
+  function stopRound(maxR, conv) { return conv < maxR ? { r: conv, why: "第 " + conv + " 轮边界：评估器判定收敛、建议收尾且置信度 ≥ 0.7 → stageController.conclude()" } : { r: maxR, why: "到达 maxRounds = " + maxR + "：shouldStopSession() 必停（Reached maximum round limit）" }; }
+  function draw3() {
+    const planOnly = CL.$("#d3-plan").checked, inline = CL.$("#d3-inline").checked, del = CL.$("#d3-del").value;
+    const maxR = +CL.$("#d3-m").value, conv = +CL.$("#d3-c").value;
+    CL.$("#d3-mv").textContent = maxR; CL.$("#d3-cv").textContent = conv > 10 ? "（不收敛）" : conv;
+    const last = planOnly ? 0 : 3;
+    pos3 = Math.min(pos3, last + 1);
+    const st = stopRound(maxR, conv);
+    const desc = [
+      "producer.ts 输出 StudioPlan 并校验格式、主持人冲突、轮数上限、退出条件、交付物类型。",
+      "research-publish.ts 写 ResearchDossier；materializeStudioConfig() 合并剧本。",
+      "pi --mode rpc，AGORA_CONVERGENCE=on。" + st.why + "。",
+      "research-publish.ts 读 transcript.md 与白板，写 " + FILEMAP[del] + "。",
+    ];
+    CL.$("#d3-pipe").innerHTML = STAGES.map((n, i) => {
+      let cls = "st"; if (i > last) cls += " skip"; else if (i === pos3) cls += " cur";
+      return "<div class=\"" + cls + "\"><b>" + (i + 1) + ". " + n + "</b>" + (i < pos3 ? CL.esc(desc[i]) : i > last ? "（plan-only：不执行）" : "…") + "</div>";
+    }).join("");
+    const sd = "studio/2026-12-17T10-00-00.000Z-decide-whether-to-open-source-our-sdk/", ed = "episodes/2026-12-17_10-05_debate_decide-whether-to-open-source-our-sdk/";
+    const files = [];
+    if (pos3 >= 1) files.push(sd + "plan.json", sd + "plan.md");
+    if (pos3 >= 2) { files.push(sd + "dossier.json", sd + "dossier.md"); if (inline) files.push(sd + "personas.json"); files.push(sd + "scenario.json"); }
+    if (pos3 >= 3) files.push(ed + "transcript.md", ed + "meta.json", ed + "episode.mp3（有语音时）");
+    if (pos3 >= 4) files.push(sd + FILEMAP[del], ed + FILEMAP[del]);
+    CL.$("#d3-files").textContent = files.length ? files.join("\n") : "（还没有写任何文件）";
+    let msg;
+    if (pos3 === 0) msg = "按“下一段”开始。";
+    else if (pos3 > last) msg = planOnly
+      ? "plan-only：写完 plan.json 和 plan.md 后退出。审阅方案后运行 just studio 开始执行。共写 " + files.length + " 个文件。"
+      : "完成：录制了 " + st.r + " 轮（maxRounds = " + maxR + "），交付物 " + FILEMAP[del] + " 同时写进 studio/ 和 episodes/。共写 " + files.length + " 个文件。";
+    else msg = "第 " + pos3 + " 段完成：" + desc[pos3 - 1];
+    CL.$("#d3-out").textContent = msg;
+    CL.$("#d3-next").disabled = pos3 > last;
+  }
+  ["#d3-plan", "#d3-inline", "#d3-del"].forEach((id) => CL.$(id).addEventListener("change", draw3));
+  ["#d3-m", "#d3-c"].forEach((id) => CL.$(id).addEventListener("input", draw3));
+  CL.$("#d3-next").addEventListener("click", () => { pos3++; draw3(); });
+  CL.$("#d3-reset").addEventListener("click", () => { pos3 = 0; draw3(); });
+  draw3();
+});
+</script>
+</body>
+</html>

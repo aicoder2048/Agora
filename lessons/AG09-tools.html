@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工具：5 / 2 / 0 权限矩阵 · AG09</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .cmdline { font-family: var(--mono); font-size: 12.5px; background: var(--code-bg, var(--surface-2)); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; color: var(--ink); margin: 8px 0; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-3); }
+  .ctrl-row input[type=text] { font: inherit; font-family: var(--mono); font-size: 13.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); min-width: 260px; flex: 1; }
+  .mx { border-collapse: collapse; font-size: 11.5px; width: 100%; }
+  .mx th, .mx td { border: 1px solid var(--line); padding: 4px 3px; text-align: center; }
+  .mx th { word-break: break-all; }
+  .mx th { font-family: var(--mono); font-weight: 600; color: var(--ink-2); }
+  .mx td.a { color: var(--good, #2e9d5b); font-weight: 700; cursor: pointer; }
+  .mx td.d { color: #d64541; cursor: pointer; }
+  .mx td.sel { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .mx td.rh { text-align: left; font-weight: 600; color: var(--ink); }
+  .log { list-style: none; padding: 0; margin: 8px 0; font-size: 12.5px; font-family: var(--mono); max-height: 260px; overflow: auto; }
+  .log li { padding: 4px 8px; border-left: 3px solid var(--line); margin: 3px 0; background: var(--surface); }
+  .log li.err { border-left-color: #d64541; color: #d64541; }
+  .log li.ok { border-left-color: var(--brand); }
+  .toks { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+  .toks span { font-family: var(--mono); font-size: 12px; border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; background: var(--surface); }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">分级最小权限：5 / 2 / 0</a></li>
+    <li><a href="#s2">主持人的 5 工具带</a></li>
+    <li><a href="#s3">动手看：控场与白板</a></li>
+    <li><a href="#s4">发言人的 2 个只读工具</a></li>
+    <li><a href="#s5">后台子智能体：0 工具</a></li>
+    <li><a href="#s6">派生参数决定权限</a></li>
+    <li><a href="#s7">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG09 · 技术篇：智能体四大基石</div>
+  <h1>工具：5 / 2 / 0 权限矩阵</h1>
+  <p>工具决定一个 Agent 能对世界做什么。Agora 给主持人 5 个编排工具，给发言人 2 个只读工具，给 8 类后台子智能体 0 个工具。这一课看每个工具做什么，以及权限怎样在进程启动时就锁死。</p>
+  <div class="meta"><span>原文：白皮书 §1.2、§2.4</span><span>阅读约 20 分钟</span><span>含 4 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>说出三类 Agent 各有哪些工具，并解释<a class="term" href="glossary.html#least-privilege">分级最小权限</a>的含义。</li>
+    <li>描述主持人 5 个工具的作用，包括 <a class="term" href="glossary.html#stage-control">stage_control</a> 的 4 个动作和 <a class="term" href="glossary.html#whiteboard">共享白板</a>的 4 类条目。</li>
+    <li>解释 <a class="term" href="glossary.html#calc-tool">calc</a> 为什么免疫代码注入，lookup_source 为什么读不到任意文件。</li>
+    <li>对一次工具调用，判断 Agora 允许还是拒绝它，并指出决定它的派生参数。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>分级最小权限：5 / 2 / 0</h2>
+  <p>先说结论：Agora 不靠提示词限制工具。它在启动进程时，只给模型需要的工具。模型看不到的工具，它就调用不了。</p>
+  <blockquote class="src">Agora 在进程派生参数层面实施严格的分级最小权限工具隔离。所有 Pi 内置编程工具（read、write、edit、bash、grep、find、ls）、MCP 服务、skills 与 prompt templates 均被彻底移除，仅向每一类 Agent 暴露其职责所需的精确只读或编排工具集。<cite>白皮书 §2.4</cite></blockquote>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>Agent 类别</th><th>派生位置</th><th>工具数</th><th>工具与隔离参数</th></tr>
+    <tr><td>交互式主持人</td><td><code>justfile</code>（6 个格式入口）</td><td><b>5</b></td><td><code>--no-extensions --extension extensions/agora/index.ts --no-skills --no-prompt-templates --no-mcp --tools speak,search_source,stage_control,whiteboard,verify_claim</code></td></tr>
+    <tr><td>课程 / 演播室 RPC 主持人</td><td><code>run-course.ts</code>、<code>run-studio.ts</code></td><td><b>5</b></td><td>同上，另加 <code>--mode rpc --no-session</code></td></tr>
+    <tr><td>发言人子智能体</td><td><code>run.ts</code> 的 <code>buildSpeakerPiArgs</code></td><td><b>2</b>（只读）</td><td><code>-p --mode json --no-session --no-extensions --extension extensions/agora/speaker-tools.ts --no-skills --no-prompt-templates --no-mcp --tools calc[,lookup_source]</code></td></tr>
+    <tr><td>8 类后台子智能体</td><td><code>utility-runner.ts</code></td><td><b>0</b></td><td><code>-p --mode json --no-session --no-extensions --no-skills --no-prompt-templates --no-mcp --no-tools</code>；只向 stdout 输出受约束的 JSON</td></tr>
+  </table></div>
+  <div class="callout rule"><span class="ttl">本课核心句</span>权限写在进程派生参数里，不写在提示词里。模型可能绕过提示词；但它无法调用不存在的工具。</div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>主持人的 5 工具带</h2>
+  <p>主持人的工具全部由 <code>extensions/agora/index.ts</code> 用 <code>pi.registerTool</code> 注册。它们分成三类：推进发言、检索与核查、控场与记录。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>工具</th><th>源码</th><th>做什么</th></tr>
+    <tr><td><a class="term" href="glossary.html#speak-tool">speak</a></td><td>index.ts</td><td>串行执行（<code>executionMode: "sequential"</code>）。校验发言次序，组装 user 消息，派生发言人子进程。返回 <code>[角色名] 原文</code> 和 <a class="term" href="glossary.html#flow-hint">[流程提示]</a>。</td></tr>
+    <tr><td>search_source</td><td>source-index.ts</td><td>对已摄取的 [S1]..[Sn] 做 <a class="term" href="glossary.html#bm25">BM25</a> 检索，默认返回 top 3（topK 1–8）。没加载资料时返回“No reference sources are loaded”。</td></tr>
+    <tr><td>stage_control</td><td>stage-control.ts</td><td>4 个控场动作：<code>grant_rebuttal</code>、<code>call_straw_poll</code>、<code>inject_pivot</code>、<code>conclude</code>。</td></tr>
+    <tr><td>whiteboard</td><td>whiteboard.ts</td><td>维护共享白板 W1..Wn。动作：<code>add_claim</code>、<code>log_tradeoff</code>、<code>record_vote</code>、<code>mark_open_question</code>、<code>resolve_question</code>、<code>summary</code>。</td></tr>
+    <tr><td><a class="term" href="glossary.html#verify-claim">verify_claim</a></td><td>factcheck.ts</td><td>对一条具体陈述立即核查。用 <code>currentSessionRound</code> 适配六种格式的轮次语义，不必等轮末自动核查。</td></tr>
+  </table></div>
+  <p><b>speak 为什么必须串行？</b>每次 speak 都会改变状态机：轮次、已发言名单、待处理的反驳。两次 speak 并行时，第二次看到的状态可能已经过时。串行保证每次发言都基于上一次的结果。</p>
+  <p><b>[流程提示] 是什么？</b>speak 返回给主持人的 tool 结果末尾有一段 [流程提示]。它汇总下一步指引、核查警告、收敛评估器提示、突发新闻和 <code>/ask</code> 观众提问。主持人读它，决定下一步调用什么工具。</p>
+  <div class="grid-2">
+    <div class="kp"><div class="k">stage_control 的 4 个动作</div><div class="v">反驳 · 表决 · 转向 · 收尾</div><p><code>grant_rebuttal</code> 授予某人即兴反驳，默认每场最多 2 次，防止跑题。<code>call_straw_poll</code> 请每位参与者简短表态。<code>inject_pivot</code> 宣布一个转折，让大家回应。<code>conclude</code> 锁定后续发言，进入总结。</p></div>
+    <div class="kp"><div class="k">whiteboard 的 4 类条目</div><div class="v">主张 · 权衡 · 表决 · 待解</div><p>条目按顺序编号 W1、W2…。节目结束时，白板以 Markdown 附录写进 <code>transcript.md</code>，也交给收敛评估器和赛后出版人当高密度上下文。</p></div>
+  </div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>动手看：控场与白板</h2>
+  <p>下面的面板按 <code>stage-control.ts</code> 和 <code>whiteboard.ts</code> 的规则运行。你扮演主持人，按顺序点按钮，看每次工具调用返回什么。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">主持人控场台：反驳上限、conclude 锁定与白板编号</div>
+    </div>
+    <div class="demo">
+      <div class="ctrl-row">
+        <span>stage_control：</span>
+        <button class="btn" data-act="rebut:Jensen Huang">grant_rebuttal(Huang)</button>
+        <button class="btn" data-act="rebut:Dario Amodei">grant_rebuttal(Amodei)</button>
+        <button class="btn" data-act="poll">call_straw_poll</button>
+        <button class="btn" data-act="pivot">inject_pivot</button>
+        <button class="btn" data-act="conclude">conclude</button>
+      </div>
+      <div class="ctrl-row">
+        <span>其他工具：</span>
+        <button class="btn" data-act="speak:Jensen Huang">speak(Huang)</button>
+        <button class="btn" data-act="wb:claim">whiteboard add_claim</button>
+        <button class="btn" data-act="wb:tradeoff">log_tradeoff</button>
+        <button class="btn" data-act="wb:vote">record_vote</button>
+        <button class="btn" data-act="wb:question">mark_open_question</button>
+        <button class="btn" data-act="reset">重来</button>
+      </div>
+      <ul class="log" id="d1-log"></ul>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">试三件事：连续授予 3 次反驳；授予反驳后，再 speak 获得反驳的人；conclude 之后再点任何 stage_control 或 speak。<br><span class="data-note">简化模型：只模拟 StageController 与 Whiteboard 的状态规则和返回的 directive 文字（英文原样）；speak 的发言内容是占位符，不派生子进程。主题、人名是演示用例子。</span></div>
+  </div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>发言人的 2 个只读工具</h2>
+  <p>发言人只加载 <code>extensions/agora/speaker-tools.ts</code>。它注册两个工具，两个都只读。</p>
+  <div class="vs">
+    <div><h4>calc：零 eval 的计算器</h4><p><code>calc.ts</code> 是纯 TypeScript 写的递归下降求值器。它支持四则运算、<code>^</code> 和 <code>**</code>、括号、<code>15%</code> 后缀，以及 sqrt、abs、round、min、max、pow、log、ln、cagr。它不调用 <code>eval</code> 或 <code>Function</code> 构造器，所以 calc 永远不把输入的文字当作代码执行。</p></div>
+    <div><h4>lookup_source：受控检索</h4><p>只读环境变量 <a class="term" href="glossary.html#source-index-env">AGORA_SOURCE_INDEX</a> 指向的索引文件，做 BM25 检索，默认 top 3。参数只有 <code>query</code> 和 <code>topK</code>，没有路径参数，所以不会发生目录穿越。</p></div>
+  </div>
+  <p>发言人什么时候有 lookup_source？<code>buildSpeakerPiArgs</code> 只在 <code>sourceIndexPath</code> 存在时写 <code>--tools calc,lookup_source</code>，否则只写 <code>--tools calc</code>。读 index.ts 可以看到，资料索引只在 <code>/learn</code> 加载资料时生成。所以其他五种格式的发言人只有 calc。</p>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">calc 求值器：它接受哪些输入，拒绝哪些</div>
+    </div>
+    <div class="demo">
+      <div class="ctrl-row"><input type="text" id="d2-in" value="2^10/(3+1)" aria-label="表达式"><button class="btn" id="d2-run">计算</button></div>
+      <div class="ctrl-row" id="d2-presets">试试：</div>
+      <div class="cmdline" id="d2-res"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">点 <code>process.exit()</code> 和 <code>constructor.constructor('x')()</code>。分词器在第一步就拒绝它们：点号只能出现在数字里，引号根本不是合法字符。没有任何一步把输入交给 JavaScript 引擎执行。<br><span class="data-note">本演示把 calc.ts 的 tokenize、Parser 和 evaluateCalc 原样移植到页面里运行，错误信息与源码一致（英文）。</span></div>
+  </div>
+
+  <p>lookup_source 和主持人的 search_source 用同一个 <code>SourceIndex</code>。下面按 <code>source-index.ts</code> 的分词和打分公式运行一个小检索。</p>
+  <div class="chart-card" id="demo3">
+    <div class="chart-head">
+      <div class="chart-title">BM25 小检索：中文双字切词与英文按词切分</div>
+      <label class="ctrl">topK = <b id="d3-kv">3</b> <input id="d3-k" type="range" min="1" max="5" value="3"></label>
+    </div>
+    <div class="demo">
+      <div class="ctrl-row"><input type="text" id="d3-q" value="上下文槽位" aria-label="查询"></div>
+      <div class="ctrl-row" id="d3-presets">试试：</div>
+      <div>查询切词：<span class="toks" id="d3-toks"></span></div>
+      <div class="tbl-wrap"><table class="tbl" id="d3-tbl"></table></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d3-out"></div></div>
+    <div class="chart-foot">中文没有空格。所以 tokenize 把连续汉字切成重叠的两字词：“上下文槽位”→ 上下、下文、文槽、槽位。试试 <code>agents</code> 和 <code>agent</code>：源码不做词干还原，两者不匹配。<br><span class="data-note">5 个文档块是演示用例子。tokenize 和打分公式（k1 = 1.5，b = 0.75，idf = ln(1 + (N − n + 0.5) / (n + 0.5))）原样移植自 source-index.ts；文档长度按“标题 + 正文”的词数计。</span></div>
+  </div>
+  <div class="callout warn"><span class="ttl">文档与源码不一致</span>白皮书 §1.2 说 search_source“融合英文词干与中文双字（bigram）分词”。源码 <code>source-index.ts</code> 的 <code>tokenize</code> 只把英文转小写、按词切分，没有词干还原。按“以源码为准”，课程按源码讲。</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>后台子智能体：0 工具</h2>
+  <p>8 类后台子智能体一个工具都没有。它们是裁判、事实核查、学习包、课程规划、自主制片、收敛评估、赛前研究和赛后出版。它们统一经 <code>utility-runner.ts</code> 的 <code>runUtilityPrompt</code> 派生。</p>
+  <p><code>buildUtilityPiArgs()</code> 写死了 <code>--no-tools</code> 和 <code>--no-extensions</code>。子智能体只读 system 里的 JSON Schema 和 user 里物化的材料，只向 stdout 输出受约束的 JSON。超时是 5 分钟（<code>DEFAULT_UTILITY_TIMEOUT_MS</code>）。</p>
+  <div class="callout note"><span class="ttl">补充：为什么评估者不需要工具</span>它们的任务是“读材料，给判断”。需要的材料，编排层已经物化进 user 槽位。不给工具，就没有副作用。材料里的注入指令也无法诱导它调用工具。verify_claim 是主持人的工具，但它背后的核查子智能体仍然是 0 工具。</div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>派生参数决定权限</h2>
+  <p>把前面的规则放进一张矩阵。点任意格子，看 Agora 为什么允许或拒绝这次调用。</p>
+  <div class="chart-card" id="demo4">
+    <div class="chart-head">
+      <div class="chart-title">权限矩阵试调用：谁能调用什么</div>
+    </div>
+    <div class="demo"><div class="tbl-wrap"><table class="mx" id="d4-mx"></table></div></div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d4-out"></div></div>
+    <div class="chart-foot">先点“发言人 → speak”，看递归防护；再点“发言人（无资料） → lookup_source”，看 AGORA_SOURCE_INDEX 的作用；最后看后台子智能体那一行。<br><span class="data-note">矩阵依据白皮书 §2.4 和 run.ts 的 buildSpeakerPiArgs、utility-runner.ts 的 buildUtilityPiArgs、justfile 的 exec pi 参数。read / bash / write 代表 Pi 内置编程工具。</span></div>
+  </div>
+  <div class="callout rule"><span class="ttl">递归防护</span>发言人子进程绝不加载 <code>index.ts</code>，所以它没有 speak，无法派生嵌套子智能体。8 类后台子进程始终运行在 <code>--no-tools --no-extensions</code> 沙箱里。子智能体树因此最多一层。</div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="lesson-sec" id="s7">
+  <h2><span class="num">07</span>自测与速记</h2>
+  <div class="quiz" data-answer="1">
+    <div class="q">辩论模式里，发言人想调用 lookup_source，会怎样？</div>
+    <div class="opts"><button>成功，返回 top 3 片段</button><button>失败：没有资料索引时，--tools 只有 calc</button><button>失败：lookup_source 只有主持人能用</button><button>成功，但只能搜 AGENTS.md</button></div>
+    <div class="explain">资料索引只在 /learn 加载资料时生成。没有 sourceIndexPath 时，buildSpeakerPiArgs 只写 <code>--tools calc</code>。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">主持人已经授予过 2 次反驳，再调用 grant_rebuttal 会怎样？</div>
+    <div class="opts"><button>成功，计数变成 3</button><button>静默忽略</button><button>自动改成 conclude</button><button>报错：Rebuttal limit reached (max 2)</button></div>
+    <div class="explain">StageController 的 maxRebuttals 默认是 2。第 3 次调用抛出“反驳次数已达上限 / Rebuttal limit reached (max 2)”。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q">calc 收到 <code>process.exit()</code> 时发生什么？</div>
+    <div class="opts"><button>分词阶段报 Invalid number "."，不执行任何代码</button><button>进程退出</button><button>返回 0</button><button>交给 eval 执行，但在沙箱里</button></div>
+    <div class="explain">calc.ts 是递归下降求值器，没有 eval。点号只能作为数字的一部分，所以 tokenize 直接报错。</div>
+  </div>
+  <div class="quiz" data-answer="2">
+    <div class="q">为什么发言人不能调用 speak 派生新的子智能体？</div>
+    <div class="opts"><button>提示词里禁止了</button><button>speak 有调用次数上限</button><button>发言人进程用 --no-extensions，只加载 speaker-tools.ts，没有加载注册 speak 的 index.ts</button><button>发言人没有网络权限</button></div>
+    <div class="explain">权限写在派生参数里。speak 由 index.ts 注册；发言人进程里根本不存在这个工具。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>5 / 2 / 0</td><td>主持人 5 个编排工具；发言人 2 个只读工具；8 类后台子智能体 0 个</td></tr>
+    <tr><td>主持人 5 工具</td><td>speak（串行）、search_source、stage_control、whiteboard、verify_claim</td></tr>
+    <tr><td>控场</td><td>反驳默认上限 2；conclude 锁定后续发言与控场</td></tr>
+    <tr><td>白板</td><td>W1..Wn；主张、权衡、表决、待解；写进 transcript.md 附录</td></tr>
+    <tr><td>calc</td><td>递归下降求值，零 eval、零 Function 构造器</td></tr>
+    <tr><td>lookup_source</td><td>只读 AGORA_SOURCE_INDEX；无路径参数；只在 learn 加载资料时开放</td></tr>
+    <tr><td>递归防护</td><td>发言人不加载 index.ts；后台 --no-tools --no-extensions</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG10-prompt-vs-context.html"><small>下一课 · AG10</small>提示词工程与上下文工程的边界</a>
+    <a href="AG08-context.html"><small>上一课 · AG08</small>上下文：四个物理槽位与上下文物化</a>
+    <a href="AG12-harness.html"><small>AG12</small>Harness 工程与全课复盘</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG09-tools.html"></nav>
+<p class="disclaimer">原文：《Agora：多智能体 Pi 演播室架构与工程白皮书》§1.2、§2.4（v2.0），以及 extensions/agora/index.ts、stage-control.ts、whiteboard.ts、speaker-tools.ts、calc.ts、source-index.ts、run.ts、utility-runner.ts。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 1. 控场台（规则出自 stage-control.ts、whiteboard.ts、index.ts speak） ---- */
+  const VALID = ["Jensen Huang", "Dario Amodei"];
+  const LABELS = { claim: "主张", tradeoff: "权衡", vote: "表决", question: "待解" };
+  const WBTEXT = { claim: "Open-weight evals speed up safety research.", tradeoff: "Transparency vs. misuse risk.", vote: "Huang: yes · Amodei: no", question: "Who audits closed evals?" };
+  let st;
+  function reset() { st = { rebuttals: 0, max: 2, concluded: false, pending: null, wb: [], log: [], errors: 0 }; }
+  reset();
+  function push(cls, text) { st.log.push([cls, text]); if (cls === "err") st.errors++; }
+  function act(a) {
+    const [kind, arg] = a.split(":");
+    if (kind === "reset") { reset(); return; }
+    try {
+      if (kind === "rebut" || kind === "poll" || kind === "pivot" || kind === "conclude") {
+        if (st.concluded) throw new Error("节目已提前结束 / Session already concluded; no further stage actions allowed.");
+      }
+      if (kind === "rebut") {
+        if (!VALID.includes(arg)) throw new Error("无效发言人 / Invalid speaker \"" + arg + "\"");
+        if (st.rebuttals >= st.max) throw new Error("反驳次数已达上限 / Rebuttal limit reached (max " + st.max + ").");
+        st.rebuttals++; st.pending = arg;
+        push("ok", "stage_control(grant_rebuttal) → Grant " + arg + " a brief rebuttal now (call speak for " + arg + "). Remaining rebuttals: " + (st.max - st.rebuttals) + ".");
+      } else if (kind === "poll") {
+        push("ok", "stage_control(call_straw_poll) → Call a straw poll: ask every participant in turn to answer briefly (yes/no plus one-sentence reason): Should evals be open?");
+      } else if (kind === "pivot") {
+        push("ok", "stage_control(inject_pivot) → Narrative pivot: announce \"Export rule leaked\" and have participants react to it in their next turns.");
+      } else if (kind === "conclude") {
+        st.concluded = true; st.pending = null;
+        push("ok", "stage_control(conclude) → Stop calling speak. Move directly to your closing summary now. Reason: exit criteria met.");
+      } else if (kind === "speak") {
+        if (st.concluded) throw new Error("节目已由 stage_control(conclude) 提前结束，不要再调用 speak，请直接进入收尾总结。");
+        const used = st.pending === arg;
+        if (used) st.pending = null;
+        push("ok", "speak(" + arg + ") → [" + arg + "] <发言原文>\n[流程提示] " + (used ? "这是授予的反驳，已消耗；" : "") + "接下来请其他辩手发言。");
+      } else if (kind === "wb") {
+        const id = "W" + (st.wb.length + 1);
+        st.wb.push({ id, cat: arg });
+        push("ok", "whiteboard → " + id + " [" + LABELS[arg] + "] " + WBTEXT[arg]);
+      }
+    } catch (e) { push("err", "✗ " + e.message); }
+  }
+  function draw1() {
+    CL.$("#d1-log").innerHTML = st.log.length ? st.log.map(([c, t]) => "<li class=\"" + c + "\">" + CL.esc(t) + "</li>").join("") : "<li>（还没有调用。点上面的按钮。）</li>";
+    const cats = Object.keys(LABELS).map((k) => LABELS[k] + " " + st.wb.filter((w) => w.cat === k).length).join("、");
+    CL.$("#d1-out").textContent =
+      "反驳：已授予 " + st.rebuttals + " / " + st.max + " 次" + (st.pending ? "，待使用：" + st.pending : "") + "。conclude：" + (st.concluded ? "已锁定，后续 speak 和 stage_control 都会报错" : "未触发") + "。\n" +
+      "白板：" + st.wb.length + " 条（" + cats + "）" + (st.wb.length ? "，编号 W1..W" + st.wb.length : "") + "。累计报错 " + st.errors + " 次。";
+  }
+  CL.$$("#demo1 [data-act]").forEach((b) => b.addEventListener("click", () => { act(b.dataset.act); draw1(); }));
+  draw1();
+
+  /* ---- 2. calc（移植自 calc.ts） ---- */
+  function tokenize(src) {
+    const out = []; let i = 0;
+    while (i < src.length) {
+      const c = src[i];
+      if (/\s/.test(c)) i++;
+      else if (/[0-9.]/.test(c)) {
+        let j = i; while (j < src.length && /[0-9_,.]/.test(src[j])) j++;
+        let raw = src.slice(i, j);
+        while (raw.endsWith(",")) { raw = raw.slice(0, -1); j--; }
+        let text = raw;
+        if (raw.includes(",")) {
+          if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw)) text = raw.replace(/,/g, "");
+          else { const k = raw.indexOf(","); text = raw.slice(0, k); j = i + k; }
+        }
+        text = text.replace(/_/g, "");
+        if (!/^(\d+\.?\d*|\.\d+)$/.test(text)) throw new Error("Invalid number \"" + src.slice(i, j) + "\"");
+        out.push({ t: "num", v: Number(text) }); i = j;
+      } else if (/[A-Za-z_]/.test(c)) {
+        let j = i; while (j < src.length && /[A-Za-z0-9_]/.test(src[j])) j++;
+        out.push({ t: "id", v: src.slice(i, j).toLowerCase() }); i = j;
+      } else if (c === "*" && src[i + 1] === "*") { out.push({ t: "op", v: "^" }); i += 2; }
+      else if ("+-*/%^(),".includes(c)) { out.push({ t: "op", v: c }); i++; }
+      else throw new Error("Unexpected character \"" + c + "\"");
+    }
+    return out;
+  }
+  const CONSTS = { pi: Math.PI, e: Math.E };
+  function fin(x, what) { if (!Number.isFinite(x)) throw new Error(what + " gave a non-finite result"); return x; }
+  function need(name, a, min, max) { if (a.length < min || a.length > max) throw new Error(name + "() takes " + (min === max ? min : min + "-" + (max === Infinity ? "n" : max)) + " argument(s), got " + a.length); }
+  const FUNCS = {
+    sqrt: (a) => { need("sqrt", a, 1, 1); if (a[0] < 0) throw new Error("sqrt of negative number"); return Math.sqrt(a[0]); },
+    abs: (a) => (need("abs", a, 1, 1), Math.abs(a[0])),
+    round: (a) => { need("round", a, 1, 2); const d = a[1] ?? 0; if (!Number.isInteger(d) || d < 0 || d > 15) throw new Error("round digits must be an integer 0-15"); const f = 10 ** d; return Math.round((a[0] + Number.EPSILON * Math.sign(a[0])) * f) / f; },
+    min: (a) => (need("min", a, 1, Infinity), Math.min(...a)),
+    max: (a) => (need("max", a, 1, Infinity), Math.max(...a)),
+    pow: (a) => (need("pow", a, 2, 2), fin(Math.pow(a[0], a[1]), "pow")),
+    log: (a) => { need("log", a, 1, 1); if (a[0] <= 0) throw new Error("log of non-positive number"); return Math.log10(a[0]); },
+    ln: (a) => { need("ln", a, 1, 1); if (a[0] <= 0) throw new Error("ln of non-positive number"); return Math.log(a[0]); },
+    cagr: (a) => { need("cagr", a, 3, 3); const [s, e, y] = a; if (s <= 0 || e <= 0) throw new Error("cagr requires positive start and end values"); if (y <= 0) throw new Error("cagr requires years > 0"); return Math.pow(e / s, 1 / y) - 1; },
+  };
+  function Parser(toks) { this.toks = toks; this.p = 0; }
+  Parser.prototype = {
+    parse() { if (!this.toks.length) throw new Error("Empty expression"); const v = this.expr(); if (this.p < this.toks.length) throw new Error("Unexpected token \"" + this.toks[this.p].v + "\""); return v; },
+    peekOp(...ops) { const t = this.toks[this.p]; return t && t.t === "op" && ops.includes(t.v) ? t.v : undefined; },
+    expr() { let v = this.term(); for (let op = this.peekOp("+", "-"); op; op = this.peekOp("+", "-")) { this.p++; const r = this.term(); v = op === "+" ? v + r : v - r; } return v; },
+    term() {
+      let v = this.unary();
+      for (;;) {
+        const op = this.peekOp("*", "/");
+        if (op) { this.p++; const r = this.unary(); if (op === "/" && r === 0) throw new Error("Division by zero"); v = op === "*" ? v * r : v / r; continue; }
+        if (this.peekOp("%") && this.startsOperand(this.toks[this.p + 1])) { this.p++; const r = this.unary(); if (r === 0) throw new Error("Modulo by zero"); v = v % r; continue; }
+        return v;
+      }
+    },
+    startsOperand(t) { return !!t && (t.t === "num" || t.t === "id" || (t.t === "op" && (t.v === "(" || t.v === "-" || t.v === "+"))); },
+    unary() { const op = this.peekOp("+", "-"); if (op) { this.p++; const v = this.unary(); return op === "-" ? -v : v; } return this.power(); },
+    power() { const base = this.postfix(); if (this.peekOp("^")) { this.p++; const exp = this.unary(); if (base === 0 && exp < 0) throw new Error("Division by zero"); return fin(Math.pow(base, exp), "Exponentiation"); } return base; },
+    postfix() { let v = this.primary(); while (this.peekOp("%") && !this.startsOperand(this.toks[this.p + 1])) { this.p++; v /= 100; } return v; },
+    primary() {
+      const t = this.toks[this.p];
+      if (!t) throw new Error("Unexpected end of expression");
+      if (t.t === "num") { this.p++; return t.v; }
+      if (t.t === "op" && t.v === "(") { this.p++; const v = this.expr(); if (!this.peekOp(")")) throw new Error("Missing closing parenthesis"); this.p++; return v; }
+      if (t.t === "id") {
+        this.p++;
+        if (this.peekOp("(")) {
+          if (!Object.hasOwn(FUNCS, t.v)) throw new Error("Unknown function \"" + t.v + "\"");
+          this.p++; const args = [];
+          if (!this.peekOp(")")) { args.push(this.expr()); while (this.peekOp(",")) { this.p++; args.push(this.expr()); } }
+          if (!this.peekOp(")")) throw new Error("Missing closing parenthesis");
+          this.p++; return fin(FUNCS[t.v](args), t.v + "()");
+        }
+        if (Object.hasOwn(CONSTS, t.v)) return CONSTS[t.v];
+        throw new Error("Unknown identifier \"" + t.v + "\"");
+      }
+      throw new Error("Unexpected token \"" + t.v + "\"");
+    },
+  };
+  function format(n) { if (Number.isInteger(n) && Math.abs(n) < 1e21) return n.toLocaleString("en-US", { useGrouping: false }); return String(Number(n.toPrecision(12))); }
+  function evaluateCalc(expression) {
+    if (typeof expression !== "string" || !expression.trim()) throw new Error("Empty expression");
+    if (expression.length > 500) throw new Error("Expression too long");
+    const value = fin(new Parser(tokenize(expression)).parse(), "Expression");
+    const v = Object.is(value, -0) ? 0 : value;
+    return { expression: expression.trim(), formatted: format(v) };
+  }
+  const PRESETS = ["2^10/(3+1)", "sqrt(16)*pi", "40 * 15%", "cagr(100, 200, 5)", "1,000 * 3", "10 / 0", "2 ** 1024", "process.exit()", "constructor.constructor('x')()", "require(fs)"];
+  CL.$("#d2-presets").innerHTML = "试试：" + PRESETS.map((p, i) => "<button class=\"btn\" data-p=\"" + i + "\">" + CL.esc(p) + "</button>").join("");
+  let accepted = 0, rejected = 0; const seen = {};
+  function run2() {
+    const src = CL.$("#d2-in").value;
+    let line, ok;
+    try { const r = evaluateCalc(src); line = r.expression + " = " + r.formatted; ok = true; }
+    catch (e) { line = "Calc error: " + e.message; ok = false; }
+    if (!(src in seen)) { seen[src] = ok; ok ? accepted++ : rejected++; }
+    CL.$("#d2-res").textContent = "calc(\"" + src + "\")\n→ " + line;
+    CL.$("#d2-out").textContent = (ok ? "接受：" : "拒绝：") + line + "\n本页已试 " + Object.keys(seen).length + " 个不同输入：接受 " + accepted + " 个，拒绝 " + rejected + " 个。每个拒绝都来自分词器或求值器自己的检查。没有任何输入交给 JavaScript 引擎执行。";
+  }
+  CL.$$("#d2-presets [data-p]").forEach((b) => b.addEventListener("click", () => { CL.$("#d2-in").value = PRESETS[+b.dataset.p]; run2(); }));
+  CL.$("#d2-run").addEventListener("click", run2);
+  CL.$("#d2-in").addEventListener("keydown", (e) => { if (e.key === "Enter") run2(); });
+  run2();
+
+  /* ---- 3. BM25（移植自 source-index.ts） ---- */
+  const CJK = /[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]/;
+  function tok(text) {
+    const out = [], lower = text.toLowerCase();
+    for (const m of lower.matchAll(/[\p{L}\p{N}]+/gu)) {
+      const w = m[0];
+      if (!CJK.test(w)) { out.push(w); continue; }
+      for (const part of w.match(/[\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]+|[^\u3400-\u4dbf\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af]+/g) || []) {
+        if (!CJK.test(part)) out.push(part);
+        else if (part.length === 1) out.push(part);
+        else for (let i = 0; i < part.length - 1; i++) out.push(part.slice(i, i + 2));
+      }
+    }
+    return out;
+  }
+  const CHUNKS = [
+    { id: "S1", title: "Context slots", text: "LLM protocols have only four message roles: system, user, assistant and tool. There is no context role." },
+    { id: "S2", title: "上下文物化", text: "无状态子进程没有会话。编排层把公开记录、阶段和资料序列化，经 stdin 写进 user 槽位。" },
+    { id: "S3", title: "Prompt caching", text: "Prefix caching matches tokens from the start of the prompt. Editing the system prompt every round breaks the cache." },
+    { id: "S4", title: "工具权限", text: "主持人有 5 个工具，发言人有 2 个只读工具，后台子智能体没有工具。权限写在派生参数里。" },
+    { id: "S5", title: "Agent tools", text: "Each agent gets a whitelist of tools. The speaker agent can call calc and lookup_source only." },
+  ];
+  const DOCS = CHUNKS.map((c) => { const t = tok(c.title + " " + c.text), tf = new Map(); t.forEach((x) => tf.set(x, (tf.get(x) || 0) + 1)); return { c, tf, len: t.length }; });
+  const DF = new Map(); DOCS.forEach((d) => d.tf.forEach((_, k) => DF.set(k, (DF.get(k) || 0) + 1)));
+  const AVG = DOCS.reduce((s, d) => s + d.len, 0) / DOCS.length;
+  function search(q, topK) {
+    const qt = [...new Set(tok(q))], N = DOCS.length, k1 = 1.5, b = 0.75, hits = [];
+    for (const d of DOCS) {
+      let score = 0; const matched = [];
+      for (const t of qt) { const f = d.tf.get(t); if (!f) continue; const n = DF.get(t) || 0; const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5)); score += (idf * f * (k1 + 1)) / (f + k1 * (1 - b + (b * d.len) / (AVG || 1))); matched.push(t); }
+      if (score > 0) hits.push({ d, score, matched });
+    }
+    hits.sort((x, y) => y.score - x.score);
+    return { qt, hits: hits.slice(0, topK), total: hits.length };
+  }
+  const QP = ["上下文槽位", "工具权限", "system prompt cache", "agent tools", "agents", "子智能体"];
+  CL.$("#d3-presets").innerHTML = "试试：" + QP.map((p, i) => "<button class=\"btn\" data-q=\"" + i + "\">" + CL.esc(p) + "</button>").join("");
+  function draw3() {
+    const q = CL.$("#d3-q").value, k = +CL.$("#d3-k").value; CL.$("#d3-kv").textContent = k;
+    const r = search(q, k);
+    CL.$("#d3-toks").innerHTML = r.qt.length ? r.qt.map((t) => "<span>" + CL.esc(t) + "</span>").join("") : "<span>（空）</span>";
+    CL.$("#d3-tbl").innerHTML = "<tr><th>名次</th><th>块</th><th>得分</th><th>命中的词</th><th>内容</th></tr>" +
+      (r.hits.length ? r.hits.map((h, i) => "<tr><td>" + (i + 1) + "</td><td>[" + h.d.c.id + "] " + CL.esc(h.d.c.title) + "</td><td>" + h.score.toFixed(2) + "</td><td>" + CL.esc(h.matched.join(" ")) + "</td><td>" + CL.esc(h.d.c.text) + "</td></tr>").join("") : "<tr><td colspan=\"5\">No matching source passages found.</td></tr>");
+    CL.$("#d3-out").textContent = "查询“" + q + "”切成 " + r.qt.length + " 个词：" + r.qt.join(" / ") + "。" +
+      (r.hits.length ? "\n" + r.total + " 块有得分，返回前 " + r.hits.length + " 块。第 1 名 [" + r.hits[0].d.c.id + "]，得分 " + r.hits[0].score.toFixed(2) + "。" : "\n没有任何块命中，返回 No matching source passages found。" + (/agents/i.test(q) ? "源码不做词干还原，所以 agents 匹配不到 agent。" : ""));
+  }
+  CL.$$("#d3-presets [data-q]").forEach((b) => b.addEventListener("click", () => { CL.$("#d3-q").value = QP[+b.dataset.q]; draw3(); }));
+  CL.$("#d3-q").addEventListener("input", draw3); CL.$("#d3-k").addEventListener("input", draw3);
+  draw3();
+
+  /* ---- 4. 权限矩阵 ---- */
+  const AGENTS = [
+    { id: "host", name: "交互式主持人", tools: ["speak", "search_source", "stage_control", "whiteboard", "verify_claim"] },
+    { id: "rpc", name: "RPC 主持人", tools: ["speak", "search_source", "stage_control", "whiteboard", "verify_claim"] },
+    { id: "spk-src", name: "发言人（有资料）", tools: ["calc", "lookup_source"] },
+    { id: "spk", name: "发言人（无资料）", tools: ["calc"] },
+    { id: "util", name: "后台子智能体", tools: [] },
+  ];
+  const TOOLS = ["speak", "search_source", "stage_control", "whiteboard", "verify_claim", "calc", "lookup_source", "read", "bash", "write"];
+  const HOSTT = TOOLS.slice(0, 5);
+  function reason(a, t) {
+    const allowed = a.tools.includes(t);
+    if (a.id === "util") return [false, "buildUtilityPiArgs() 写死 --no-tools --no-extensions。这个进程一个工具都没有，只能向 stdout 输出 JSON。"];
+    if (a.id === "host" || a.id === "rpc") {
+      const flag = a.id === "rpc" ? "run-course.ts / run-studio.ts 用同一份 5 工具白名单，另加 --mode rpc --no-session" : "justfile 的 exec pi 带 --extension extensions/agora/index.ts --tools speak,search_source,stage_control,whiteboard,verify_claim";
+      if (allowed) return [true, t + " 由 index.ts 用 pi.registerTool 注册，且列在 --tools 白名单里。" + flag + "。"];
+      if (t === "calc" || t === "lookup_source") return [false, "主持人没有加载 speaker-tools.ts，--tools 白名单里也没有 " + t + "。主持人查资料用 search_source。"];
+      return [false, "Pi 内置编程工具 " + t + " 不在 --tools 白名单里，不启用。--no-skills --no-prompt-templates --no-mcp 还移除了 skills、模板和 MCP。"];
+    }
+    // 发言人
+    if (HOSTT.includes(t)) return [false, "发言人进程用 --no-extensions，只加载 speaker-tools.ts，不加载注册 " + t + " 的 index.ts。" + (t === "speak" ? "这就是递归防护：发言人无法派生嵌套子智能体。" : "")];
+    if (t === "calc") return [true, "buildSpeakerPiArgs() 总是写 --tools calc[,lookup_source]。calc 是零 eval 的递归下降求值器。"];
+    if (t === "lookup_source") return allowed
+      ? [true, "sourceIndexPath 存在：--tools calc,lookup_source，run.ts 把 AGORA_SOURCE_INDEX 写进子进程环境。lookup_source 只读这个索引文件，没有路径参数。"]
+      : [false, "没有 sourceIndexPath：buildSpeakerPiArgs() 只写 --tools calc，也不设 AGORA_SOURCE_INDEX。资料索引只在 /learn 加载资料时生成。"];
+    return [false, "Pi 内置编程工具 " + t + " 不在 --tools 白名单里，不启用。"];
+  }
+  let selA = 3, selT = 0;
+  function draw4() {
+    let h = "<tr><th></th>" + TOOLS.map((t) => "<th>" + t + "</th>").join("") + "<th>数</th></tr>";
+    AGENTS.forEach((a, i) => {
+      h += "<tr><td class=\"rh\">" + a.name + "</td>" + TOOLS.map((t, j) => { const ok = reason(a, t)[0]; return "<td class=\"" + (ok ? "a" : "d") + (i === selA && j === selT ? " sel" : "") + "\" data-a=\"" + i + "\" data-t=\"" + j + "\">" + (ok ? "✓" : "✗") + "</td>"; }).join("") + "<td>" + a.tools.length + "</td></tr>";
+    });
+    CL.$("#d4-mx").innerHTML = h;
+    CL.$$("#d4-mx td[data-a]").forEach((td) => td.addEventListener("click", () => { selA = +td.dataset.a; selT = +td.dataset.t; draw4(); }));
+    const a = AGENTS[selA], t = TOOLS[selT], [ok, why] = reason(a, t);
+    const total = AGENTS.reduce((s, x) => s + TOOLS.filter((tt) => reason(x, tt)[0]).length, 0);
+    CL.$("#d4-out").textContent = a.name + " 调用 " + t + "：" + (ok ? "允许" : "拒绝") + "。\n原因：" + why + "\n整张矩阵 " + AGENTS.length * TOOLS.length + " 格，允许 " + total + " 格。工具数依次为 5、5、2、1、0。";
+  }
+  draw4();
+});
+</script>
+</body>
+</html>

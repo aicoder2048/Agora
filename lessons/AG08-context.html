@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上下文：四个物理槽位与上下文物化 · AG08</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .cmdline { font-family: var(--mono); font-size: 12.5px; background: var(--code-bg, var(--surface-2)); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-word; color: var(--ink); margin: 8px 0; max-height: 380px; overflow: auto; }
+  .cmdline .tag { color: var(--brand); font-weight: 700; }
+  .cmdline .news { color: var(--accent); font-weight: 700; }
+  .ctrl-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-3); }
+  .ctrl-row select { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .roles { list-style: none; padding: 0; margin: 8px 0; font-size: 13px; }
+  .roles li { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 5px 0; background: var(--surface); }
+  .roles li b { font-family: var(--mono); font-size: 12px; margin-right: 6px; }
+  .roles li.wrong { border-color: #d64541; }
+  .roles li .why { display: block; font-size: 12px; color: #d64541; margin-top: 2px; }
+  .chunks { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  .chunks span { font-family: var(--mono); font-size: 11.5px; border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; background: var(--surface); color: var(--ink); }
+  .chunks span.in { border-color: var(--brand); }
+  .chunks span.cut { border-color: var(--accent); border-style: dashed; }
+  .chunks span.out { opacity: .35; text-decoration: line-through; }
+  .sort-item { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); padding: 6px 0; font-size: 13.5px; }
+  .sort-item .btn { padding: 2px 8px; font-size: 12.5px; font-family: var(--mono); }
+  .sort-item .fb { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-3); }
+  .sort-item.ok .fb { color: var(--good, #2e9d5b); }
+  .sort-item.bad .fb { color: #d64541; }
+  .tree text { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">没有 context 角色：四个物理槽位</a></li>
+    <li><a href="#s2">有状态主持人与无状态子进程</a></li>
+    <li><a href="#s3">上下文物化：六个构造器</a></li>
+    <li><a href="#s4">动手看：一条 user 消息怎么长大</a></li>
+    <li><a href="#s5">为什么用第三人称记录</a></li>
+    <li><a href="#s6">上下文窗口治理</a></li>
+    <li><a href="#s7">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG08 · 技术篇：智能体四大基石</div>
+  <h1>上下文：四个物理槽位与上下文物化</h1>
+  <p>模型协议里没有一个叫 context 的消息角色。Agora 的上下文工程只做一件事：把每一类信息放进 system、user、assistant、tool 四个槽位中合适的一个。这一课看它怎么放，以及为什么这样放。</p>
+  <div class="meta"><span>原文：白皮书 §2.3 · 专文 §3、§5</span><span>阅读约 20 分钟</span><span>含 3 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>说出四个<a class="term" href="glossary.html#message-slot">物理消息槽位</a>在 Agora 里各放什么，并给每一类内容选对槽位。</li>
+    <li>解释有状态主持人和无状态子进程的区别，以及<a class="term" href="glossary.html#session-restore">会话分支恢复</a>只属于主持人的原因。</li>
+    <li>按 buildDebaterMessage 的格式，写出一条<a class="term" href="glossary.html#context-materialization">上下文物化</a>后的 user 消息结构。</li>
+    <li>说明为什么多方对话用<a class="term" href="glossary.html#third-person-transcript">第三人称公开记录</a>，不用共享 session。</li>
+    <li>列出窗口治理的五条措施，并区分已实现的措施和后续演进项。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>没有 context 角色：四个物理槽位</h2>
+  <p>先说结论：上下文工程编排的所有信息，最后都要落进四个槽位之一。Agora 按三个维度决定落点：稳定性、信任级别、会话形态。</p>
+  <blockquote class="src">底层 LLM 协议只有 system、user、assistant、tool 四种物理消息角色，并不存在独立的 context 角色。<cite>白皮书 §2.3</cite></blockquote>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>物理槽位</th><th>Agora 放什么</th><th>工程作用</th></tr>
+    <tr><td><code>system</code></td><td>仓库级精简契约 <code>AGENTS.md</code>（Pi 自动注入）+ 稳定的人设和格式规则</td><td>最高指令权重；跨轮稳定，命中 Prompt Cache</td></tr>
+    <tr><td><code>user</code></td><td>无状态子进程经 <code>stdin</code> 物化的动态上下文（公开记录、轮次与阶段、听众画像、跨集摘要、[S1]..[Sn] 资料、突发新闻）+ 当轮问题</td><td>承载会变、可能含不可信文本的外部事件；不击穿 system 缓存，也不越权</td></tr>
+    <tr><td><code>assistant</code></td><td>只放<b>当前智能体自己</b>在有状态会话里的过往回复和工具调用，例如主持人的开场、追问、总结</td><td>视角归属清晰；绝不把别人的发言伪造成当前发言人的 assistant 历史</td></tr>
+    <tr><td><code>tool</code></td><td>工具返回：speak 的 [角色名] 原文 + [流程提示]、search_source / lookup_source 的片段、calc 的计算值、verify_claim 的核查结果、whiteboard 的回执</td><td>低权威的外部观测通道；按需拉取局部事实，驱动主持人下一步</td></tr>
+  </table></div>
+  <div class="callout rule"><span class="ttl">本课核心句</span>稳定且可信的放 system；会变或不可信的放 user；自己说过的放 assistant；工具观测放 tool。</div>
+  <p>下面的分拣练习用 Agora 里的真实内容。给每一条选一个槽位，看你的判断和白皮书是否一致。</p>
+
+  <div class="chart-card" id="demo3">
+    <div class="chart-head">
+      <div class="chart-title">分拣练习：这条内容该进哪个槽位</div>
+      <button class="btn" id="d3-reset">重来</button>
+      <button class="btn" id="d3-all">显示全部答案</button>
+    </div>
+    <div class="demo" id="d3-list"></div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d3-out"></div></div>
+    <div class="chart-foot">从发言人子进程的视角判断。只有主持人有 assistant 历史，因为只有它是有状态会话。<br><span class="data-note">答案依据白皮书 §2.3 的槽位表和 §2.2、ADR-0001 的规则。私密目标在 ADR-0001 之后放 system 槽位，详见 <a href="AG11-adr-0001.html">AG11</a>。</span></div>
+  </div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>有状态主持人与无状态子进程</h2>
+  <p>Agora 的主 Agent 和子 Agent 用两种完全不同的上下文模式。主持人持有会话；发言人和 8 类后台子智能体不持有任何会话。</p>
+  <div class="vs">
+    <div><h4>有状态主持人（Stateful Host）</h4>
+      <p>持有完整的 Pi 会话历史：system + 自己的 assistant 发言 + tool 调用与结果。</p>
+      <p>重载或用 <code>/tree</code> 切换分支时，<code>index.ts</code> 的 <code>restore(ctx)</code> 重放 <code>ctx.sessionManager.getBranch()</code>，重建状态机和进度条。</p>
+      <p>前缀按回合增量增长，Prompt Cache 命中率高。</p></div>
+    <div><h4>无状态子进程（Stateless Subagent）</h4>
+      <p>每次发言（<code>run.ts</code>）和每次后台评估（<code>utility-runner.ts</code>）都用 <code>pi -p --mode json --no-session</code> 启动全新进程。</p>
+      <p>没有跨轮 <code>messages[]</code>。TypeScript 编排层在发包前做一次上下文物化，经 <code>proc.stdin.end(message)</code> 一次性写进 user 槽位。</p>
+      <p>给定状态机快照，子进程看到的输入完全确定，可以直接做单元测试。</p></div>
+  </div>
+  <blockquote class="src">由于发言人与 8 类后台子智能体均以 --no-session 无状态运行（不保存多轮 messages[]），Agora 在每次调用前通过 TypeScript 构造器把本属于 Context 层的记忆、状态与事件序列化，连同当轮 User Prompt 一起经 proc.stdin.end(message) 注入物理层的 user 槽位。<cite>白皮书 §2.3 A</cite></blockquote>
+  <div class="callout note"><span class="ttl">补充：可测试性从哪里来</span>专文把“100% 确定性与可测试性”列为无状态物化的第三个好处。原因很直接：构造器是纯函数。测试只要喂一个状态快照，再断言输出字符串，例如 <code>tests/debate.test.ts</code>、<code>tests/learn.test.ts</code>、<code>tests/speaker-context.test.ts</code>。</div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>上下文物化：六个构造器</h2>
+  <p>每种格式有一个构造器。它们输出的结构相同，内容按格式不同。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>格式</th><th>构造器</th><th>物化进 user 槽位的内容</th></tr>
+    <tr><td>debate</td><td><code>buildDebaterMessage</code>（debate.ts）</td><td>辩题、主持人与全部辩手名单、第 round/rounds 轮（含末轮提示）、第三人称公开记录 + 当前问题</td></tr>
+    <tr><td>podcast</td><td><code>buildGuestMessage</code>（podcast.ts）</td><td>主题、主持人与嘉宾、第 turn/turns 问、完整历史问答 + 当前问题</td></tr>
+    <tr><td>boardroom</td><td><code>buildBoardroomMessage</code>（formats.ts）</td><td>议题、主席与高管、第 round/rounds 议程与阶段标签、完整记录 + 当前追问</td></tr>
+    <tr><td>pitch</td><td><code>buildPitchMessage</code>（formats.ts）</td><td>项目、创始人与投资人、角色感知阶段（路演 / 问答第 Q 轮 / 最终表决）、完整记录 + 当前问题</td></tr>
+    <tr><td>learn</td><td><code>buildLearnGuestMessage</code>（learn.ts）</td><td>主题、听众画像、第 turn/turns 轮与阶段目标、跨集摘要、[S1]..[Sn] 资料及引用约束、完整问答 + 当前问题</td></tr>
+    <tr><td>salon</td><td><code>buildSalonMessage</code>（formats.ts）</td><td>主题、嘉宾名单、第 round/rounds 轮与阶段（多元视角 / 思想碰撞 / 融会贯通）、协作提示、完整记录 + 当前问题</td></tr>
+    <tr><td>8 类后台</td><td><code>buildJudgePrompt</code> 等 8 个</td><td>按任务物化目标、退出条件、白板摘要、资料与文字稿，并附严格 JSON Schema；全部设 5 分钟超时</td></tr>
+  </table></div>
+  <p>发言人最终收到的输入分两路。user 消息由构造器生成，再经 <code>composeSpeakerMessage()</code> 插入突发新闻。system 的附加部分由 <code>buildSpeakerSystemAppend()</code> 合并成一个字符串。</p>
+  <div class="diagram">
+    <svg class="tree" viewBox="0 0 860 330" role="img" aria-label="发言人输入的两路结构">
+      <rect class="box" x="10" y="10" width="410" height="310" rx="10"/>
+      <text x="24" y="36" style="font-weight:700">user 槽位（stdin，每轮重建）</text>
+      <rect class="box" x="28" y="52" width="374" height="32" rx="6"/><text x="40" y="73">&lt;session_state&gt; 主题、名单、轮次、阶段</text>
+      <rect class="box dim" x="28" y="92" width="374" height="32" rx="6" stroke-dasharray="5 4"/><text x="40" y="113">&lt;prior_context&gt; 跨集摘要（learn 可选）</text>
+      <rect class="box dim" x="28" y="132" width="374" height="32" rx="6" stroke-dasharray="5 4"/><text x="40" y="153">&lt;sources&gt; [S1]..[Sn] 资料（learn 可选）</text>
+      <rect class="box" x="28" y="172" width="374" height="32" rx="6"/><text x="40" y="193">&lt;transcript&gt; 第三人称公开记录（不可信）</text>
+      <rect class="box dim" x="28" y="212" width="374" height="32" rx="6" stroke-dasharray="5 4"/><text x="40" y="233">&lt;breaking_news&gt; 突发新闻（可选）</text>
+      <rect class="box hl" x="28" y="252" width="374" height="32" rx="6"/><text x="40" y="273">&lt;current_question&gt; 当轮问题，始终在最后</text>
+      <text class="sm" x="40" y="306">构造器 + composeSpeakerMessage()</text>
+      <rect class="box" x="440" y="10" width="410" height="310" rx="10"/>
+      <text x="454" y="36" style="font-weight:700">system 槽位（整场恒定）</text>
+      <rect class="box" x="458" y="52" width="374" height="32" rx="6"/><text x="470" y="73">--system-prompt 角色人设 prompts/&lt;id&gt;.md</text>
+      <text class="sm" x="470" y="108">--append-system-prompt（合并为一个字符串）：</text>
+      <rect class="box dim" x="458" y="118" width="374" height="32" rx="6" stroke-dasharray="5 4"/><text x="470" y="139">格式嘉宾叠层 prompts/&lt;format&gt;-guest.md</text>
+      <rect class="box" x="458" y="158" width="374" height="32" rx="6"/><text x="470" y="179">SPEAKER_TRUST_BOUNDARY_PROMPT</text>
+      <rect class="box dim" x="458" y="198" width="374" height="32" rx="6" stroke-dasharray="5 4"/><text x="470" y="219">&lt;private_objective&gt; 仅该角色可见</text>
+      <text class="sm" x="470" y="262">另有 Pi 自动注入的 AGENTS.md</text>
+      <text class="sm" x="470" y="306">buildSpeakerPiArgs() + buildSpeakerSystemAppend()</text>
+    </svg>
+    <figcaption>示意图（课程重绘）：发言人子进程的两路输入。虚线框是可选部分。结构出自白皮书 §2.3 A 的结构树和 run.ts。</figcaption>
+  </div>
+  <p>两路的分工和第 1 节的原则一一对应。整场不变的人设、信任边界和私密目标进 system。每轮都变、来自他人的内容进 user。</p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>动手看：一条 user 消息怎么长大</h2>
+  <p>下面的播放器按 <code>buildDebaterMessage</code> 和 <code>composeSpeakerMessage</code> 的真实格式拼消息。场景是一场 3 人 3 轮辩论。选“当前发言”，看 Dario Amodei 这次会收到什么。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">上下文物化播放器：第 k 次发言收到的 user 消息</div>
+    </div>
+    <div class="demo">
+      <div class="ctrl-row">
+        <label>当前发言 <select id="d1-turn"></select></label>
+        <label class="ctrl">假设每次发言 = <b id="d1-lv">900</b> 字符 <input id="d1-len" type="range" min="300" max="2000" step="100" value="900"></label>
+        <label><input type="checkbox" id="d1-news"> 注入突发新闻（/event）</label>
+        <label><input type="checkbox" id="d1-wrong"> 错误做法：共享 session</label>
+      </div>
+      <div class="cmdline" id="d1-msg"></div>
+      <ul class="roles" id="d1-roles" hidden></ul>
+      <svg id="d1-chart" viewBox="0 0 760 210" style="width:100%;height:auto" role="img" aria-label="消息长度随发言次数增长"></svg>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">从第 1 次发言拖到第 9 次，看 &lt;transcript&gt; 怎么变长。打开“注入突发新闻”，&lt;breaking_news&gt; 插在 &lt;current_question&gt; 之前。打开“错误做法”，看共享 session 把同一段历史伪造成 user / assistant 交替时的问题。<br><span class="data-note">简化模型：辩题、发言文字和突发新闻是演示用例子；发言在消息里用占位符显示，字符数按滑块的假设长度计。每轮发言顺序按轮换演示（主持人实际可自选顺序）。消息格式出自 debate.ts 的 buildDebaterMessage 和 run.ts 的 composeSpeakerMessage。折线外推到 20 轮。</span></div>
+  </div>
+  <div class="callout warn"><span class="ttl">尚未实现</span>输入随发言次数线性增长。原文把“20+ 轮节目引入早期轮次<a class="term" href="glossary.html#rolling-summary">滚动摘要</a>”列为后续演进项。现在的 Agora 每次都物化完整记录。</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>为什么用第三人称记录</h2>
+  <p>结论：多方对话里，别人的发言对当前发言人是外部事件，不是它自己的回复。所以 Agora 把它们写成第三人称记录放进 user，不伪造成 assistant 历史。</p>
+  <blockquote class="src">在 6 人辩论中，其他人的发言对当前发言人而言是外部世界事件，而非其自身的 assistant 回复。无状态第三人称物化既避免了伪造双人 user / assistant 交替导致的角色错乱，也杜绝了主持人思考链、工具报错和他人私密目标的噪声污染。<cite>白皮书 §2.3 A</cite></blockquote>
+  <div class="vs">
+    <div class="bad"><h4>共享多轮 session（否决）</h4><p>要把 6 个人的话塞进两方交替的协议，只能把某些人标成 assistant。模型会把对手立场当成“我刚才说过的话”。主持人的思考链、失败重试和工具报错也会混进来。</p></div>
+    <div class="good"><h4>无状态第三人称物化（采用）</h4><p>每次发言都是新进程。所有人的话都以 [主持人 → 姓名] 问题 / [姓名] 发言 的形式放进 &lt;transcript&gt;。发言人看不到主持人的内部过程，也看不到别人的私密目标。</p></div>
+  </div>
+  <p>专文把好处归纳为三条：避免多方角色错乱；零噪声、零状态泄漏；输入完全确定、可测试。ADR-0001 的备选方案 C（把 transcript 拆成多轮 user/assistant 历史）也因为同一个理由遭到否决，见 <a href="AG11-adr-0001.html">AG11</a>。</p>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>上下文窗口治理</h2>
+  <p>白皮书列了五条窗口治理措施。前四条已经实现，第五条里有一项是后续演进。</p>
+  <ol class="steps">
+    <li><b>隐式仓库上下文精简化。</b>即使传了 <code>--no-extensions --no-skills --no-prompt-templates --no-mcp</code>，Pi 仍会加载根目录 <code>AGENTS.md</code>。保持它精简，三类 Agent 的固定前缀都变小。</li>
+    <li><b>有状态主持人与分支恢复。</b>主持人保留完整历史，<code>restore(ctx)</code> 在恢复或切换分支时重建状态。</li>
+    <li><b>资料字符预算与 BM25 按需检索。</b><code>loadSources()</code> 强制单块 ≤3,000、总计 ≤24,000 字符。主持人用 <code>search_source</code>、发言人用 <code>lookup_source</code> 按需拉取片段进 tool 槽位。</li>
+    <li><b>共享白板与跨集摘要压缩。</b>白板条目 W1..Wn 和 <code>AGORA_PRIOR_CONTEXT</code> 把长对话压成高信噪比的锚点。</li>
+    <li><b>防注入与架构演进。</b>已完成：私密目标迁入 system；六种格式改用 XML 边界。后续演进：20+ 轮节目的早期轮次滚动摘要。</li>
+  </ol>
+  <p>第 3 条的预算怎么起作用？下面用一组演示资料跑 <code>sources.ts</code> 的切块和配额规则。</p>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">资料预算：哪些 [S#] 能进上下文</div>
+      <label class="ctrl">单块上限 = <b id="d2-cv">3000</b> <input id="d2-chunk" type="range" min="1000" max="3000" step="250" value="3000"></label>
+      <label class="ctrl">总量上限 = <b id="d2-tv">24000</b> <input id="d2-total" type="range" min="6000" max="36000" step="2000" value="24000"></label>
+      <label class="ctrl">学习轮数 = <b id="d2-rv">8</b> <input id="d2-rounds" type="range" min="1" max="12" value="8"></label>
+    </div>
+    <div class="demo">
+      <div class="legend"><span><i style="background:var(--brand)"></i>入选</span><span><i style="background:var(--accent)"></i>按剩余预算截断</span><span><i style="background:var(--line)"></i>超出总量，丢弃</span></div>
+      <div id="d2-docs"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">先保持默认值（3,000 / 24,000），看最后一份资料在哪里截断。再把总量上限拖到 36,000，所有资料都能进来，但每轮输入也跟着变大。<br><span class="data-note">简化模型：三份演示资料的段落长度是虚构的。切块按 chunkText：段落合并到不超过单块上限；超长段落按句子切，这里按等长近似。配额按 loadSources：按顺序累加，超出时最后一块用剩余预算截断，其余丢弃。learn 模式每轮 user 消息都带完整的 &lt;sources&gt; 块；lookup_source 默认取 top 3（topK 可 1–8），从同一批 [S#] 中挑选。</span></div>
+  </div>
+  <div class="callout note"><span class="ttl">补充：预算和检索各管什么</span>读源码可以看到分工。预算决定<b>最多</b>有多少资料进入每轮的 &lt;sources&gt;，防止一份 300 页的 PDF 整本常驻。BM25 索引建在同一批 [S#] 上。主持人和发言人用它按问题取出得分最高的几块，放进 tool 槽位。这样引用更准。</div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="lesson-sec" id="s7">
+  <h2><span class="num">07</span>自测与速记</h2>
+  <div class="quiz" data-answer="2">
+    <div class="q">辩论中，Dario Amodei 发言时，Jensen Huang 上一轮的发言放在哪个槽位？</div>
+    <div class="opts"><button>system，因为它很重要</button><button>assistant，因为它是模型生成的</button><button>user 里的 &lt;transcript&gt;，以第三人称记录</button><button>tool，因为它是 speak 返回的</button></div>
+    <div class="explain">对 Dario 的子进程来说，Jensen 的话是外部事件。构造器把它写成 [Jensen Huang] 发言，放进 user 槽位的 &lt;transcript&gt;。speak 的返回值是给<b>主持人</b>的 tool 结果，不是给 Dario 的。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q">composeSpeakerMessage() 把 &lt;breaking_news&gt; 插在哪里？</div>
+    <div class="opts"><button>&lt;current_question&gt; 之前，让当轮问题留在消息末尾</button><button>消息最前面</button><button>&lt;current_question&gt; 之后</button><button>system 槽位</button></div>
+    <div class="explain">函数找到最后一个 &lt;current_question&gt;，把新闻块插在它前面。当轮问题因此始终是 user 消息的最后一段。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">下面哪一项是“后续演进项”，现在还没实现？</div>
+    <div class="opts"><button>资料单块 ≤3,000、总计 ≤24,000 字符</button><button>私密目标迁入 system 槽位</button><button>六种格式的 XML 边界标签</button><button>20+ 轮节目的早期轮次滚动摘要</button></div>
+    <div class="explain">白皮书 §2.3 B 第 5 条：前两项已完成，滚动摘要是后续演进。现在无状态子进程的输入随轮次线性增长。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q">为什么只有主持人需要 restore(ctx)？</div>
+    <div class="opts"><button>因为只有主持人能调用工具</button><button>因为只有主持人持有 Pi 会话；发言人每次都是 --no-session 的新进程</button><button>因为发言人的状态存在 AGENTS.md 里</button><button>因为 restore 只能恢复 assistant 消息</button></div>
+    <div class="explain">发言人和后台子智能体没有会话可恢复。它们的上下文每次都由构造器从状态机现算出来。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>四个槽位</td><td>system、user、assistant、tool；没有 context 角色</td></tr>
+    <tr><td>放置原则</td><td>稳定可信进 system；会变或不可信进 user；自己的话进 assistant；观测进 tool</td></tr>
+    <tr><td>两种模式</td><td>主持人有状态（restore 分支恢复）；子进程无状态（--no-session + 上下文物化）</td></tr>
+    <tr><td>物化</td><td>构造器把状态序列化，经 stdin 写进 user；突发新闻插在当轮问题之前</td></tr>
+    <tr><td>第三人称</td><td>他人发言是外部事件，不伪造成 assistant 历史</td></tr>
+    <tr><td>窗口治理</td><td>精简 AGENTS.md、分支恢复、3,000 / 24,000 预算 + BM25、白板与跨集摘要、XML 边界；滚动摘要待实现</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG09-tools.html"><small>下一课 · AG09</small>工具：5 / 2 / 0 权限矩阵</a>
+    <a href="AG07-prompts.html"><small>上一课 · AG07</small>提示词：系统提示词分层</a>
+    <a href="AG10-prompt-vs-context.html"><small>AG10</small>提示词工程与上下文工程的边界</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG08-context.html"></nav>
+<p class="disclaimer">原文：《Agora：多智能体 Pi 演播室架构与工程白皮书》§2.3（v2.0）、《Prompt Engineering 与 Context Engineering 的工程边界》§3、§5，以及 extensions/agora/debate.ts、run.ts、sources.ts、index.ts。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 1. 上下文物化播放器（格式出自 debate.ts buildDebaterMessage 与 run.ts composeSpeakerMessage） ---- */
+  const TOPIC = "Should frontier AI labs be required to open-weight safety evals?";
+  const HOST = "Andrew Ross Sorkin";
+  const CAST = ["Jensen Huang", "Dario Amodei", "Demis Hassabis"];
+  const ROUNDS = 3;
+  const QUESTIONS = [
+    "What is your opening position?",
+    "Respond directly to the strongest point you just heard.",
+    "Give your final verdict in one minute.",
+  ];
+  const NEWS = "[突发进展]\n- **New export rule draft leaked**：A draft rule would restrict publishing eval weights above a compute threshold.";
+  // 第 r 轮的发言顺序：轮换首位（演示假设）
+  function order(r) { const k = (r - 1) % CAST.length; return CAST.slice(k).concat(CAST.slice(0, k)); }
+  const TURNS = [];
+  for (let r = 1; r <= ROUNDS; r++) order(r).forEach((name) => TURNS.push({ r, name }));
+  const sel = CL.$("#d1-turn");
+  sel.innerHTML = TURNS.map((t, i) => "<option value=\"" + i + "\">第 " + (i + 1) + " 次 · 第 " + t.r + " 轮 · " + t.name + "</option>").join("");
+  sel.value = "4";
+
+  function placeholder(t) { return "<" + t.name + " 第 " + t.r + " 轮发言，约 L 字符，此处省略>"; }
+  function build(i, L, news, roundsTotal) {
+    const t = TURNS[i] || { r: Math.floor(i / CAST.length) + 1, name: CAST[i % CAST.length] };
+    const R = roundsTotal || ROUNDS;
+    const prev = [];
+    for (let j = 0; j < i; j++) {
+      const p = TURNS[j] || { r: Math.floor(j / CAST.length) + 1, name: CAST[j % CAST.length] };
+      prev.push({ p, q: QUESTIONS[Math.min(p.r, QUESTIONS.length) - 1] });
+    }
+    const history = prev.map(({ p, q }) => "[主持人 → " + p.name + "] " + q + "\n\n[" + p.name + "] " + placeholder(p)).join("\n\n");
+    const state = ["辩题：" + TOPIC, "主持人：" + HOST + "。辩手：" + CAST.join("、") + "。", "进度：第 " + t.r + " 轮，共 " + R + " 轮" + (t.r === R ? "。这是你最后一次发言" : "")].join("\n\n");
+    const transcript = history ? "此前的辩论记录：\n\n" + history : "辩论刚刚开始，还没有人发言。";
+    const q = QUESTIONS[Math.min(t.r, QUESTIONS.length) - 1];
+    let msg = ["<session_state>\n" + state + "\n</session_state>", "<transcript>\n" + transcript + "\n</transcript>", "<current_question>\n现在轮到你（" + t.name + "）：\n\n[主持人] " + q + "\n</current_question>"].join("\n\n");
+    if (news) {
+      const idx = msg.lastIndexOf("<current_question>");
+      msg = msg.slice(0, idx).trimEnd() + "\n\n<breaking_news>\n" + NEWS + "\n</breaking_news>\n\n" + msg.slice(idx);
+    }
+    // 字符数：占位符换成假设长度 L
+    const phLen = prev.reduce((s, { p }) => s + placeholder(p).length, 0);
+    const chars = msg.length - phLen + prev.length * L;
+    const transcriptChars = transcript.length - phLen + prev.length * L;
+    return { t, msg, chars, transcriptChars, prevCount: prev.length };
+  }
+  function highlight(s) {
+    return CL.esc(s).replace(/&lt;(\/?)(session_state|transcript|current_question)&gt;/g, "<span class=\"tag\">&lt;$1$2&gt;</span>")
+      .replace(/&lt;(\/?)breaking_news&gt;/g, "<span class=\"news\">&lt;$1breaking_news&gt;</span>");
+  }
+  function drawChart(curI, L, news) {
+    const svg = CL.$("#d1-chart"), N = 60; // 20 轮 × 3 人
+    const pts = []; for (let i = 0; i < N; i++) pts.push(build(i, L, news, 20).chars);
+    const W = 760, H = 210, x0 = 54, y0 = 180, w = 680, h = 150, maxY = Math.max(...pts) * 1.08;
+    const X = (i) => x0 + (i / (N - 1)) * w, Y = (v) => y0 - (v / maxY) * h;
+    let g = "<line class=\"edge\" x1=\"" + x0 + "\" y1=\"" + y0 + "\" x2=\"" + (x0 + w) + "\" y2=\"" + y0 + "\"/><line class=\"edge\" x1=\"" + x0 + "\" y1=\"" + (y0 - h) + "\" x2=\"" + x0 + "\" y2=\"" + y0 + "\"/>";
+    g += "<rect x=\"" + x0 + "\" y=\"" + (y0 - h) + "\" width=\"" + (X(8) - x0) + "\" height=\"" + h + "\" style=\"fill:var(--brand);opacity:.08\"/>";
+    g += "<polyline points=\"" + pts.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" ") + "\" style=\"fill:none;stroke:var(--brand);stroke-width:2\"/>";
+    g += "<circle cx=\"" + X(curI) + "\" cy=\"" + Y(pts[curI]) + "\" r=\"5\" style=\"fill:var(--accent)\"/>";
+    [0, Math.round(maxY / 2), Math.round(maxY)].forEach((v) => { g += "<text class=\"sm\" x=\"" + (x0 - 6) + "\" y=\"" + (Y(v) + 4) + "\" text-anchor=\"end\">" + (v >= 1000 ? CL.fmt(v / 1000, 0) + "k" : v) + "</text>"; });
+    [1, 10, 20, 30, 40, 50, 60].forEach((k) => { g += "<text class=\"sm\" x=\"" + X(k - 1) + "\" y=\"" + (y0 + 16) + "\" text-anchor=\"middle\">" + k + "</text>"; });
+    g += "<text class=\"sm\" x=\"" + (x0 + 6) + "\" y=\"" + (y0 - h + 14) + "\">本场 3 轮（9 次发言）</text>";
+    g += "<text class=\"sm\" x=\"" + (x0 + w) + "\" y=\"" + (y0 + 30) + "\" text-anchor=\"end\">第几次发言（外推到 20 轮 × 3 人）</text>";
+    g += "<text class=\"sm\" x=\"" + (x0 + w) + "\" y=\"" + (y0 - h + 14) + "\" text-anchor=\"end\">user 消息字符数</text>";
+    svg.innerHTML = g;
+    return pts;
+  }
+  function draw1() {
+    const i = +sel.value, L = +CL.$("#d1-len").value, news = CL.$("#d1-news").checked, wrong = CL.$("#d1-wrong").checked;
+    CL.$("#d1-lv").textContent = L;
+    const res = build(i, L, news);
+    CL.$("#d1-msg").innerHTML = highlight(res.msg);
+    const roles = CL.$("#d1-roles");
+    roles.hidden = !wrong;
+    if (wrong) {
+      // 错误做法：以当前发言人的共享 session 视角，把历史压成 user/assistant 交替
+      const items = [];
+      for (let j = 0; j < i; j++) {
+        const p = TURNS[j];
+        items.push(["user", "[主持人] " + QUESTIONS[p.r - 1], ""]);
+        const mine = p.name === res.t.name;
+        items.push(["assistant", "[" + p.name + "] 第 " + p.r + " 轮发言", mine ? "" : "这是 " + p.name + " 的话，却标成了 " + res.t.name + " 自己的 assistant 回复"]);
+      }
+      items.push(["user", "[主持人] " + QUESTIONS[res.t.r - 1], ""]);
+      roles.innerHTML = "<li><b>system</b>" + CL.esc(res.t.name) + " 的人设</li>" + items.map(([role, text, why]) => "<li class=\"" + (why ? "wrong" : "") + "\"><b>" + role + "</b>" + CL.esc(text) + (why ? "<span class=\"why\">✗ " + CL.esc(why) + "</span>" : "") + "</li>").join("");
+    }
+    const pts = drawChart(i, L, news);
+    const fakes = wrong ? TURNS.slice(0, i).filter((p) => p.name !== res.t.name).length : 0;
+    CL.$("#d1-out").textContent =
+      "第 " + (i + 1) + " 次发言（第 " + res.t.r + " 轮，" + res.t.name + "）：user 消息约 " + CL.fmt(res.chars, 0) + " 字符，其中 <transcript> 约 " + CL.fmt(res.transcriptChars, 0) + " 字符（" + CL.fmt((100 * res.transcriptChars) / res.chars, 0) + "%），包含此前 " + res.prevCount + " 次发言。\n" +
+      "每多一次发言，后面每条消息都多约 " + CL.fmt(pts[1] - pts[0], 0) + " 字符：增长是线性的。外推到 20 轮的最后一次发言，约 " + CL.fmt(pts[59], 0) + " 字符。滚动摘要是后续演进项，尚未实现。" +
+      (news ? "\n已注入突发新闻：<breaking_news> 位于 <current_question> 之前，当轮问题仍在末尾。" : "") +
+      (wrong ? "\n错误做法：共享 session 里有 " + fakes + " 条别人的发言被标成 " + res.t.name + " 的 assistant 历史，模型会把对手立场当成自己说过的话。" : "");
+  }
+  ["#d1-turn", "#d1-len", "#d1-news", "#d1-wrong"].forEach((id) => { CL.$(id).addEventListener("input", draw1); CL.$(id).addEventListener("change", draw1); });
+  draw1();
+
+  /* ---- 2. 资料预算（规则出自 sources.ts chunkText / loadSources） ---- */
+  const DOCS = [
+    { name: "paper.pdf", paras: [2400, 1800, 4200, 900, 2200, 2800] },
+    { name: "notes.md", paras: [1200, 1500, 700, 2600] },
+    { name: "https://example.com/blog", paras: [3000, 2900, 2100] },
+  ];
+  function chunkLens(paras, limit) {
+    const out = []; let cur = 0;
+    for (const p of paras) {
+      if (p > limit) {
+        if (cur) { out.push(cur); cur = 0; }
+        const n = Math.ceil(p / limit); for (let k = 0; k < n; k++) out.push(Math.round(p / n));
+        continue;
+      }
+      if (!cur) cur = p;
+      else if (cur + 2 + p <= limit) cur += 2 + p;
+      else { out.push(cur); cur = p; }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+  function draw2() {
+    const chunk = +CL.$("#d2-chunk").value, total = +CL.$("#d2-total").value, rounds = +CL.$("#d2-rounds").value;
+    CL.$("#d2-cv").textContent = chunk; CL.$("#d2-tv").textContent = total; CL.$("#d2-rv").textContent = rounds;
+    const limit = Math.min(chunk, total);
+    let used = 0, n = 0, truncated = false, stopped = false, raw = 0, kept = [], dropped = 0;
+    let html = "";
+    for (const d of DOCS) {
+      raw += d.paras.reduce((s, x) => s + x, 0) + 2 * (d.paras.length - 1);
+      const lens = chunkLens(d.paras, limit);
+      html += "<div style=\"font-size:13px;color:var(--ink-3);margin-top:6px\">" + CL.esc(d.name) + "：" + lens.length + " 块</div><div class=\"chunks\">";
+      for (const len of lens) {
+        if (stopped || used >= total) { stopped = true; truncated = true; dropped++; html += "<span class=\"out\">丢弃 " + len + "</span>"; continue; }
+        if (used + len > total) {
+          const rem = total - used; n++; used += rem; kept.push(rem); truncated = true; stopped = true;
+          html += "<span class=\"cut\">[S" + n + "] " + rem + "/" + len + "</span>"; continue;
+        }
+        n++; used += len; kept.push(len);
+        html += "<span class=\"in\">[S" + n + "] " + len + "</span>";
+      }
+      html += "</div>";
+    }
+    CL.$("#d2-docs").innerHTML = html;
+    const avg = kept.reduce((s, x) => s + x, 0) / Math.max(1, kept.length);
+    const top3 = kept.slice().sort((a, b) => b - a).slice(0, 3).reduce((s, x) => s + x, 0);
+    CL.$("#d2-out").textContent =
+      "三份资料原文共约 " + CL.fmt(raw, 0) + " 字符。入选 " + n + " 块，共 " + CL.fmt(used, 0) + " 字符" + (truncated ? "；truncated = true，丢弃 " + dropped + " 块。" : "；全部入选，truncated = false。") + "\n" +
+      "learn 模式 " + rounds + " 轮：每轮 <sources> 约 " + CL.fmt(used, 0) + " 字符，合计约 " + CL.fmt(used * rounds, 0) + " 字符。不设预算、全文常驻时合计约 " + CL.fmt(raw * rounds, 0) + " 字符。\n" +
+      "一次 lookup_source（top 3）最多返回约 " + CL.fmt(top3, 0) + " 字符，平均每块 " + CL.fmt(avg, 0) + " 字符，只取与问题相关的块。";
+  }
+  ["#d2-chunk", "#d2-total", "#d2-rounds"].forEach((id) => CL.$(id).addEventListener("input", draw2));
+  draw2();
+
+  /* ---- 3. 槽位分拣 ---- */
+  const ITEMS = [
+    ["prompts/huang.md 的人设", "system", "整场不变、来自仓库，是身份契约。"],
+    ["SPEAKER_TRUST_BOUNDARY_PROMPT（数据区不可信的声明）", "system", "安全边界声明，整场恒定。"],
+    ["剧本给 Dario 的私密目标 <private_objective>", "system", "ADR-0001 之后：整场恒定的角色行为指令，进 system。"],
+    ["根目录 AGENTS.md", "system", "Pi 自动注入的仓库级精简契约。"],
+    ["Jensen Huang 第 2 轮的发言", "user", "他人发言是外部事件，以第三人称放进 <transcript>。"],
+    ["PDF 里的 [S3] 片段（learn 的 <sources>）", "user", "外部资料，会变且不可信。"],
+    ["/event 注入的突发新闻", "user", "放进 <breaking_news>，插在当轮问题之前。"],
+    ["主持人这一轮的提问", "user", "当轮 User Prompt，放在 <current_question>，位于末尾。"],
+    ["主持人自己的开场白（主持人会话里）", "assistant", "只有当前智能体自己说过的话才进 assistant。"],
+    ["speak 返回的 [角色名] 原文 + [流程提示]", "tool", "主持人调用工具得到的观测。"],
+    ["search_source 返回的 [S#] 片段", "tool", "按需检索的局部事实。"],
+    ["calc 返回的计算值", "tool", "确定性的工具结果。"],
+  ];
+  const SLOTS = ["system", "user", "assistant", "tool"];
+  const picks = {};
+  function draw3() {
+    CL.$("#d3-list").innerHTML = ITEMS.map(([text, ans, why], i) => {
+      const p = picks[i];
+      const cls = p ? (p === ans ? "ok" : "bad") : "";
+      return "<div class=\"sort-item " + cls + "\"><span>" + CL.esc(text) + "</span><span class=\"btn-group\">" +
+        SLOTS.map((s) => "<button class=\"btn" + (p === s ? " on" : "") + "\" data-i=\"" + i + "\" data-s=\"" + s + "\">" + s + "</button>").join("") + "</span>" +
+        (p ? "<span class=\"fb\">" + (p === ans ? "✓ " : "✗ 应进 " + ans + "。") + CL.esc(why) + "</span>" : "") + "</div>";
+    }).join("");
+    CL.$$("#d3-list [data-i]").forEach((b) => b.addEventListener("click", () => { picks[b.dataset.i] = b.dataset.s; draw3(); }));
+    const done = Object.keys(picks).length, right = Object.entries(picks).filter(([i, s]) => ITEMS[i][1] === s).length;
+    const cnt = {}; SLOTS.forEach((s) => (cnt[s] = ITEMS.filter((x) => x[1] === s).length));
+    CL.$("#d3-out").textContent = "已分拣 " + done + " / " + ITEMS.length + " 条，答对 " + right + " 条。" +
+      (done === ITEMS.length ? "\n标准答案分布：system " + cnt.system + " 条、user " + cnt.user + " 条、assistant " + cnt.assistant + " 条、tool " + cnt.tool + " 条。规律：稳定可信进 system，会变或不可信进 user，自己的话进 assistant，工具观测进 tool。" : "");
+  }
+  CL.$("#d3-reset").addEventListener("click", () => { Object.keys(picks).forEach((k) => delete picks[k]); draw3(); });
+  CL.$("#d3-all").addEventListener("click", () => { ITEMS.forEach((x, i) => (picks[i] = x[1])); draw3(); });
+  draw3();
+});
+</script>
+</body>
+</html>

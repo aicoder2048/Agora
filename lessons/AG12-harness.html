@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harness 工程与全课复盘 · AG12</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .ctl-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-3); }
+  .ctl-row select { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+  .cmdline { font-family: var(--mono); font-size: 12.5px; background: var(--code-bg, var(--surface-2)); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; color: var(--ink); margin: 8px 0; }
+  .ptree { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin: 6px 0; }
+  .ptree .pg { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); font-size: 13px; color: var(--ink-3); }
+  .ptree .pg b { display: block; color: var(--ink); font-size: 14px; }
+  .ptree .pg .n { font-size: 22px; font-weight: 700; color: var(--brand); }
+  .ptree .pg code { font-size: 11.5px; word-break: break-all; white-space: normal; }
+  .ptree .pg.off { opacity: .35; }
+  .rounds { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+  .rounds th, .rounds td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; color: var(--ink); }
+  .rounds th { color: var(--ink-3); font-weight: 600; }
+  .rounds tr.cur td { background: color-mix(in srgb, var(--brand) 10%, transparent); }
+  .rounds .stop { color: var(--bad, #d64541); font-weight: 700; }
+  .rounds .go { color: var(--good, #2e9d5b); font-weight: 700; }
+  .rounds .mono { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; }
+  .pipe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 10px; }
+  .pipe .st { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; color: var(--ink-3); background: var(--surface); }
+  .pipe .st b { display: block; color: var(--ink); font-size: 13.5px; margin-bottom: 3px; }
+  .pipe .st.cur { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent); }
+  .pipe .st.skip { opacity: .35; }
+  .pipe .st .f { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
+  @media (max-width: 760px) { .pipe { grid-template-columns: repeat(2, 1fr); } }
+  .mx td a { text-decoration: none; }
+  .mx td.hl { background: color-mix(in srgb, var(--brand) 14%, transparent); }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">什么是 Harness 工程</a></li>
+    <li><a href="#s2">进程隔离与最小权限</a></li>
+    <li><a href="#s3">子进程的一生</a></li>
+    <li><a href="#s4">编排循环与收敛评估</a></li>
+    <li><a href="#s5">自主演播室流水线</a></li>
+    <li><a href="#s6">可观测与可续跑</a></li>
+    <li><a href="#s7">测试体系</a></li>
+    <li><a href="#s8">开放问题</a></li>
+    <li><a href="#s9">全课复盘</a></li>
+    <li><a href="#s10">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG12 · 技术篇：智能体工程</div>
+  <h1>Harness 工程与全课复盘</h1>
+  <p>模型和提示词决定一个智能体“会说什么”。模型之外的那层装置决定它“能不能可靠地跑完一期节目”。这一课逐层拆开 Agora 的这层装置，最后把 12 课串成一张图。</p>
+  <div class="meta"><span>原文：白皮书 §1、§1.3、§2.4、§3、§5、§6</span><span>阅读约 25 分钟</span><span>含 3 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>说出 <a class="term" href="glossary.html#harness-engineering">Harness 工程</a>和提示词工程、上下文工程的分工。</li>
+    <li>按 Agent 类别写出 Agora 的<a class="term" href="glossary.html#process-isolation">进程隔离</a>参数，并估算一期节目会派生多少个子进程。</li>
+    <li>按 <code>shouldStopSession</code> 的分支顺序，判断<a class="term" href="glossary.html#convergence-critic">收敛评估器</a>某一轮会不会让节目收尾。</li>
+    <li>说出<a class="term" href="glossary.html#studio">自主演播室</a>四个阶段的输入和产出文件。</li>
+    <li>用四大基石和三种工程两张表，复述整门课。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>什么是 Harness 工程</h2>
+  <p>先说结论：Harness 是模型之外、让智能体可靠运行的全部装置。在 Agora 里，它包括启动器、进程派生参数和子进程管理。它还包括编排循环、收敛评估、遥测、断点续跑和测试。</p>
+  <div class="callout note"><span class="ttl">补充：这个词是课程的归纳</span>白皮书、专文和 ADR-0001 都没有用“Harness 工程”这个词。白皮书把这些内容分散写在好几节里：端到端执行工作流、工具治理、自主演播室、TUI、测试验证。本课程把它们归成一类，和提示词工程、上下文工程并列，方便你对照着记。</div>
+  <p>三种工程管的是不同的问题。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>工程</th><th>它回答的问题</th><th>Agora 里的典型产物</th><th>本课程</th></tr>
+    <tr><td><a class="term" href="glossary.html#prompt-engineering">提示词工程</a></td><td>智能体是谁？按什么规则做？这一轮做什么？</td><td><code>prompts/*.md</code>、<code>--system-prompt</code> 与 <code>--append-system-prompt</code> 分层</td><td><a href="AG07-prompts.html">AG07</a>、<a href="AG10-prompt-vs-context.html">AG10</a></td></tr>
+    <tr><td><a class="term" href="glossary.html#context-engineering">上下文工程</a></td><td>这一轮推理要看到哪些信息？放进哪个槽位？</td><td>上下文物化构造器、XML 边界、资料预算、白板</td><td><a href="AG08-context.html">AG08</a>、<a href="AG10-prompt-vs-context.html">AG10</a>、<a href="AG11-adr-0001.html">AG11</a></td></tr>
+    <tr><td>Harness 工程（补充）</td><td>谁启动它？它能碰什么？跑多久？什么时候停？出了错怎么办？怎么证明它没坏？</td><td><code>justfile</code>、<code>run.ts</code>、<code>utility-runner.ts</code>、<code>critic.ts</code>、<code>run-studio.ts</code>、<code>tests/</code></td><td><a href="AG01-overview-justfile.html">AG01</a>、<a href="AG09-tools.html">AG09</a>、本课</td></tr>
+  </table></div>
+  <p>白皮书把 Agora 的执行拆成四层。本课按这四层往下走，再加上可观测性和测试。</p>
+  <ol class="steps">
+    <li><b>CLI 启动层</b>：<code>justfile</code> 校验变量、解析主持人，然后 <code>exec pi</code>。<a href="AG01-overview-justfile.html#s4">AG01</a> 已经讲过。</li>
+    <li><b>主持人会话与扩展层</b>：<code>extensions/agora/index.ts</code> 注册命令和 5 个主持工具。</li>
+    <li><b>回合循环</b>：主持人调用工具推进节目；轮次边界上可选收敛评估。</li>
+    <li><b>即时子智能体派生层</b>：<code>run.ts</code> 派生发言人，<code>utility-runner.ts</code> 派生 8 类后台子智能体。</li>
+  </ol>
+  <blockquote class="src">Agora 将“节目编排”“角色生成”与“自主制片/研究/出版”解耦为四个执行层级。<cite>白皮书 §1</cite></blockquote>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>进程隔离与最小权限</h2>
+  <p>结论：Agora 不靠提示词约束权限，而靠进程派生参数。每类 Agent 在启动那一刻就只拿到它需要的能力。</p>
+  <blockquote class="src">与把所有角色塞进单一共享内存对话循环的常见方案不同，Agora 在操作系统进程边界上实施严格隔离与分级最小权限治理。<cite>白皮书 · 摘要</cite></blockquote>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>参数</th><th>关掉或锁定了什么</th><th>主持人</th><th>发言人</th><th>后台子智能体</th></tr>
+    <tr><td><code>--no-extensions</code> + <code>--extension X</code></td><td>只加载指定扩展</td><td><code>index.ts</code></td><td><code>speaker-tools.ts</code></td><td>不加载</td></tr>
+    <tr><td><code>--no-skills</code> <code>--no-prompt-templates</code> <code>--no-mcp</code></td><td>默认 skills、模板、MCP 服务</td><td>✓</td><td>✓</td><td>✓</td></tr>
+    <tr><td><code>--tools</code> / <code>--no-tools</code></td><td><a class="term" href="glossary.html#tool-whitelist">工具白名单</a></td><td>5 个</td><td><code>calc</code>[,<code>lookup_source</code>]</td><td><code>--no-tools</code></td></tr>
+    <tr><td><code>--no-session</code></td><td>不保存会话文件，没有跨轮 <code>messages[]</code></td><td>课程、演播室时加</td><td>✓</td><td>✓</td></tr>
+    <tr><td><code>--mode</code></td><td>输入输出方式</td><td>交互 / <code>rpc</code></td><td><code>-p --mode json</code></td><td><code>-p --mode json</code></td></tr>
+  </table></div>
+  <p>有两点要注意。第一，发言人不加载 <code>index.ts</code>，所以它没有 <code>speak</code>，不能再派生子智能体。第二，<code>AGENTS.md</code> 不受这些参数影响。Pi 总会加载它，所以它要保持精简。</p>
+  <p>下面的计数器估算一期节目派生的 pi 进程。用它感受一件事：每打开一个开关，就多一批独立的模型调用。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">进程计数器：一期节目会派生多少个 pi 进程</div>
+    </div>
+    <div class="demo">
+      <div class="ctl-row">
+        <label class="ctrl">参与者 = <b id="d1-nv">3</b> <input id="d1-n" type="range" min="1" max="6" value="3"></label>
+        <label class="ctrl">轮数 = <b id="d1-rv">2</b> <input id="d1-r" type="range" min="1" max="6" value="2"></label>
+      </div>
+      <div class="ctl-row">
+        <label><input type="checkbox" id="d1-fc" checked> 事实核查 factcheck=on</label>
+        <label><input type="checkbox" id="d1-judge" checked> AI 裁判 judge=on</label>
+        <label><input type="checkbox" id="d1-src"> 有资料 source=</label>
+        <label><input type="checkbox" id="d1-conv"> 收敛评估 AGORA_CONVERGENCE=on</label>
+        <label><input type="checkbox" id="d1-qwen"> 本地语音 voice=qwen</label>
+      </div>
+      <div class="ptree" id="d1-tree"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">默认是一场 3 人、2 轮的辩论，开事实核查和裁判（演示用例子）。关掉事实核查，看总数掉多少。再打开收敛评估：它只在轮次边界运行，最后一轮不算。<br><span class="data-note">简化模型：按 index.ts 的流程计数。事实核查在每次发言后 await 一次；裁判在节目结束时运行一次；收敛评估在每个非最后的轮次边界运行一次，并假设没有提前收敛。不计主持人主动调用 verify_claim 的次数，不计 justfile 里 bun -e 那个短命进程。</span></div>
+  </div>
+  <div class="callout note"><span class="ttl">补充：为什么数进程</span>每个 pi 进程都是一次独立的模型调用，有自己的延迟和费用。<code>speak</code> 会 await 事实核查。所以核查不只多花钱，还会拉长每次发言返回主持人的时间。开关之前，先想清楚换来的是什么。</div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>子进程的一生</h2>
+  <p>结论：发言人和后台子智能体用同一个模式运行。派生进程，从 stdin 写入一次消息，逐行读 JSON 事件，超时就中止，最后检查结果。</p>
+  <ol class="steps">
+    <li><b>派生</b>：<code>spawn("pi", args)</code>。参数由 <code>buildSpeakerPiArgs()</code> 或 <code>buildUtilityPiArgs()</code> 生成。有资料时，环境变量 <code>AGORA_SOURCE_INDEX</code> 指向索引文件。</li>
+    <li><b>写入</b>：<code>proc.stdin.end(message)</code>。物化好的上下文一次写进 user 槽位，然后关闭 stdin。</li>
+    <li><b>读流</b>：逐行解析 stdout 的 <a class="term" href="glossary.html#json-event-stream">JSON 事件</a>。<code>message_update</code> 里的 <code>text_delta</code> 拼成流式文本，刷新 TUI 卡片。<code>message_start</code> 时清空文本，因为自动重试会从头开始。<code>message_end</code> 给出最终消息和 usage。</li>
+    <li><b>限时</b>：<code>TIMEOUT_MS = 5 * 60_000</code>。超时信号和用户中止信号用 <code>AbortSignal.any</code> 合并，任一触发都会杀掉子进程。</li>
+    <li><b>验收</b>：退出码不是 0、没有最终消息、<code>stopReason</code> 是 <code>error</code>、或者文本为空，都抛错。</li>
+  </ol>
+  <div class="cmdline">// run.ts（节选）
+const timeout = AbortSignal.timeout(TIMEOUT_MS);
+const proc = spawn("pi", args, { signal: signal ? AbortSignal.any([signal, timeout]) : timeout, ... });
+proc.stdin.end(message);
+for await (const line of createInterface({ input: proc.stdout })) {
+  const event = JSON.parse(line);
+  if (event.type === "message_update" &amp;&amp; event.assistantMessageEvent?.type === "text_delta") { ... onText(streamed) }
+}</div>
+  <p>后台子智能体统一走 <code>utility-runner.ts</code> 的 <code>runUtilityPrompt()</code>。它和 <code>runDebater()</code> 有三点不同。</p>
+  <div class="vs">
+    <div><h4>不推流</h4><p>它只读 <code>message_end</code>。裁判、核查这类任务要的是完整结果，不需要逐字显示。</p></div>
+    <div><h4>零工具</h4><p>参数里是 <code>--no-tools</code>。它只能向 stdout 输出文本。</p></div>
+    <div><h4>输出要再解析</h4><p>各模块用严格 JSON Schema 提示词要求输出，再自己解析和校验。例如 <code>parseConvergenceAssessment()</code> 检查 <code>confidence</code> 在 0 到 1 之间。</p></div>
+  </div>
+  <p>模型和思考深度也在这里集中决定：显式参数 → <code>AGORA_UTILITY_MODEL</code> / <code>AGORA_UTILITY_THINKING</code> → 默认 <code>openai-codex/gpt-6.3-astra</code>、<code>medium</code>。<a href="AG06-agents-models.html">AG06</a> 讲过这条链。</p>
+  <div class="callout tip"><span class="ttl">可测试的设计</span>每个后台模块都接受一个可选的 <code>runner</code> 参数。测试时传入假 runner，直接返回准备好的文本，不派生子进程。所以 <code>bun test</code> 不调用任何模型。</div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>编排循环与收敛评估</h2>
+  <p>结论：主持人不靠记忆决定下一步。每次 <code>speak</code> 返回时，Harness 把运行时状态整理成一段 <a class="term" href="glossary.html#flow-hint">[流程提示]</a>，放进 tool 槽位交给主持人。</p>
+  <p><code>index.ts</code> 按固定顺序拼这段提示。</p>
+  <ol class="steps">
+    <li>状态机的下一步指引，例如“接下来是第 2/3 轮，请 X 发言”。</li>
+    <li>事实核查发现的存疑声明（<code>factcheck=on</code> 时）。</li>
+    <li>收敛评估的结论（<code>AGORA_CONVERGENCE=on</code> 且在轮次边界时）。</li>
+    <li>剧本里下一轮触发的突发新闻。</li>
+    <li>观众提问队列里的下一条问题。</li>
+  </ol>
+  <p>每一项失败都不中断节目。核查或评估出错时，TUI 弹一条警告，节目继续。只有用户中止（AbortError）会向上抛。</p>
+  <p>收敛评估只在<b>轮次边界</b>运行。条件是：节目没结束、下一轮大于当前轮、控场器还没收尾。评估器读目标、<a class="term" href="glossary.html#exit-criteria">退出条件</a>、白板摘要和文字稿，输出一个 JSON 评估。然后 <code>shouldStopSession()</code> 按下面的顺序判断。</p>
+  <div class="cmdline">1. round >= maxRounds                                → stop："Reached maximum round limit"
+2. converged 且 recommendation=conclude 且 confidence >= 0.7 → stop："Converged at round ..."
+3. 没有 converged                                    → continue："Not yet converged ... unmet criteria"
+4. converged 但 recommendation 不是 conclude          → continue："Critic recommended ... despite convergence flag"
+5. 其余（converged、建议 conclude，但置信度不够）       → continue："Convergence confidence ... is below threshold"</div>
+  <p>判断为 stop 时，Harness 调用 <code>stageController.conclude()</code>，并告诉主持人不要再调用 speak、直接总结。判断为 continue 时，<code>formatCriticHint()</code> 把未满足的条件和下一轮焦点写进提示。</p>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">收敛评估器模拟：每个轮次边界，节目停还是继续</div>
+    </div>
+    <div class="demo">
+      <div class="ctl-row" id="d2-cases">剧本：</div>
+      <div class="ctl-row">
+        <label class="ctrl">置信度阈值 = <b id="d2-tv">0.70</b> <input id="d2-t" type="range" min="0.5" max="0.9" step="0.05" value="0.7"></label>
+        <button class="btn" id="d2-next">下一轮 ▶</button><button class="btn" id="d2-all">跑到底</button><button class="btn" id="d2-reset">重来</button>
+      </div>
+      <table class="rounds" id="d2-table"></table>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">先跑“置信度不够”。第 2 轮评估器认为已收敛、建议收尾，但置信度只有 0.62，节目继续。把阈值拖到 0.60 再跑，它在第 2 轮就停。再跑“拖到上限”：评估器一直说没收敛，状态机在最后一轮自然结束节目。<br><span class="data-note">简化模型：每轮的评估结果是预设的演示用例子，真实节目由评估器模型给出。判定逻辑照 critic.ts 的 shouldStopSession 原样实现，reason 文本是源码原文。index.ts 只在“节目没结束且下一轮大于当前轮”时调用它，所以最后一轮不评估；第 1 个分支（round ≥ maxRounds）在这条路径上是防御性检查。</span></div>
+  </div>
+  <div class="callout warn"><span class="ttl">原文与源码的一处差别</span>白皮书 §3 写的是“置信度 ≥ 0.7 且判定收敛”。源码还多要求一条：评估器的 <code>recommendation</code> 必须是 <code>conclude</code>。剧本“critic 建议继续”演示的就是这个差别。以源码为准。</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>自主演播室流水线</h2>
+  <p>结论：<code>just studio "目标"</code> 把前面所有零件串成一条四段流水线。每一段由一个后台子智能体或一个 RPC 会话完成，段与段之间只通过文件交接。</p>
+  <ol class="steps">
+    <li><b>自主制片人</b>（<code>producer.ts</code>）：读目标、内置主持人和发言人清单、可选资料摘要，输出并校验 <code>StudioPlan</code>。</li>
+    <li><b>赛前研究员</b>（<code>research-publish.ts</code>）：输出 <code>ResearchDossier</code>，含带引用的关键事实、每位角色的立场简报和开场问题。<code>materializeStudioConfig()</code> 把它和制片人的剧本合并成 <code>scenario.json</code>。</li>
+    <li><b>收敛感知 RPC 录制</b>：以 <code>pi --mode rpc --no-session</code> 启动主持人，打开 <code>AGORA_CONVERGENCE=on</code> 和 <code>AGORA_RECORD=on</code>。轮数取 <code>maxRounds</code> 和格式上限的较小值。这个会话有 30 分钟超时。</li>
+    <li><b>赛后出版人</b>（<code>research-publish.ts</code>）：读新生成的 <code>transcript.md</code> 和资料，写出一份<a class="term" href="glossary.html#deliverable">目标交付物</a>，同时存进 <code>studio/</code> 和 <code>episodes/</code>。</li>
+  </ol>
+  <div class="chart-card" id="demo3">
+    <div class="chart-head">
+      <div class="chart-title">流水线播放器：每一段读什么、写什么</div>
+    </div>
+    <div class="demo">
+      <div class="ctl-row">
+        <label><input type="checkbox" id="d3-plan"> plan-only（<code>just studio-plan</code>）</label>
+        <label><input type="checkbox" id="d3-inline"> 制片人创建了内联角色 inlinePersonas</label>
+        <label>交付物类型 <select id="d3-type"><option>decision-memo</option><option>diligence-qa</option><option>flashcards</option><option>synthesis-brief</option></select></label>
+      </div>
+      <div class="cmdline" id="d3-cmd"></div>
+      <div class="pipe" id="d3-pipe"></div>
+      <div class="ctl-row"><button class="btn" id="d3-next">下一段 ▶</button><button class="btn" id="d3-reset">重来</button></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d3-out"></div></div>
+    <div class="chart-foot">打开 plan-only 再播一遍：流水线写完 <code>plan.json</code> 和 <code>plan.md</code> 就退出，后三段不运行。这样你可以先审方案，再花录制的钱。<br><span class="data-note">文件名和环境变量出自 scripts/run-studio.ts 与 research-publish.ts 的 DeliverableFileMap。目标“Decide whether to open-source our SDK”是 justfile 注释里的例子；目录时间戳是演示值。</span></div>
+  </div>
+  <div class="callout note"><span class="ttl">补充：为什么用文件交接</span>每一段的产物都是你能打开看的文件。出问题时，你能看出是哪一段错了。plan-only 也只是“在第一个文件写完后停下”。这是 Harness 工程里常见的做法：让中间状态可见、可审、可重放。</div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>可观测与可续跑</h2>
+  <p>结论：长时间运行的多模型节目，必须让人看得见成本，也必须能从中断处接着跑。Agora 用三个装置做到这两点。</p>
+  <div class="grid-3">
+    <div class="kp"><div class="k">看得见</div><div class="v">实时遥测条</div><p><code>render.ts</code> 的 <code>SessionTelemetrySummary</code> 累计发言次数、token、耗时和费用。它显示在 TUI 底部进度条旁边，例如 <code>· 12.4k tok · 38.2s · $0.021</code>。详见<a class="term" href="glossary.html#telemetry-bar">实时遥测条</a>。</p></div>
+    <div class="kp"><div class="k">留得下</div><div class="v">meta.json</div><p><code>episode.ts</code> 在导出时写 <code>meta.json</code>：格式、模型、参与者、起止耗时、每次发言的 token 和费用、产物清单。它和遥测条的数字一致。</p></div>
+    <div class="kp"><div class="k">接得上</div><div class="v">course-resume</div><p><code>course.ts</code> 给每集记状态：<code>pending</code>、<code>completed</code>、<code>failed</code>。中断后运行 <code>just course-resume &lt;dir&gt;</code>，跳过已完成的集数，从断点继续。</p></div>
+  </div>
+  <p>遥测数据从哪里来？每次发言结束，<code>runDebater()</code> 返回 <code>{ text, usage }</code>。<code>index.ts</code> 计时、提取 usage 里的 token 和费用，累加进遥测，再交给录制器写 meta.json。</p>
+  <div class="callout tip"><span class="ttl">可续跑的前提</span>续跑能成立，是因为每集都是一次独立的 RPC 会话，集与集之间只靠 <code>course.json</code> 和跨集摘要交接。没有哪个状态只活在内存里。</div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="lesson-sec" id="s7">
+  <h2><span class="num">07</span>测试体系</h2>
+  <p>结论：Agora 的测试全部离线运行。它们不调用模型，也不下载语音模型。<code>just test</code> 依次运行 <code>bun test</code> 和两个 Python 测试脚本。</p>
+  <div class="grid-3">
+    <div class="kp"><div class="k">白皮书 §6</div><div class="v">245 项</div><p>21 个 Bun 测试套件共 229 项，加 16 项 Python 测试。</p></div>
+    <div class="kp"><div class="k">课程实测 · 2026-12-16</div><div class="v">229 + 16</div><p><code>bun test</code>：21 个文件、229 项通过、1720 个 expect。<code>test_qwen.py</code> 9 项、<code>test_voice_prep.py</code> 7 项，全部通过。</p></div>
+    <div class="kp"><div class="k">结论</div><div class="v">一致</div><p>实测数字和白皮书一致。以后代码变了，以 <code>just test</code> 的实际输出为准。</p></div>
+  </div>
+  <p>这些测试锁定的是 Harness 和上下文工程的<b>契约</b>，不是模型的回答。几个例子：</p>
+  <ul class="checklist">
+    <li><code>speaker-context.test.ts</code>：发言人只有一个 <code>--append-system-prompt</code>；私密目标在 system 槽位；六种格式的 XML 标签顺序正确。</li>
+    <li><code>utility-runner.test.ts</code>：后台子智能体的参数里有 <code>--no-tools</code>，模型解析优先级正确。</li>
+    <li><code>critic.test.ts</code>：<code>shouldStopSession</code> 的各个分支。</li>
+    <li><code>source-calc-tools.test.ts</code>：<code>calc</code> 不用 eval，<code>lookup_source</code> 不接受任意路径。</li>
+    <li><code>integration.test.ts</code>：用 <code>bun build</code> 编译 <code>index.ts</code>，确认扩展能加载。</li>
+    <li><code>studio-integration.test.ts</code>：用假 runner 走完演播室流水线。</li>
+  </ul>
+  <div class="callout note"><span class="ttl">补充：测什么，不测什么</span>模型的回答每次不同，没法写断言。但“给定状态机快照，子进程收到的输入是什么”是确定的。Agora 把可测的部分全部测住：参数、消息结构、分支判定、文件产物。不可测的模型回答，隔离在 runner 后面。这就是专文说的“100% 确定性与可测试性”。</div>
+</section>
+
+<!-- ============ 8 ============ -->
+<section class="lesson-sec" id="s8">
+  <h2><span class="num">08</span>开放问题</h2>
+  <p>原文自己列出了一个还没做的演进项。</p>
+  <div class="callout warn"><span class="ttl">尚未实现：超长节目的滚动摘要</span>无状态发言人每轮都要读完整的公开记录，所以输入 token 随轮次线性增长。专文 §5 提出：节目超过 15–20 轮时，对前 N−4 轮做<a class="term" href="glossary.html#rolling-summary">滚动摘要</a>，只保留最近几轮的逐字稿。导出的 <code>transcript.md</code> 仍保留完整原文。ADR-0001 把它列为残余演进项。这一项目前<b>没有实现</b>，留给后续 ADR。</div>
+  <blockquote class="src">为超长会话（20+ 轮）增加早期轮次滚动摘要：在状态机层保留完整原始记录用于导出 transcript.md，但向无状态子进程物化上下文时，对远期轮次提供摘要视图以控制 Token 增长。<cite>专文 §6</cite></blockquote>
+  <div class="callout note"><span class="ttl">补充：值得思考的问题</span>
+    <ul>
+      <li>摘要由谁写？如果交给一个后台子智能体，后面每一轮都会继承摘要里的错误。怎样测试它？</li>
+      <li>摘要放进哪个槽位？它来自对手的发言，所以仍是不可信数据，应该留在 user 槽位的 XML 区里。</li>
+      <li>收敛评估器在 <code>maxRounds</code> 之前能让节目收尾。它和滚动摘要哪个更能控制长节目的成本？</li>
+      <li>事实核查在 <code>speak</code> 里同步等待。改成异步后台运行，延迟会降，但主持人可能错过追问的时机。你怎么取舍？</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ============ 9 ============ -->
+<section class="lesson-sec" id="s9">
+  <h2><span class="num">09</span>全课复盘</h2>
+  <p>整门课可以压缩成两张表。第一张是技术篇的骨架：三类 Agent 各自的四个契约。点表头或格子里的课号，跳到对应的课。</p>
+  <div class="ctl-row" id="d4-btns">按工程高亮：<button class="btn" data-eng="prompt">提示词工程</button><button class="btn" data-eng="context">上下文工程</button><button class="btn" data-eng="harness">Harness 工程</button><button class="btn" data-eng="">全部</button></div>
+  <div class="tbl-wrap"><table class="tbl mx" id="d4-mx">
+    <tr><th>四大基石</th><th><a class="term" href="glossary.html#host-agent">主持人</a></th><th><a class="term" href="glossary.html#speaker-agent">发言人</a></th><th><a class="term" href="glossary.html#utility-agent">8 类后台子智能体</a></th><th>课</th></tr>
+    <tr data-eng="harness"><td><b>模型</b></td><td><code>moderator_model</code>；AGORA_MODELS 不能覆盖它</td><td>内置默认 → personas.json → AGORA_MODELS</td><td>参数 → AGORA_UTILITY_MODEL → 默认常量</td><td><a href="AG06-agents-models.html">AG06</a></td></tr>
+    <tr data-eng="prompt"><td><b>提示词</b></td><td><code>prompts/&lt;format&gt;-host.md</code> + 可选身份覆盖</td><td>人设 + 单个 append（嘉宾叠层、信任边界、私密目标）</td><td><code>judge.md</code> 等 8 个 JSON Schema 提示词</td><td><a href="AG07-prompts.html">AG07</a></td></tr>
+    <tr data-eng="context"><td><b>上下文</b></td><td>有状态会话；<code>restore(ctx)</code> 分支恢复</td><td>无状态物化：XML 分段经 stdin 写入 user</td><td>无状态物化：任务 + 文字稿 + 资料</td><td><a href="AG08-context.html">AG08</a></td></tr>
+    <tr data-eng="harness"><td><b>工具</b></td><td>5 个编排与核查工具</td><td>2 个只读工具</td><td>0 个（<code>--no-tools</code>）</td><td><a href="AG09-tools.html">AG09</a></td></tr>
+  </table></div>
+  <p>第二张表是整门课的地图。</p>
+  <div class="tbl-wrap"><table class="tbl mx" id="d4-map">
+    <tr><th>部分</th><th>课</th><th>一句话</th></tr>
+    <tr data-eng=""><td>功能篇</td><td><a href="AG01-overview-justfile.html">AG01</a>–<a href="AG05-directories-data.html">AG05</a></td><td>justfile 启动、六种格式、会话互动与课程/演播室、语音、目录与数据</td></tr>
+    <tr data-eng=""><td>四大基石</td><td><a href="AG06-agents-models.html">AG06</a>–<a href="AG09-tools.html">AG09</a></td><td>模型、提示词、上下文、工具四个契约，三类 Agent 各不相同</td></tr>
+    <tr data-eng="prompt context"><td>提示词 × 上下文工程</td><td><a href="AG10-prompt-vs-context.html">AG10</a>、<a href="AG11-adr-0001.html">AG11</a></td><td>稳定吗？可信吗？两个问题决定槽位；ADR-0001 是一次落地</td></tr>
+    <tr data-eng="harness"><td>Harness 工程</td><td><a href="AG01-overview-justfile.html">AG01</a>、<a href="AG09-tools.html">AG09</a>、本课</td><td>启动器、进程隔离、编排循环、收敛评估、遥测、测试</td></tr>
+  </table></div>
+  <div class="chart-body" style="padding:0"><div class="readout" id="d4-out"></div></div>
+  <div class="callout rule"><span class="ttl">一句话总结</span>提示词定义“它是谁”。上下文决定“它看见什么”。Harness 决定它能做什么、跑多久、什么时候停、坏了怎么知道。三者都对了，一个多智能体系统才可靠。</div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section class="lesson-sec" id="s10">
+  <h2><span class="num">10</span>自测与速记</h2>
+  <div class="quiz" data-answer="2">
+    <div class="q">Agora 怎样保证发言人不能再派生子智能体？</div>
+    <div class="opts"><button>在发言人的系统提示词里写“不要调用 speak”</button><button>主持人在调用前检查发言人的回答</button><button>发言人子进程不加载 index.ts，所以根本没有 speak 工具</button><button>发言人的模型不支持工具调用</button></div>
+    <div class="explain">权限靠派生参数，不靠提示词。发言人只加载 <code>speaker-tools.ts</code>，工具只有 <code>calc</code> 和可选的 <code>lookup_source</code>（白皮书 §2.4）。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q">评估器返回 <code>converged: true</code>、<code>recommendation: "continue"</code>、<code>confidence: 0.9</code>，节目还没到最后一轮。结果是？</div>
+    <div class="opts"><button>停止：置信度超过 0.7</button><button>继续：评估器建议继续，即使标记了收敛</button><button>停止：已标记收敛</button><button>报错：字段互相矛盾</button></div>
+    <div class="explain">stop 要同时满足收敛、建议 conclude、置信度 ≥ 0.7。这里命中第 4 个分支：“Critic recommended "continue" despite convergence flag”。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">一场辩论有 3 人、2 轮，开事实核查和裁判。按本课计数器，它派生多少个 pi 进程（含主持人）？</div>
+    <div class="opts"><button>4</button><button>7</button><button>10</button><button>14</button></div>
+    <div class="explain">主持人 1 + 发言 3×2=6 + 每次发言后事实核查 6 + 裁判 1 = 14。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q"><code>just studio-plan "目标"</code> 运行后，<code>studio/</code> 目录里有哪些文件？</div>
+    <div class="opts"><button>plan.json 和 plan.md</button><button>plan.json、dossier.json、scenario.json</button><button>只有 decision-memo.md</button><button>什么都没有，plan-only 只打印到终端</button></div>
+    <div class="explain">run-studio.ts 先写 plan.json 和 plan.md，然后检查 plan-only，满足就退出。研究、录制、出版都不运行。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q">关于“20+ 轮滚动摘要”，下面哪句对？</div>
+    <div class="opts"><button>Agora v2.0 默认开启</button><button>它是原文列出的后续演进项，目前没有实现</button><button>它会从 transcript.md 里删掉早期轮次</button><button>它把摘要放进 system 槽位</button></div>
+    <div class="explain">专文 §6 和 ADR-0001 都把它列为后续演进项。设想中导出的 transcript.md 仍保留完整原文，只在物化给子进程时用摘要视图。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>Harness 工程</td><td>模型之外让智能体可靠运行的全部装置（课程归纳，原文无此词）</td></tr>
+    <tr><td>四个执行层</td><td>justfile 启动 → 主持人会话与扩展 → 回合循环 → 即时子智能体派生</td></tr>
+    <tr><td>权限靠参数</td><td>主持人 5 工具、发言人 2 只读工具、后台 0 工具；发言人不加载 index.ts</td></tr>
+    <tr><td>子进程一生</td><td>spawn → stdin.end → 读 JSON 事件 → 5 分钟超时 → 验收</td></tr>
+    <tr><td>[流程提示]</td><td>下一步 + 核查 + 收敛 + 突发新闻 + 观众提问；失败不中断节目</td></tr>
+    <tr><td>收敛判定</td><td>收敛 且 建议 conclude 且 置信度 ≥ 0.7 才停；只在轮次边界评估</td></tr>
+    <tr><td>演播室</td><td>制片人 → 研究员 → 收敛感知 RPC 录制 → 出版人；plan-only 写完 plan 即退出</td></tr>
+    <tr><td>可观测 / 可续跑</td><td>遥测条与 meta.json 一致；course-resume 跳过已完成集数</td></tr>
+    <tr><td>测试</td><td>245 项离线测试，锁定契约，不调用模型（2026-12-16 实测一致）</td></tr>
+    <tr><td>开放问题</td><td>20+ 轮滚动摘要，尚未实现</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG01-overview-justfile.html"><small>回到起点 · AG01</small>全景与启动：从 just 到 pi</a>
+    <a href="AG09-tools.html"><small>AG09</small>工具：5 / 2 / 0 权限矩阵</a>
+    <a href="AG11-adr-0001.html"><small>上一课 · AG11</small>实战：ADR-0001 槽位迁移与 XML 边界</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG12-harness.html"></nav>
+<p class="disclaimer">原文：《Agora：多智能体 Pi 演播室架构与工程白皮书》§1、§2.4、§3、§5、§6（v2.0）；专文《Prompt Engineering 与 Context Engineering 的工程边界》§6；源码 extensions/agora/run.ts、utility-runner.ts、critic.ts、index.ts、render.ts、episode.ts，scripts/run-studio.ts、run-course.ts。“Harness 工程”是课程作者的归纳。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 1. 进程计数器 ---- */
+  function count(o) {
+    const speeches = o.n * o.r;
+    const groups = [
+      { name: "主持人", n: 1, on: true, args: "exec pi --extension index.ts --tools speak,search_source,stage_control,whiteboard,verify_claim", tools: 5, life: "整期节目" },
+      { name: "发言人", n: speeches, on: true, args: "pi -p --mode json --no-session --extension speaker-tools.ts --tools " + (o.src ? "calc,lookup_source" : "calc"), tools: o.src ? 2 : 1, life: "一次发言" },
+      { name: "事实核查", n: o.fc ? speeches : 0, on: o.fc, args: "pi -p --mode json --no-session --no-tools · prompts/factchecker.md", tools: 0, life: "一次核查" },
+      { name: "收敛评估", n: o.conv ? Math.max(0, o.r - 1) : 0, on: o.conv, args: "pi -p --mode json --no-session --no-tools · prompts/goal-critic.md", tools: 0, life: "一个轮次边界" },
+      { name: "AI 裁判", n: o.judge ? 1 : 0, on: o.judge, args: "pi -p --mode json --no-session --no-tools · prompts/judge.md", tools: 0, life: "节目结束时一次" },
+    ];
+    const total = groups.reduce((s, g) => s + g.n, 0);
+    return { groups, total, speeches };
+  }
+  function draw1() {
+    const o = { n: +CL.$("#d1-n").value, r: +CL.$("#d1-r").value, fc: CL.$("#d1-fc").checked, judge: CL.$("#d1-judge").checked,
+      src: CL.$("#d1-src").checked, conv: CL.$("#d1-conv").checked, qwen: CL.$("#d1-qwen").checked };
+    CL.$("#d1-nv").textContent = o.n; CL.$("#d1-rv").textContent = o.r;
+    const res = count(o);
+    CL.$("#d1-tree").innerHTML = res.groups.map((g) =>
+      "<div class=\"pg" + (g.on ? "" : " off") + "\"><span class=\"n\">" + g.n + "</span><b>" + g.name + "</b>工具 " + g.tools + " 个 · 生命周期：" + g.life + "<br><code>" + CL.esc(g.args) + "</code></div>").join("") +
+      (o.qwen ? "<div class=\"pg\"><span class=\"n\">+1</span><b>qwen.py</b>本地语音服务（不是 pi 进程）<br><code>uv run qwen.py</code></div>" : "");
+    const util = res.total - 1 - res.speeches;
+    CL.$("#d1-out").textContent =
+      o.n + " 位参与者 × " + o.r + " 轮 = " + res.speeches + " 次发言。共派生 " + res.total + " 个 pi 进程：主持人 1 + 发言人 " + res.speeches + " + 后台子智能体 " + util + "。" +
+      (o.fc ? "\n事实核查占 " + res.speeches + " 个，和发言次数一样多。" : "\n事实核查关闭：少 " + res.speeches + " 个进程。") +
+      "\n其中 " + (res.total - 1) + " 个是用完即退出的无状态子进程。" + (o.qwen ? "另有 1 个长驻的 qwen.py 语音服务。" : "");
+  }
+  ["#d1-n", "#d1-r", "#d1-fc", "#d1-judge", "#d1-src", "#d1-conv", "#d1-qwen"].forEach((id) => CL.$(id).addEventListener("input", draw1));
+  draw1();
+
+  /* ---- 2. 收敛评估器：照 critic.ts shouldStopSession 原样实现 ---- */
+  function shouldStopSession(a, round, maxRounds, minConfidence) {
+    if (round >= maxRounds) return { stop: true, reason: "Reached maximum round limit (" + round + "/" + maxRounds + ")." };
+    if (a.converged && a.recommendation === "conclude" && a.confidence >= minConfidence)
+      return { stop: true, reason: "Converged at round " + round + "/" + maxRounds + " with confidence " + a.confidence.toFixed(2) + " (>= " + minConfidence.toFixed(2) + ")." };
+    if (!a.converged) return { stop: false, reason: "Not yet converged at round " + round + "/" + maxRounds + " (" + a.unmet.length + " unmet criteria)." };
+    if (a.recommendation !== "conclude") return { stop: false, reason: "Critic recommended \"" + a.recommendation + "\" despite convergence flag at round " + round + "/" + maxRounds + "." };
+    return { stop: false, reason: "Convergence confidence " + a.confidence.toFixed(2) + " is below threshold " + minConfidence.toFixed(2) + " at round " + round + "/" + maxRounds + "." };
+  }
+  function criticHint(a) {
+    const lines = ["Goal Critic (confidence " + Math.round(a.confidence * 100) + "%, recommendation: " + a.recommendation + "):"];
+    if (a.unmet.length) { lines.push("Unmet criteria:"); a.unmet.forEach((c) => lines.push("- " + c)); }
+    if (a.focus) lines.push("Next focus: " + a.focus);
+    return lines.join("\n");
+  }
+  const C1 = "Quantify the cost of open-sourcing", C2 = "Name one security risk and a mitigation", C3 = "Reach a vote";
+  const A = (converged, recommendation, confidence, unmet, focus) => ({ converged, recommendation, confidence, unmet, focus });
+  const CASES = [
+    { name: "早收敛", max: 5, rounds: [A(false, "continue", 0.35, [C1, C2], "Ask for cost numbers"), A(true, "conclude", 0.82, [], ""), A(true, "conclude", 0.9, [], ""), A(true, "conclude", 0.9, [], "")] },
+    { name: "置信度不够", max: 5, rounds: [A(false, "continue", 0.4, [C2, C3], "Press on security"), A(true, "conclude", 0.62, [], "Confirm the vote"), A(true, "conclude", 0.74, [], ""), A(true, "conclude", 0.8, [], "")] },
+    { name: "critic 建议继续", max: 4, rounds: [A(false, "continue", 0.3, [C1, C2, C3], "Frame the decision"), A(true, "continue", 0.9, [], "One more round on risks"), A(true, "conclude", 0.8, [], "")] },
+    { name: "拖到上限", max: 3, rounds: [A(false, "continue", 0.2, [C1, C2, C3], "Frame the decision"), A(false, "continue", 0.45, [C3], "Call a straw poll")] },
+  ];
+  let ci = 1, pos = 0;
+  CL.$("#d2-cases").innerHTML = "剧本：" + CASES.map((c, i) => "<button class=\"btn\" data-ci=\"" + i + "\">" + c.name + "</button>").join("");
+  function run(c, th) {
+    const rows = [];
+    for (let r = 1; r <= c.max; r++) {
+      if (r === c.max) { rows.push({ r, final: true }); break; }
+      const a = c.rounds[r - 1];
+      const d = shouldStopSession(a, r, c.max, th);
+      rows.push({ r, a, d });
+      if (d.stop) break;
+    }
+    return rows;
+  }
+  function draw2() {
+    const c = CASES[ci], th = +CL.$("#d2-t").value;
+    CL.$("#d2-tv").textContent = th.toFixed(2);
+    CL.$$("#d2-cases [data-ci]").forEach((b) => b.classList.toggle("on", +b.dataset.ci === ci));
+    const rows = run(c, th), shown = rows.slice(0, pos);
+    let h = "<tr><th>轮次边界</th><th>评估结果</th><th>判定</th><th>写进 [流程提示]</th></tr>";
+    shown.forEach((x, i) => {
+      const cur = i === shown.length - 1 ? " class=\"cur\"" : "";
+      if (x.final) { h += "<tr" + cur + "><td>第 " + x.r + "/" + c.max + " 轮结束</td><td>不评估（节目已结束）</td><td class=\"stop\">状态机结束</td><td class=\"mono\">全部轮次已经结束。请直接总结……</td></tr>"; return; }
+      h += "<tr" + cur + "><td>第 " + x.r + "/" + c.max + " 轮结束</td><td class=\"mono\">converged: " + x.a.converged + "\nrecommendation: " + x.a.recommendation + "\nconfidence: " + x.a.confidence.toFixed(2) + "</td><td class=\"" + (x.d.stop ? "stop\">stop" : "go\">continue") + "<br><span class=\"mono\">" + CL.esc(x.d.reason) + "</span></td><td class=\"mono\">" +
+        CL.esc(x.d.stop ? "[Goal Converged — Conclude Now] " + x.d.reason + " ... Do NOT call speak again" : criticHint(x.a)) + "</td></tr>";
+    });
+    CL.$("#d2-table").innerHTML = h;
+    const done = pos >= rows.length, last = rows[rows.length - 1];
+    let msg;
+    if (!pos) msg = "剧本「" + c.name + "」，maxRounds = " + c.max + "，阈值 " + th.toFixed(2) + "。按“下一轮”。";
+    else if (!done) msg = "第 " + shown[shown.length - 1].r + " 轮边界：" + (shown[shown.length - 1].d.stop ? "stop" : "continue") + "。";
+    else if (last.final) msg = "结束：评估器一直没让节目停。节目在第 " + c.max + " 轮由状态机自然结束，共评估 " + (rows.length - 1) + " 次。";
+    else msg = "结束：第 " + last.r + "/" + c.max + " 轮边界收敛，stageController.conclude() 锁定发言，主持人直接总结。比上限少跑 " + (c.max - last.r) + " 轮，共评估 " + rows.length + " 次。";
+    CL.$("#d2-out").textContent = msg;
+    CL.$("#d2-next").disabled = done;
+  }
+  CL.$$("#d2-cases [data-ci]").forEach((b) => b.addEventListener("click", () => { ci = +b.dataset.ci; pos = 0; draw2(); }));
+  CL.$("#d2-next").addEventListener("click", () => { pos++; draw2(); });
+  CL.$("#d2-all").addEventListener("click", () => { pos = run(CASES[ci], +CL.$("#d2-t").value).length; draw2(); });
+  CL.$("#d2-reset").addEventListener("click", () => { pos = 0; draw2(); });
+  CL.$("#d2-t").addEventListener("input", () => { pos = 0; draw2(); });
+  draw2();
+
+  /* ---- 3. 演播室流水线 ---- */
+  const FILES = { "decision-memo": "decision-memo.md", "diligence-qa": "diligence-qa.md", "flashcards": "flashcards.md", "synthesis-brief": "synthesis-brief.md" };
+  const DIR = "studio/2026-12-16T21-30-00.000Z-decide-whether-to-open-source-our-sdk/";
+  const EP = "episodes/2026-12-16_21-31_boardroom_decide-whether-to-open-source-our-sdk/";
+  let sp = 0;
+  function stages(o) {
+    const file = FILES[o.type];
+    return [
+      { name: "1. 自主制片人", in: "目标 + 内置主持人/发言人清单 + 可选资料摘要", out: ["plan.json", "plan.md"], note: "StudioPlan：format、host、cast/guest、maxRounds、exitCriteria（提示词要求 2–5 条，代码只校验至少 1 条）、deliverableType=" + o.type },
+      { name: "2. 赛前研究员", in: "目标 + 参与者 + 可选资料", out: ["dossier.json", "dossier.md"].concat(o.inline ? ["personas.json"] : []).concat(["scenario.json"]), note: "ResearchDossier 的 speakerBriefs 合并进 scenario.json，每位角色只看到自己的简报" },
+      { name: "3. 收敛感知 RPC 录制", in: "pi --mode rpc --no-session + AGORA_GOAL、AGORA_EXIT_CRITERIA、AGORA_CONVERGENCE=on、AGORA_RECORD=on、AGORA_SCENARIO" + (o.inline ? "、AGORA_PERSONAS" : ""), out: [EP + "transcript.md", EP + "meta.json"], note: "30 分钟超时；每个轮次边界运行收敛评估器" },
+      { name: "4. 赛后出版人", in: "transcript.md + 目标 + 可选资料", out: [file, EP + file], note: "同一份交付物写两份：studio/ 和 episodes/" },
+    ];
+  }
+  function draw3() {
+    const o = { plan: CL.$("#d3-plan").checked, inline: CL.$("#d3-inline").checked, type: CL.$("#d3-type").value };
+    const st = stages(o), stopAt = o.plan ? 1 : 4;
+    CL.$("#d3-cmd").textContent = "$ just " + (o.plan ? "studio-plan" : "studio") + " \"Decide whether to open-source our SDK\"\n# → AGORA_PLAN_ONLY=" + (o.plan ? "on" : "off") + " exec bun scripts/run-studio.ts \"Decide whether to open-source our SDK\"";
+    CL.$("#d3-pipe").innerHTML = st.map((s, k) => {
+      let cls = "st";
+      if (k >= stopAt) cls += " skip"; else if (k === sp - 1) cls += " cur";
+      const shown = k < sp && k < stopAt;
+      return "<div class=\"" + cls + "\"><b>" + s.name + "</b>" + (shown ? "读：" + CL.esc(s.in) + "<br>写：<span class=\"f\">" + s.out.map(CL.esc).join("<br>") + "</span><br>" + CL.esc(s.note) : (k >= stopAt ? "plan-only：不运行" : "…")) + "</div>";
+    }).join("");
+    let msg;
+    if (!sp) msg = "按“下一段”开始。目录：" + DIR;
+    else if (sp >= stopAt) msg = o.plan
+      ? "结束：写完 " + DIR + "plan.json 和 plan.md 后退出，终端提示“已启用 plan-only 模式，审阅方案后可运行 `just studio` 开始执行。”只调用了 1 个后台子智能体。"
+      : "结束：studio/ 里共 " + (2 + st[1].out.length + 1) + " 个文件，交付物 " + FILES[o.type] + " 同时写进 " + EP + "。";
+    else msg = "第 " + sp + " 段完成：写出 " + st[sp - 1].out.length + " 个文件。";
+    CL.$("#d3-out").textContent = msg;
+    CL.$("#d3-next").disabled = sp >= stopAt;
+  }
+  CL.$("#d3-next").addEventListener("click", () => { sp++; draw3(); });
+  CL.$("#d3-reset").addEventListener("click", () => { sp = 0; draw3(); });
+  ["#d3-plan", "#d3-inline", "#d3-type"].forEach((id) => CL.$(id).addEventListener("change", () => { sp = 0; draw3(); }));
+  draw3();
+
+  /* ---- 4. 复盘矩阵高亮 ---- */
+  const ENG = { prompt: "提示词工程", context: "上下文工程", harness: "Harness 工程" };
+  function draw4(eng) {
+    CL.$$("#d4-btns [data-eng]").forEach((b) => b.classList.toggle("on", b.dataset.eng === eng));
+    let n = 0;
+    CL.$$("#d4-mx tr[data-eng], #d4-map tr[data-eng]").forEach((tr) => {
+      const on = !!eng && tr.dataset.eng.split(" ").includes(eng);
+      if (on) n++;
+      tr.querySelectorAll("td").forEach((td) => td.classList.toggle("hl", on));
+    });
+    CL.$("#d4-out").textContent = eng ? ENG[eng] + "：高亮了 " + n + " 行。" + (eng === "harness" ? "模型选择和工具白名单都写在进程派生参数里，所以本课程把它们算进 Harness。" : eng === "prompt" ? "提示词基石对应 AG07，工程层面的取舍在 AG10。" : "上下文基石对应 AG08，槽位决策和 ADR-0001 在 AG10、AG11。") : "点一个按钮，看这种工程覆盖了哪几行。";
+  }
+  CL.$$("#d4-btns [data-eng]").forEach((b) => b.addEventListener("click", () => draw4(b.dataset.eng)));
+  draw4("");
+});
+</script>
+</body>
+</html>

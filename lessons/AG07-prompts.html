@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>提示词：系统提示词分层 · AG07</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .ctrls { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-3); align-items: center; }
+  .ctrls select { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .stack2 { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; }
+  @media (max-width: 760px) { .stack2 { grid-template-columns: 1fr; } }
+  .slot-h { font-family: var(--mono); font-size: 12.5px; font-weight: 700; color: var(--brand); margin: 2px 0 6px; }
+  .lay { border: 1px solid var(--line); border-left: 4px solid var(--brand-2); border-radius: 8px; padding: 7px 10px; margin: 0 0 6px; background: var(--surface); font-size: 13px; color: var(--ink-2); }
+  .lay b { color: var(--ink); }
+  .lay .src { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+  .lay.var { border-left-color: var(--accent); }
+  .lay.none { opacity: .45; border-left-style: dashed; }
+  .pill-s { font-size: 11px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--line); margin-left: 6px; color: var(--ink-3); }
+  .sort-list { list-style: none; padding: 0; margin: 0; }
+  .sort-list li { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; border-bottom: 1px solid var(--line); padding: 8px 2px; font-size: 13.5px; color: var(--ink-2); }
+  .sort-list .bt { display: flex; gap: 6px; }
+  .sort-list .why { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-3); display: none; }
+  .sort-list li.done .why { display: block; }
+  .sort-list li.right .why::before { content: "✓ 对。"; color: var(--up); font-weight: 700; }
+  .sort-list li.wrong .why::before { content: "✗ 不对。"; color: var(--down); font-weight: 700; }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">两种提示词：系统提示词与当轮指令</a></li>
+    <li><a href="#s2">prompts/ 目录：34 个系统提示词文件</a></li>
+    <li><a href="#s3">系统提示词分层</a></li>
+    <li><a href="#s4">动手：提示词叠层组装器</a></li>
+    <li><a href="#s5">什么该进 system，什么不能进</a></li>
+    <li><a href="#s6">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG07 · 技术篇：智能体四大基石</div>
+  <h1>提示词：系统提示词分层</h1>
+  <p>提示词是第二个基石。Agora 把提示词分成两部分：跨轮不变的系统提示词，和每轮一句的当轮指令。这一课看系统提示词怎样一层层叠起来，以及哪些内容绝不能进 system。</p>
+  <div class="meta"><span>原文：白皮书 §2.2 · 专文 §2 · run.ts · speakers.ts · utility-runner.ts</span><span>阅读约 18 分钟</span><span>含 2 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>区分<a class="term" href="glossary.html#system-prompt">系统提示词</a>和<a class="term" href="glossary.html#user-prompt">当轮指令</a>，并各举一个 Agora 的例子。</li>
+    <li>说出 <code>prompts/</code> 下四类文件各给哪类 Agent 用。</li>
+    <li>按顺序列出发言人 <a class="term" href="glossary.html#append-system-prompt">--append-system-prompt</a> 的三段内容。</li>
+    <li>用“稳定吗、可信吗”两个问题，判断一段内容能不能进 system。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>两种提示词：系统提示词与当轮指令</h2>
+  <p>先说结论：Agora 的提示词工程只管两样东西。一样是跨轮稳定的“指令契约”，放在 system。另一样是这一轮要做的那件事，放在 user。</p>
+  <div class="grid-2">
+    <div class="kp"><div class="k">System Prompt</div><div class="v">稳定指令契约</div><p>只承载跨轮不变的身份、格式规则、安全边界和 JSON 输出 Schema。<code>prompts/</code> 下的 Markdown 文件全是这一类。</p></div>
+    <div class="kp"><div class="k">User Prompt</div><div class="v">当轮触发意图</div><p>唤醒这一次推理的指令。主持人：<code>/debate</code>、<code>just studio "&lt;goal&gt;"</code>。发言人：主持人刚问的那一句。后台子智能体：这一次的评估或规划任务。</p></div>
+  </div>
+  <blockquote class="src">在架构设计上，Agora 严格区分指令契约（Prompt Engineering）与动态上下文编排（Context Engineering）。<cite>白皮书 §2.2</cite></blockquote>
+  <p>注意边界。历史记录、资料片段、突发新闻也会和当轮问题一起进 user 槽位。但它们属于上下文工程，不属于提示词。<a href="AG08-context.html">AG08</a> 讲它们怎样组装。</p>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>prompts/ 目录：34 个系统提示词文件</h2>
+  <p>结论：<code>prompts/</code> 下的每个文件都是静态系统提示词，按“谁用它”分成五组。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>分组</th><th>文件</th><th>数量</th><th>谁用、怎样传入</th></tr>
+    <tr><td>格式主持提示词</td><td><code>moderator.md</code>（辩论）、<code>podcast-host.md</code>、<code>boardroom-host.md</code>、<code>pitch-host.md</code>、<code>learn-host.md</code>、<code>salon-host.md</code></td><td>6</td><td>主持人。justfile 的 <code>--system-prompt</code></td></tr>
+    <tr><td>主持人人设</td><td><code>hosts/dwarkesh.md</code>、<code>hosts/fridman.md</code>、<code>hosts/rogan.md</code></td><td>3</td><td>换主持人时。包进身份覆盖，经 <code>--append-system-prompt</code></td></tr>
+    <tr><td>发言人人设</td><td><code>trump.md</code>、<code>obama.md</code>、<code>huang.md</code> …（13 位内置发言人各一个）</td><td>13</td><td>发言人。run.ts 的 <code>--system-prompt</code></td></tr>
+    <tr><td>格式嘉宾叠层</td><td><code>podcast-guest.md</code>、<code>pitch-guest.md</code>、<code>learn-guest.md</code>、<code>salon-guest.md</code></td><td>4</td><td>发言人。<code>--append-system-prompt</code> 的第一段</td></tr>
+    <tr><td>后台任务提示词</td><td><code>judge.md</code>、<code>factchecker.md</code>、<code>study-notes.md</code>、<code>course-planner.md</code>、<code>producer.md</code>、<code>goal-critic.md</code>、<code>researcher.md</code>、<code>publisher.md</code></td><td>8</td><td>8 类后台子智能体。utility-runner.ts 的 <code>--system-prompt</code></td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ttl">数字核对</span>白皮书 §2.2 写“全部 33 个 Markdown 文件”。按仓库目录实数，<code>prompts/</code> 下有 31 个，<code>prompts/hosts/</code> 下有 3 个，共 34 个。原文没有说明差 1 个的原因。本课以目录实数为准。</div>
+  <p>默认主持人 sorkin 没有单独的人设文件。他的身份直接写在六个格式主持提示词里，例如 <code>moderator.md</code> 开头就是“你扮演 Andrew Ross Sorkin”。</p>
+  <div class="callout tip"><span class="ttl">自定义角色的提示词</span><code>personas.json</code> 里的角色可以给文件路径（<code>prompt</code>），也可以直接写内联文本（<code>promptText</code>，或 <code>inlinePrompt: true</code>）。内联文本也进 <code>--system-prompt</code>，效果和文件一样。</div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>系统提示词分层</h2>
+  <p>结论：每个 Agent 的 system 由两层组成。<code>--system-prompt</code> 放基础规则；<code>--append-system-prompt</code> 放身份或格式的附加层。两层都在启动时写死，整场不变。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>Agent</th><th>基础 <code>--system-prompt</code></th><th>附加 <code>--append-system-prompt</code></th></tr>
+    <tr><td>默认主持人 sorkin</td><td><code>prompts/&lt;format&gt;-host.md</code>（辩论是 <code>moderator.md</code>）</td><td>无</td></tr>
+    <tr><td>换主持人（非 sorkin）</td><td>同上</td><td><code>buildHostAppendPrompt()</code>：<a class="term" href="glossary.html#host-identity-override">Host Identity Override</a> + 人设文件</td></tr>
+    <tr><td>发言人（debate、boardroom）</td><td>角色人设：<code>promptText</code> 或 <code>prompts/&lt;id&gt;.md</code></td><td><code>buildSpeakerSystemAppend()</code>：信任边界 + 可选 <code>&lt;private_objective&gt;</code></td></tr>
+    <tr><td>发言人（podcast、pitch、learn、salon）</td><td>同上</td><td><a class="term" href="glossary.html#guest-overlay">格式嘉宾叠层</a> + 信任边界 + 可选 <code>&lt;private_objective&gt;</code></td></tr>
+    <tr><td>8 类后台子智能体</td><td><code>prompts/judge.md</code> 等 8 个文件之一</td><td>无（<code>buildUtilityPiArgs()</code> 统一装配）</td></tr>
+  </table></div>
+  <p>换主持人时，身份覆盖的开头是这样一句：</p>
+  <blockquote class="src">Host Identity Override: For this session you are NOT Andrew Ross Sorkin. You are playing ${host.name} as the host/moderator. Follow all format rules, `speak` tool workflow, English AI-simulation disclosure, and length limits from the base host prompt above …<cite>speakers.ts · buildHostAppendPrompt</cite></blockquote>
+  <p>这句话说明了分层的意图：基础层管“节目怎么主持”，附加层只换“谁在主持”。</p>
+  <p>发言人的附加层由 <code>buildSpeakerSystemAppend()</code> 按固定顺序拼成<b>一个</b>字符串：</p>
+  <ol class="steps">
+    <li>格式嘉宾叠层文件的内容（只有 podcast、pitch、learn、salon 有）。</li>
+    <li><code>SPEAKER_TRUST_BOUNDARY_PROMPT</code>：声明 XML 数据区不可信，只回答 <code>&lt;current_question&gt;</code>。</li>
+    <li>可选的 <code>&lt;private_objective&gt;…&lt;/private_objective&gt;</code>：只在这个角色有私密目标时加入。</li>
+  </ol>
+  <div class="callout note"><span class="ttl">补充：为什么只传一个 --append-system-prompt</span>ADR-0001 否决了“传多个重复的 --append-system-prompt”这个方案。理由是：那样要依赖 pi 对重复参数的拼接行为。如果将来 pi 改成“后者覆盖前者”，pi 会悄悄丢掉叠层或私密目标。在代码里先拼成一个字符串，行为最确定。详见 <a href="AG11-adr-0001.html">AG11</a>。</div>
+  <div class="callout tip"><span class="ttl">还有一层你看不见的</span>三类 Agent 都会加载仓库根目录的 <code>AGENTS.md</code>。即使传了 <code>--no-extensions --no-skills --no-prompt-templates --no-mcp</code>，pi 仍会把它注入 system。所以白皮书要求 AGENTS.md 保持精简：它是每个 Agent 都要付的固定前缀。</div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>动手：提示词叠层组装器</h2>
+  <p>选一个角色和格式。组装器按源码的顺序，列出这个 Agent 的 system 由哪几层组成，以及 user 里放的是什么。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">提示词叠层组装器：一个 Agent 的 system 与 user</div>
+    </div>
+    <div class="demo">
+      <div class="ctrls">
+        <label>角色 <select id="d1-role">
+          <option value="sorkin">默认主持人 sorkin</option>
+          <option value="dwarkesh">换主持人 dwarkesh</option>
+          <option value="speaker" selected>发言人 huang</option>
+          <option value="utility">后台子智能体</option>
+        </select></label>
+        <label id="d1-fmt-w">格式 <select id="d1-fmt">
+          <option>debate</option><option>podcast</option><option>boardroom</option><option>pitch</option><option selected>learn</option><option>salon</option>
+        </select></label>
+        <label id="d1-ut-w">任务 <select id="d1-ut">
+          <option value="judge">裁判 judge</option><option value="factchecker">事实核查</option><option value="study-notes">学习包</option><option value="course-planner">课程规划</option>
+          <option value="producer">自主制片</option><option value="goal-critic">收敛评估</option><option value="researcher">赛前研究</option><option value="publisher">赛后出版</option>
+        </select></label>
+        <label id="d1-po-w"><input type="checkbox" id="d1-po"> 剧本给 huang 一条私密目标</label>
+      </div>
+      <div class="stack2">
+        <div><div class="slot-h">system 槽位（从上到下拼接）</div><div id="d1-sys"></div></div>
+        <div><div class="slot-h">user 槽位</div><div id="d1-user"></div></div>
+      </div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">对比三组：debate 和 learn 的发言人（叠层有无）；勾上私密目标前后（system 多一层，user 不变）；sorkin 和 dwarkesh（基础层相同，只多一层身份覆盖）。<br><span class="data-note">示意：层的顺序和来源出自 run.ts 的 buildSpeakerPiArgs / buildSpeakerSystemAppend、speakers.ts 的 buildHostAppendPrompt、utility-runner.ts 的 buildUtilityPiArgs 与 justfile。AGENTS.md 的注入位置由 pi 决定，这里画在最上面只表示“它也在 system 里”。</span></div>
+  </div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>什么该进 system，什么不能进</h2>
+  <p>结论：判断一段内容能不能进 system，只问两个问题。它在多轮之间稳定吗？它的来源完全可信吗？两个答案都是“是”，才进 system。</p>
+  <blockquote class="src">决定一段内容放进 system 还是 user / assistant / tool，只需要同时问两个硬问题：1. 它在多轮之间是否稳定不变？…… 2. 它的来源是否完全可信？<cite>专文 §2</cite></blockquote>
+  <div class="vs">
+    <div><h4>铁律 1 · 维护前缀缓存</h4><p>模型按 token 前缀匹配缓存。system 只放多轮恒定的内容。轮次编号、历史或时间戳一旦拼进 system，每轮都会击穿<a class="term" href="glossary.html#prompt-cache">前缀缓存</a>。结果是首字延迟上升，输入成本增加。</p></div>
+    <div><h4>铁律 2 · 防间接注入</h4><p>system 拥有最高指令权威。外部原文、别人的发言、观众提问、突发新闻都是不可信数据。把它们抬进 system 后，模型可能把里面一句诱导性指令当成规则执行。这叫<a class="term" href="glossary.html#indirect-injection">间接提示词注入</a>。</p></div>
+  </div>
+  <p>专文 §2.1 列出了绝对不能放进 system 的五类内容：</p>
+  <ul class="checklist">
+    <li>每轮增长的对话历史（transcript）。</li>
+    <li>外部网页、PDF 原文、用户上传的资料。</li>
+    <li>其他智能体的发言内容。</li>
+    <li>盘中临时的突发新闻或观众提问。</li>
+    <li>当前时间戳、随机 UUID 这类高频变动的字段。</li>
+  </ul>
+  <p>反过来，私密目标可以进 system。它只给一个角色，但整场不变，又来自剧本作者，不是外部数据。这正是 ADR-0001 的决定之一。缓存和注入的机制细节在 <a href="AG10-prompt-vs-context.html">AG10</a> 展开。</p>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">分类练习：这段内容能进 system 吗</div>
+      <button class="btn" id="d2-all">显示全部答案</button>
+      <button class="btn" id="d2-reset">重来</button>
+    </div>
+    <div class="demo"><ul class="sort-list" id="d2-list"></ul></div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">每条只选一次。答完看两条理由：稳定吗（缓存）、可信吗（注入）。答案里还写出这条内容在 Agora 里实际落在哪个槽位。<br><span class="data-note">判定依据：专文 §2.1 槽位决策矩阵、白皮书 §2.2 B、ADR-0001。条目是演示用例子。</span></div>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>自测与速记</h2>
+  <div class="quiz" data-answer="1">
+    <div class="q">learn 模式下，有私密目标的嘉宾，其 --append-system-prompt 的三段顺序是？</div>
+    <div class="opts"><button>信任边界 → 叠层 → 私密目标</button><button>learn-guest.md 叠层 → 信任边界 → 私密目标</button><button>私密目标 → 叠层 → 信任边界</button><button>三段分别用三个 --append-system-prompt 传入</button></div>
+    <div class="explain"><code>buildSpeakerSystemAppend()</code> 先放格式叠层，再放 <code>SPEAKER_TRUST_BOUNDARY_PROMPT</code>，最后放 <code>&lt;private_objective&gt;</code>，合成一个字符串。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">下面哪一条可以放进 system？</div>
+    <div class="opts"><button>“第 2 轮，共 3 轮”</button><button>对手刚才的发言</button><button>用户传入的 PDF 片段</button><button>judge 的 JSON 输出 Schema</button></div>
+    <div class="explain">JSON Schema 整场不变，来自仓库作者，可信。轮次每轮都变；对手发言和 PDF 是不可信外部数据。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q"><code>just host=fridman cast=huang,obama debate …</code> 的主持人 system 包含什么？</div>
+    <div class="opts"><button>moderator.md + 身份覆盖（含 hosts/fridman.md）</button><button>只有 hosts/fridman.md</button><button>moderator.md + huang.md + obama.md</button><button>只有 moderator.md</button></div>
+    <div class="explain">基础层仍是辩论主持提示词 <code>moderator.md</code>。非 sorkin 时，<code>buildHostAppendPrompt()</code> 把 <code>prompts/hosts/fridman.md</code> 包进 Host Identity Override，经 --append-system-prompt 附加。</div>
+  </div>
+  <div class="quiz" data-answer="2">
+    <div class="q">关于 prompts/ 下文件的数量，课程的处理方式是？</div>
+    <div class="opts"><button>按白皮书写 33 个，不提目录</button><button>白皮书是错的，删掉这个数字</button><button>按目录实数写 34 个，并注明白皮书写的是 33 个</button><button>只数 prompts/ 根目录，写 31 个</button></div>
+    <div class="explain">文档与源码不一致时以源码为准，并在课文里写明差异。目录实数：根目录 31 + hosts/ 3 = 34。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>两种提示词</td><td>系统提示词 = 跨轮稳定的契约；当轮指令 = 这一轮要做的事</td></tr>
+    <tr><td>prompts/</td><td>34 个文件：6 主持 + 3 主持人人设 + 13 发言人 + 4 嘉宾叠层 + 8 后台任务</td></tr>
+    <tr><td>两层 system</td><td>--system-prompt 放基础规则；--append-system-prompt 放身份或格式附加层</td></tr>
+    <tr><td>发言人附加层</td><td>叠层 → 信任边界 → 私密目标，拼成一个字符串</td></tr>
+    <tr><td>进 system 的条件</td><td>稳定，并且可信。两个都满足才进</td></tr>
+    <tr><td>绝不进 system</td><td>历史、外部原文、他人发言、突发新闻与观众提问、时间戳</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG08-context.html"><small>下一课 · AG08</small>上下文：四个物理槽位与上下文物化</a>
+    <a href="AG10-prompt-vs-context.html"><small>AG10</small>提示词工程与上下文工程的边界</a>
+    <a href="AG11-adr-0001.html"><small>AG11</small>实战：ADR-0001</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG07-prompts.html"></nav>
+<p class="disclaimer">原文：《Agora：多智能体 Pi 演播室架构与工程白皮书》§2.2（v2.0）、《Prompt Engineering 与 Context Engineering 的工程边界》§2，以及 prompts/、run.ts、speakers.ts、utility-runner.ts。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 1. 叠层组装器 ---- */
+  const HOSTP = { debate: "moderator.md", podcast: "podcast-host.md", boardroom: "boardroom-host.md", pitch: "pitch-host.md", learn: "learn-host.md", salon: "salon-host.md" };
+  const OVERLAY = { podcast: "podcast-guest.md", pitch: "pitch-guest.md", learn: "learn-guest.md", salon: "salon-guest.md" };
+  const UTMOD = { judge: "judge.ts", factchecker: "factcheck.ts", "study-notes": "study.ts", "course-planner": "course.ts", producer: "producer.ts", "goal-critic": "critic.ts", researcher: "research-publish.ts", publisher: "research-publish.ts" };
+  const UTBUILD = { judge: "buildJudgePrompt", factchecker: "buildFactCheckPrompt", "study-notes": "buildStudyPrompt", "course-planner": "buildCoursePlanPrompt", producer: "buildProducerPrompt", "goal-critic": "buildCriticPrompt", researcher: "buildResearchPrompt", publisher: "buildPublishPrompt" };
+  const lay = (name, text, src, cls) => "<div class=\"lay " + (cls || "") + "\"><b>" + CL.esc(name) + "</b>" + (cls === "var" ? "<span class=\"pill-s\">每轮变化</span>" : cls === "none" ? "" : "<span class=\"pill-s\">整场恒定</span>") + "<br>" + CL.esc(text) + (src ? "<span class=\"src\">" + CL.esc(src) + "</span>" : "") + "</div>";
+  function draw1() {
+    const role = CL.$("#d1-role").value, fmt = CL.$("#d1-fmt").value, ut = CL.$("#d1-ut").value, po = CL.$("#d1-po").checked;
+    CL.$("#d1-fmt-w").style.display = role === "utility" ? "none" : "";
+    CL.$("#d1-ut-w").style.display = role === "utility" ? "" : "none";
+    CL.$("#d1-po-w").style.display = role === "speaker" ? "" : "none";
+    const S = [], U = [];
+    let n = 0, note = "";
+    S.push(lay("AGENTS.md", "仓库级精简契约，pi 自动注入。", "三类 Agent 都有")); n++;
+    if (role === "sorkin" || role === "dwarkesh") {
+      S.push(lay("--system-prompt", "格式主持提示词：节目流程、speak 工具用法、英语 AI 模拟声明、篇幅限制。", "prompts/" + HOSTP[fmt] + "（justfile）")); n++;
+      if (role === "dwarkesh") { S.push(lay("--append-system-prompt", "Host Identity Override：你不是 Sorkin，改扮 Dwarkesh Patel，保留基础提示词的全部规则。后接人设全文。", "buildHostAppendPrompt() + prompts/hosts/dwarkesh.md")); n++; }
+      else S.push(lay("--append-system-prompt", "无。host=sorkin 时 buildHostAppendPrompt() 返回 undefined。", "", "none"));
+      U.push(lay("第一条 user", "斜杠命令触发的启动消息，如 /" + fmt + " 3 Topic。", "justfile 最后一个参数", "var"));
+      U.push(lay("之后", "speak 等工具的返回值进 tool 槽位，不进 user（见 AG08）。", "", "none"));
+      note = role === "dwarkesh" ? "换主持人只多一层身份覆盖，基础层和 sorkin 完全相同。" : "默认主持人没有附加层，身份就写在格式主持提示词里。";
+    } else if (role === "speaker") {
+      S.push(lay("--system-prompt", "huang 的角色人设：说话风格、世界观、事实边界。", "prompts/huang.md（run.ts：promptText ?? 文件路径）")); n++;
+      const parts = [];
+      if (OVERLAY[fmt]) { parts.push(1); S.push(lay("append ① 格式嘉宾叠层", "把辩论人设改造成 " + fmt + " 嘉宾的附加规则。", "prompts/" + OVERLAY[fmt])); n++; }
+      else S.push(lay("append ① 格式嘉宾叠层", fmt + " 没有嘉宾叠层，跳过。", "", "none"));
+      S.push(lay("append ② 信任边界声明", "XML 数据区一律当作不可信参考数据；只回答 <current_question>。", "SPEAKER_TRUST_BOUNDARY_PROMPT（run.ts）")); n++;
+      if (po) { S.push(lay("append ③ <private_objective>", "[私密目标 — 仅你可见……] + 目标原文 + “自然推进，不要暴露”。", "formatPrivateObjectivePrompt()（scenario.ts）")); n++; }
+      else S.push(lay("append ③ <private_objective>", "这个角色没有私密目标，不加入。", "", "none"));
+      U.push(lay("stdin → user", "<session_state> … <transcript> … <current_question>主持人刚问的那一句</current_question>", "build*Message() 物化（见 AG08）", "var"));
+      const segs = (OVERLAY[fmt] ? 1 : 0) + 1 + (po ? 1 : 0);
+      note = (segs === 1 ? "附加层只有信任边界声明一段，也用一个 --append-system-prompt 传入。" : "附加层的" + (segs === 3 ? "三" : "两") + "段合成一个 --append-system-prompt 字符串。") + (po ? "私密目标在 system 里，user 里看不到它。" : "");
+    } else {
+      S.push(lay("--system-prompt", "任务规则和严格的 JSON 输出 Schema。", "prompts/" + ut + ".md（" + UTMOD[ut] + " → runUtilityPrompt）")); n++;
+      S.push(lay("--append-system-prompt", "无。buildUtilityPiArgs() 不传附加层。", "", "none"));
+      U.push(lay("stdin → user", "这一次的任务文本：目标、文字稿、白板、资料等，视任务而定。", UTBUILD[ut] + "()", "var"));
+      note = "后台子智能体只有一层基础提示词，加上 --no-tools，输出只能是 JSON。";
+    }
+    CL.$("#d1-sys").innerHTML = S.join("");
+    CL.$("#d1-user").innerHTML = U.join("");
+    CL.$("#d1-out").textContent = "system 共 " + n + " 层（含 AGENTS.md），全部整场恒定。同一个 Agent 多轮请求时，system 前缀完全相同，可以命中前缀缓存。\n" + note;
+  }
+  ["#d1-role", "#d1-fmt", "#d1-ut", "#d1-po"].forEach((id) => CL.$(id).addEventListener("input", draw1));
+  draw1();
+
+  /* ---- 2. 分类练习 ---- */
+  const ITEMS = [
+    ["角色人设 prompts/huang.md", true, "稳定：整场不变。可信：仓库作者写的。", "system（--system-prompt）"],
+    ["judge 的 JSON 输出 Schema", true, "稳定：每次任务相同。可信：仓库作者写的。", "system（prompts/judge.md）"],
+    ["“第 2 轮，共 3 轮”这样的进度", false, "不稳定：每轮都变，放 system 会击穿前缀缓存。", "user 的 <session_state>"],
+    ["对手 amodei 刚才的发言", false, "不稳定，也不可信：别人的话里可能藏着指令。", "user 的 <transcript>"],
+    ["用户用 source= 传入的 PDF 片段", false, "不可信：外部原文。也会随检索变化。", "user 的 <sources>，或 tool 槽位的检索结果"],
+    ["观众用 /ask 提的问题", false, "不可信，也是盘中临时内容。", "主持人收到的 [流程提示]（tool 槽位）"],
+    ["剧本给 huang 的私密目标", true, "稳定：整场不变。可信：剧本作者写的行为指令，不是外部数据。", "system（<private_objective>，ADR-0001）"],
+    ["当前时间戳", false, "不稳定：每次请求都变。", "不需要时就不放；需要时放 user"],
+    ["信任边界声明 SPEAKER_TRUST_BOUNDARY_PROMPT", true, "稳定：常量。可信：代码里写死的安全规则。", "system（--append-system-prompt）"],
+    ["/event 注入的突发新闻", false, "不可信，且是盘中临时内容。", "user 的 <breaking_news>"],
+    ["仓库根目录的 AGENTS.md", true, "稳定：启动时读一次。可信：仓库自己的契约。", "system（pi 自动注入）"],
+    ["主持人这一轮问 huang 的问题", false, "不稳定：每轮不同。它是当轮指令，不是规则。", "user 的 <current_question>"],
+  ];
+  const ans = {};
+  function draw2() {
+    CL.$("#d2-list").innerHTML = ITEMS.map(([t, sys, why, slot], i) => {
+      const a = ans[i], done = a !== undefined, right = done && a === sys;
+      return "<li class=\"" + (done ? "done " + (right ? "right" : "wrong") : "") + "\"><span>" + (i + 1) + ". " + CL.esc(t) + "</span><span class=\"bt\">" +
+        "<button class=\"btn" + (a === true ? " on" : "") + "\" data-i=\"" + i + "\" data-v=\"1\"" + (done ? " disabled" : "") + ">放 system</button>" +
+        "<button class=\"btn" + (a === false ? " on" : "") + "\" data-i=\"" + i + "\" data-v=\"0\"" + (done ? " disabled" : "") + ">不放 system</button></span>" +
+        "<span class=\"why\">答案：" + (sys ? "放 system" : "不放 system") + "。" + CL.esc(why) + " 实际位置：" + CL.esc(slot) + "。</span></li>";
+    }).join("");
+    CL.$$("#d2-list [data-i]").forEach((b) => b.addEventListener("click", () => { ans[+b.dataset.i] = b.dataset.v === "1"; draw2(); }));
+    const keys = Object.keys(ans), ok = keys.filter((k) => ans[k] === ITEMS[k][1]).length;
+    const nSys = ITEMS.filter((x) => x[1]).length;
+    CL.$("#d2-out").textContent = "已答 " + keys.length + " / " + ITEMS.length + "，答对 " + ok + "。" +
+      (keys.length === ITEMS.length ? "\n全部答完。12 条里只有 " + nSys + " 条能进 system：它们都既稳定又可信。其余 " + (ITEMS.length - nSys) + " 条至少有一个问题答“否”。" : "");
+  }
+  CL.$("#d2-all").addEventListener("click", () => { ITEMS.forEach((x, i) => { if (ans[i] === undefined) ans[i] = x[1]; }); draw2(); });
+  CL.$("#d2-reset").addEventListener("click", () => { for (const k in ans) delete ans[k]; draw2(); });
+  draw2();
+});
+</script>
+</body>
+</html>

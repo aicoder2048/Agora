@@ -1,0 +1,303 @@
+{
+  "lesson": "AG07-prompts.html",
+  "title": "提示词：系统提示词分层",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到第七课。上一课讲了四大基石的框架和第一个基石，模型。这一课讲第二个基石，提示词。一句话预告：系统提示词是一层一层叠起来的，而且整场不变。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到四件事。区分系统提示词和当轮指令。说出 prompts 目录里各类文件给谁用。按顺序说出发言人附加层的三段内容。用两个问题判断一段内容能不能进 system。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "第一个重点：提示词只有两种。一种是系统提示词，跨轮不变的契约：身份、规则、安全边界、输出格式。另一种是当轮指令，这一轮要做的那件事。好比员工手册和今天的工单，手册一年不变，工单每天都换。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .grid-2",
+      "say": "对应到 Agora。主持人的当轮指令是你输入的斜杠命令。发言人的当轮指令是主持人刚问的那一句。后台子智能体的当轮指令，是这一次的评估或规划任务。注意，历史记录和资料也进 user 槽位，但它们属于上下文，下一课再讲。"
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .tbl",
+      "say": "再看 prompts 目录。这里每个文件都是静态系统提示词，按谁用它分五组：六个格式主持提示词，三个主持人人设，十三个发言人人设，四个嘉宾叠层，八个后台任务提示词。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .callout.warn",
+      "say": "加起来是 34 个。白皮书写的是 33 个，课程按目录实数写 34 个，并注明差异。文档和源码不一致时，以源码为准。另外，默认主持人 sorkin 没有单独的人设文件，他的身份直接写在六个格式主持提示词里。"
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 h2",
+      "say": "第二个重点：系统提示词分两层。底层是 system prompt 参数，放基础规则。上层是 append system prompt 参数，放身份或格式的附加层。两层都在启动时写死，整场不变。"
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 blockquote.src",
+      "say": "换主持人时，附加层的开头就是这句身份覆盖：这一场你不是 Sorkin，你扮演另一位主持人，但要遵守基础提示词里的全部规则。基础层管节目怎么主持，附加层只换谁在主持。"
+    },
+    {
+      "id": "s3-03",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .steps",
+      "say": "发言人的附加层有三段，顺序固定。第一段，格式嘉宾叠层，只有播客、路演、学习和沙龙有。第二段，信任边界声明。第三段，可选的私密目标。三段先在代码里拼成一个字符串，只传一个参数。"
+    },
+    {
+      "id": "s3-04",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .callout.note",
+      "say": "为什么只传一个？课程在这里补充了 ADR 零零一的理由。如果传三个重复参数，就要依赖 pi 怎么处理重复参数。哪天 pi 改成后者覆盖前者，叠层或私密目标就会悄悄丢掉。先拼成一个字符串，行为最确定。"
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "打开叠层组装器。先选辩论里的发言人 huang。system 一共三层：AGENTS 点 md，huang 的人设，再加信任边界声明。辩论没有嘉宾叠层，所以附加层只有一段。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "speaker"
+        },
+        {
+          "set": "#d1-fmt",
+          "value": "debate"
+        },
+        {
+          "set": "#d1-ut",
+          "value": "judge"
+        },
+        {
+          "set": "#d1-po",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "把格式换成学习播客，再勾上私密目标。system 变成五层：多了 learn guest 叠层和私密目标。附加层的三段合成一个字符串。注意右边的 user 槽位一点没变，私密目标只在 system 里。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "speaker"
+        },
+        {
+          "set": "#d1-fmt",
+          "value": "learn"
+        },
+        {
+          "set": "#d1-ut",
+          "value": "judge"
+        },
+        {
+          "set": "#d1-po",
+          "value": "true"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "再对比主持人。默认的 sorkin 只有两层：AGENTS 点 md 和格式主持提示词，没有附加层。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "sorkin"
+        },
+        {
+          "set": "#d1-fmt",
+          "value": "debate"
+        },
+        {
+          "set": "#d1-ut",
+          "value": "judge"
+        },
+        {
+          "set": "#d1-po",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-04",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "换成 dwarkesh，多了一层身份覆盖，变成三层。基础层和 sorkin 完全一样。这就是分层的好处：换主持人，不用重写节目规则。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "dwarkesh"
+        },
+        {
+          "set": "#d1-fmt",
+          "value": "debate"
+        },
+        {
+          "set": "#d1-ut",
+          "value": "judge"
+        },
+        {
+          "set": "#d1-po",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 h2",
+      "say": "第三个重点，也是这一课最实用的一条：判断一段内容能不能进 system，只问两个问题。它在多轮之间稳定吗？它的来源完全可信吗？两个都答是，才能进。"
+    },
+    {
+      "id": "s5-02",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .vs",
+      "say": "两条铁律分别对应这两个问题。稳定，是为了前缀缓存：轮次编号一拼进 system，每轮缓存都会失效，又慢又贵。可信，是为了防注入：system 权威最高，别人发言里藏的一句指令，放进 system 就可能被当成规则执行。"
+    },
+    {
+      "id": "s5-03",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .checklist",
+      "say": "所以这五类内容绝不进 system：对话历史，外部原文，别人的发言，突发新闻和观众提问，还有时间戳。反过来，私密目标可以进，它整场不变，又来自剧本作者。"
+    },
+    {
+      "id": "s5-04",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "来做分类练习。我先故意答错一条：把“第 2 轮，共 3 轮”放进 system。看理由，它每轮都变，会击穿前缀缓存。它实际落在 user 的 session state 里。",
+      "actions": [
+        {
+          "click": "#d2-reset"
+        },
+        {
+          "click": "#d2-list [data-i=\"2\"][data-v=\"1\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s5-05",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "再点显示全部答案。读数说，十二条里只有 5 条能进 system。它们都既稳定又可信：人设、输出格式、私密目标、信任边界声明，还有 AGENTS 点 md。",
+      "actions": [
+        {
+          "click": "#d2-reset"
+        },
+        {
+          "click": "#d2-all"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s5-06",
+      "section": "s5",
+      "kind": "proxy",
+      "target": "#s5",
+      "say": "讲到这里，有同学可能会问：私密目标只给一个角色，为什么还能放 system？换了角色不就变了吗？我们请助教来说说。",
+      "question": "Agora 的私密目标只属于某一个发言人，为什么放进 system 槽位不会破坏前缀缓存？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第一题。学习模式下，有私密目标的嘉宾，附加层三段的顺序是？A，信任边界、叠层、私密目标。B，learn guest 叠层、信任边界、私密目标。C，私密目标、叠层、信任边界。D，三段分别用三个参数传入。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 B。代码先放格式叠层，再放信任边界，最后放私密目标，合成一个字符串。D 正是 ADR 否决掉的做法。"
+    },
+    {
+      "id": "s6-02",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第二题。下面哪一条可以放进 system？A，第 2 轮，共 3 轮。B，对手刚才的发言。C，用户传入的 PDF 片段。D，裁判的 JSON 输出格式。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 D。输出格式整场不变，来自仓库作者，可信。A 每轮都变。B 和 C 是不可信的外部数据。"
+    },
+    {
+      "id": "s6-03",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第三题。host 等于 fridman 的一场辩论，主持人的 system 包含什么？A，moderator 点 md 加身份覆盖。B，只有 fridman 的人设。C，moderator 点 md 加两位辩手的人设。D，只有 moderator 点 md。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 A。基础层仍是辩论主持提示词。非 sorkin 时，fridman 的人设包进身份覆盖，作为附加层加上去。"
+    },
+    {
+      "id": "s6-04",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第四题。关于 prompts 目录的文件数，课程怎么处理？A，照白皮书写 33 个。B，删掉这个数字。C，按目录实数写 34 个，并注明白皮书写的是 33 个。D，只数根目录，写 31 个。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 C。文档和源码不一致时以源码为准，并写明差异。根目录 31 个，加 hosts 目录 3 个，共 34 个。"
+    },
+    {
+      "id": "s6-05",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .tbl",
+      "say": "收个尾。这一课的主线是：系统提示词是跨轮不变的契约，分两层叠起来，基础规则在下，身份和格式在上。发言人的附加层按叠层、信任边界、私密目标的顺序拼成一个字符串。进不进 system，只问稳定吗、可信吗。"
+    },
+    {
+      "id": "s6-06",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .related",
+      "say": "下一课讲第三个基石，上下文。那些不能进 system 的历史、资料和突发新闻，到底放在哪里，又是怎样组装成一条消息的，我们下一课见。"
+    }
+  ]
+}

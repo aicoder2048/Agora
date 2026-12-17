@@ -1,0 +1,308 @@
+{
+  "lesson": "AG06-agents-models.html",
+  "title": "三类 Pi Agent 与大模型",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到第六课。前五课我们学会了用 Agora：启动命令、六种格式、语音和目录。从这一课起进入技术篇，把 Agora 当教材，拆开看一个多智能体系统是怎么搭起来的。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero h1",
+      "say": "技术篇的骨架是四大基石：模型、提示词、上下文、工具。这一课先立起这个框架，再认识 Agora 的三类 Agent，最后讲第一个基石，模型。"
+    },
+    {
+      "id": "s0-03",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到四件事。说出四大基石各管什么。对比三类 Agent 的寿命和工具数。算出一场节目派生多少个子进程。按优先级链，判断一个角色最终用哪个模型。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "第一个重点：四大基石是四个契约。你可以把一个 Agent 想成一位临时请来的演员。模型是请的哪位演员，提示词是角色说明书，上下文是这一场递给他的剧本，工具是允许他碰的道具。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .grid-2",
+      "say": "对应到 Agora。模型决定谁在推理、思考多深。提示词是跨轮不变的身份和规则。上下文是这一轮它看到的记录和资料。工具是它能做的动作：主持人五个，发言人两个只读，后台子智能体一个都没有。"
+    },
+    {
+      "id": "s1-03",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .callout.note",
+      "say": "课程这里补充了一点：为什么叫契约。因为这四样都在进程启动时写死了，模型参数、系统提示词、写进 stdin 的消息、工具白名单。启动以后，Agent 自己改不了。以后你想改一个 Agent 的行为，先问一句：我改的是哪个契约？"
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .tbl",
+      "say": "第二个重点：三类 Agent。分类只看两件事，活多久，能用什么工具。主持人常驻，有状态，五个工具。发言人每发言一次就新开一个进程，说完就退出。八类后台子智能体，也是用一次就退出，而且零工具。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "看全景图。我点主持人，下面列出它的四个契约：模型是 moderator model，提示词是格式主持文件，上下文是完整的会话历史，工具是五个编排工具。",
+      "actions": [
+        {
+          "click": "#demo1 [data-pick=\"host\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s2-03",
+      "section": "s2",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "再点发言人对比一下。同一个 pi 程序，参数一换，能力完全不同。发言人没有会话历史，每次从 stdin 拿上下文。工具最多两个只读的：calc，有资料索引时再加 lookup source。",
+      "actions": [
+        {
+          "click": "#demo1 [data-pick=\"speaker\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s2-04",
+      "section": "s2",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "最后点裁判。八类后台子智能体长得几乎一样，只有系统提示词文件不同，其余参数相同，都是零工具，只输出 JSON。",
+      "actions": [
+        {
+          "click": "#demo1 [data-pick=\"judge\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 h2",
+      "say": "接下来看生命周期。整场节目只有一个主持人进程，其他 Agent 都是用一次就退出的子进程。这带来三个后果：发言人没有跨轮记忆；它看不到主持人的思考，也看不到别人的私密目标；每个子进程有五分钟超时，卡住了也拖不垮主持人。"
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "我们算一算进程数。两轮、两位辩手，不开核查和裁判。读数是 4 个子进程，全是发言人，2 轮乘 2 人。主持人始终只有 1 个。",
+      "actions": [
+        {
+          "set": "#d2-r",
+          "value": "2"
+        },
+        {
+          "set": "#d2-n",
+          "value": "2"
+        },
+        {
+          "set": "#d2-fc",
+          "value": "false"
+        },
+        {
+          "set": "#d2-jd",
+          "value": "false"
+        },
+        {
+          "wait": 600
+        }
+      ]
+    },
+    {
+      "id": "s3-03",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "现在拉到三轮、四个人，再打开事实核查。子进程一下变成 24 个：发言人 12 个，事实核查 12 个。每次发言后多一个核查进程，所以数量翻倍。而每个发言人进程平均只活四十多秒。",
+      "actions": [
+        {
+          "set": "#d2-r",
+          "value": "3"
+        },
+        {
+          "set": "#d2-n",
+          "value": "4"
+        },
+        {
+          "set": "#d2-fc",
+          "value": "true"
+        },
+        {
+          "set": "#d2-jd",
+          "value": "false"
+        },
+        {
+          "wait": 600
+        }
+      ]
+    },
+    {
+      "id": "s3-04",
+      "section": "s3",
+      "kind": "proxy",
+      "target": "#s3",
+      "say": "讲到这里你可能会问：每次发言都新开一个进程，启动开销会不会很大？为什么不让发言人常驻？我们请助教来说说。",
+      "question": "Agora 每次发言都新派生一个无状态 pi 子进程，而不让发言人常驻保留会话。这样做的代价和好处各是什么？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 h2",
+      "say": "第三个重点：模型按角色配置。白皮书说，这样一场节目可以混用不同模型家族，减少观点趋同。比如黄仁勋用 DeepSeek，奥巴马用 Codex 的模型，两个人的思路就不容易撞在一起。"
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .tbl",
+      "say": "每类角色有自己的优先级链。主持人只认 justfile 的 moderator model。内置发言人是三层：代码里的默认值，personas 点 json，命令行的 models，后面的覆盖前面的。后台子智能体也是三层：默认常量，环境变量，代码里的显式参数。"
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .callout.warn",
+      "say": "动手改之前，先看这条警告。换模型就是换计费方。DeepSeek 和 Codex 的计费方式不一样。用 models 或 moderator model 之前，先确认目标 provider 怎么收费。"
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "打开模型解析器。选 trump，什么都不勾，生效的是第一层，代码里的默认值。",
+      "actions": [
+        {
+          "set": "#d3-role",
+          "value": "trump"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s5-02",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "现在同时勾上 personas 点 json 和命令行 models。看谁赢：第三层，命令行。模型又回到了 DeepSeek flash。因为 loadSpeakers 最后一步才应用 AGORA MODELS，所以它的优先级最高。",
+      "actions": [
+        {
+          "set": "#d3-role",
+          "value": "trump"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "set": "#d3-toggles [data-t=\"p\"]",
+          "value": "true"
+        },
+        {
+          "set": "#d3-toggles [data-t=\"m\"]",
+          "value": "true"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s5-03",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "再试主持人。勾上“在 AGORA MODELS 里写 moderator”。启动直接失败。主持人的模型只能用 moderator model 改，这是故意设计的一道防线。",
+      "actions": [
+        {
+          "set": "#d3-role",
+          "value": "host"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "set": "#d3-toggles [data-t=\"bad\"]",
+          "value": "true"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第一题。想让 huang 在辩论里改用 Codex 的模型，又不改任何文件，怎么做？A，设 moderator model。B，改 speakers 点 ts 里的默认值。C，设 models 等于 huang 等于那个模型。D，设 AGORA UTILITY MODEL。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 C。models 导出成 AGORA MODELS，是发言人链的最后一层，优先级最高。A 只管主持人，D 只管后台子智能体。B 要改文件，不符合题意。"
+    },
+    {
+      "id": "s6-02",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第二题。一场三轮、四人的辩论，开了事实核查，没开裁判。一共派生多少个子进程？A，24。B，12。C，13。D，25。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 A，24。发言十二次，派生十二个发言人进程。每次发言后再派生一个核查进程，又是十二个。主持人是父进程，不算子进程。"
+    },
+    {
+      "id": "s6-03",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第三题，注意是选不对的。A，发言人不加载 index 点 ts，所以不能调用 speak。B，八类后台子智能体都用 no tools 运行。C，自定义角色不写 model 时用 DeepSeek flash。D，在 AGORA MODELS 里写 moderator，可以覆盖主持人模型。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 D，它是错的。parseModelOverrides 遇到 moderator 会直接报错，提示改用 moderator model。其余三条都对。"
+    },
+    {
+      "id": "s6-04",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第四题。一位开发者给裁判的提示词加了一条评分规则。按四大基石，这改的是哪个契约？A，模型。B，提示词。C，上下文。D，工具。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 B。评分规则跨轮稳定，写在 judge 点 md 这个系统提示词里，属于提示词契约。下一课就讲它。"
+    },
+    {
+      "id": "s6-05",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .tbl",
+      "say": "收个尾。这一课的主线是：一个 Agent 由四个契约界定。Agora 用三类 Agent 落实它：常驻的主持人，即生即灭的发言人，零工具的后台子智能体。模型这个契约按角色配置，各有一条优先级链，主持人那条最窄，只认 moderator model。"
+    },
+    {
+      "id": "s6-06",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .related",
+      "say": "下一课讲第二个基石，提示词。我们会看到系统提示词怎样一层一层叠起来，以及哪些内容绝对不能放进 system。"
+    }
+  ]
+}

@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三类 Pi Agent 与大模型 · AG06</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .agents [data-node] { cursor: pointer; transition: opacity .2s; }
+  .agents .tag { font-family: var(--mono); font-size: 11px; fill: var(--accent); font-weight: 700; }
+  .row-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; font-size: 13.5px; color: var(--ink-3); }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+  .pillars { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+  .pillars .pc { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); font-size: 13px; color: var(--ink-2); }
+  .pillars .pc b { display: block; color: var(--brand); font-size: 13.5px; margin-bottom: 3px; }
+  @media (max-width: 760px) { .pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .ctrls { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-3); align-items: center; }
+  .ctrls select { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .layers { list-style: none; padding: 0; margin: 6px 0; }
+  .layers li { border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; margin: 6px 0; font-size: 13.5px; background: var(--surface); color: var(--ink-2); }
+  .layers li.win { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 25%, transparent); color: var(--ink); }
+  .layers li.off { opacity: .45; }
+  .layers li.err { border-color: var(--down); color: var(--down); }
+  .layers code { font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">四大基石：四个显式契约</a></li>
+    <li><a href="#s2">三类 Pi Agent</a></li>
+    <li><a href="#s3">生命周期：谁常驻，谁即生即灭</a></li>
+    <li><a href="#s4">模型配置：按角色的优先级链</a></li>
+    <li><a href="#s5">动手：模型解析器</a></li>
+    <li><a href="#s6">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG06 · 技术篇：智能体四大基石</div>
+  <h1>三类 Pi Agent 与大模型</h1>
+  <p>Agora 里的每一个智能体，都由模型、提示词、上下文、工具四个契约界定。这一课先建立这个框架，再看 Agora 的三类 Agent，最后讲第一个基石：每类 Agent 的模型怎么决定。</p>
+  <div class="meta"><span>原文：白皮书 §2、§2.1 · speakers.ts · utility-runner.ts</span><span>阅读约 18 分钟</span><span>含 3 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>说出<a class="term" href="glossary.html#four-pillars">四大基石</a>各管什么，并把一个改动归到其中一个基石。</li>
+    <li>对比<a class="term" href="glossary.html#host-agent">主持人</a>、<a class="term" href="glossary.html#speaker-agent">发言人</a>、<a class="term" href="glossary.html#utility-agent">后台子智能体</a>的生命周期、会话态和工具数。</li>
+    <li>算出一场节目会派生多少个子进程。</li>
+    <li>按<a class="term" href="glossary.html#model-chain">模型优先级链</a>判断某个角色最终用哪个模型。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>四大基石：四个显式契约</h2>
+  <p>先说结论：白皮书用四个契约描述每一类 Agent。改一个 Agent 的行为时，先问改的是哪一个契约。</p>
+  <blockquote class="src">Agora 中的全部智能体按生命周期与权限边界划分为三类 Pi Agent，每一类都由四个显式契约精确界定：模型（Model）、提示词工程（Prompt）、上下文工程（Context）与工具治理（Tools）。<cite>白皮书 §2</cite></blockquote>
+  <div class="grid-2">
+    <div class="kp"><div class="k">基石 1 · 本课</div><div class="v">模型</div><p>谁在推理。哪个 provider、哪个模型、多大思考深度。Agora 按角色配置，一场节目可以混用不同模型家族。</p></div>
+    <div class="kp"><div class="k">基石 2 · <a href="AG07-prompts.html">AG07</a></div><div class="v">提示词</div><p>它是谁、守什么规则。跨轮稳定的身份、格式规则、安全边界、输出 Schema，加上当轮要做的任务。</p></div>
+    <div class="kp"><div class="k">基石 3 · <a href="AG08-context.html">AG08</a></div><div class="v">上下文</div><p>它这一轮看到什么。历史记录、资料片段、突发新闻、跨集摘要，以及它们落在哪个消息槽位。</p></div>
+    <div class="kp"><div class="k">基石 4 · <a href="AG09-tools.html">AG09</a></div><div class="v">工具</div><p>它能做什么动作。主持人 5 个、发言人 2 个只读、后台子智能体 0 个。</p></div>
+  </div>
+  <div class="callout note"><span class="ttl">补充：为什么叫“契约”</span>四个基石都写在进程启动参数或启动前的代码里：<code>--model</code>、<code>--system-prompt</code>、stdin 写入的消息、<code>--tools</code>。启动后，Agent 改不了它们。所以它们是 Harness 和模型之间的约定，不是模型自己的选择。这一点在 <a href="AG12-harness.html">AG12</a> 展开。</div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>三类 Pi Agent</h2>
+  <p>Agora 的 Agent 全部用 pi 运行，但分成三类。分类依据是两件事：活多久，能用什么工具。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>类别</th><th>生命周期与会话态</th><th>工具</th><th>职责与入口</th></tr>
+    <tr><td><b>主持人</b>（Host）</td><td>长生命周期。交互模式有状态，支持 <code>/tree</code> 分支恢复；课程和演播室里是无头 <code>--mode rpc --no-session</code></td><td>5 个编排与核查工具</td><td>开场、控场、资料检索、白板、盘中核查。<code>justfile</code>、<code>extensions/agora/index.ts</code></td></tr>
+    <tr><td><b>发言人</b>（Speaker）</td><td>单次发言即生即灭（<code>-p --mode json --no-session</code>）</td><td>2 个只读工具：<code>calc</code>、<code>lookup_source</code></td><td>以指定人设回应当前问题，不能再派生子智能体。<code>run.ts</code></td></tr>
+    <tr><td><b>后台子智能体</b>（8 类）</td><td>单次任务即生即灭（<code>-p --mode json --no-session</code>）</td><td>0 个（<code>--no-tools</code>）</td><td>裁判、事实核查、学习包、课程规划、自主制片、收敛评估、赛前研究、赛后出版。<code>utility-runner.ts</code></td></tr>
+  </table></div>
+  <p>下面的全景图把三类 Agent 画在一起。点任意一个方框，看它的四个契约。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">全景图：三类 Agent 与它们的四个契约</div>
+    </div>
+    <div class="demo">
+      <div class="row-btns">快速选择：
+        <button class="btn" data-pick="host">主持人</button><button class="btn" data-pick="speaker">发言人</button><button class="btn" data-pick="judge">裁判</button><button class="btn" data-pick="critic">收敛评估器</button>
+      </div>
+      <svg class="agents" viewBox="0 0 900 330" role="img" aria-label="三类 Pi Agent 关系示意">
+        <defs><marker id="ar6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="currentColor"/></marker></defs>
+        <g style="color: var(--ink-3)">
+          <path class="edge" d="M450 50 V35" />
+          <path class="edge" d="M330 125 L200 175" marker-end="url(#ar6)"/>
+          <path class="edge" d="M570 125 L690 175" marker-end="url(#ar6)"/>
+        </g>
+        <text class="sm" x="450" y="22" text-anchor="middle">just debate … → exec pi（一个进程，整场常驻）</text>
+        <g data-node="host"><rect class="box" x="300" y="45" width="300" height="80" rx="10"/><text x="450" y="78" text-anchor="middle" style="font-weight:700">主持人 Pi Agent</text><text class="sm" x="450" y="98" text-anchor="middle">有状态 · 5 个工具 · index.ts</text><text class="tag" x="310" y="60">HOST</text></g>
+        <text class="sm" x="205" y="160" text-anchor="middle">speak → 每次发言派生</text>
+        <text class="sm" x="690" y="160" text-anchor="middle">runUtilityPrompt → 每次任务派生</text>
+        <text class="sm" x="450" y="318" text-anchor="middle">三类 Agent 都会加载仓库根目录的 AGENTS.md（Pi 自动注入）</text>
+        <g data-node="speaker"><rect class="box" x="40" y="180" width="320" height="70" rx="10"/><text x="200" y="210" text-anchor="middle" style="font-weight:700">发言人子进程</text><text class="sm" x="200" y="230" text-anchor="middle">无状态 · calc、lookup_source · run.ts</text><text class="tag" x="50" y="195">×每次发言</text></g>
+        <g data-node="judge"><rect class="box" x="520" y="180" width="85" height="40" rx="7"/><text x="562" y="205" text-anchor="middle">裁判</text></g>
+        <g data-node="factcheck"><rect class="box" x="610" y="180" width="85" height="40" rx="7"/><text x="652" y="205" text-anchor="middle">事实核查</text></g>
+        <g data-node="study"><rect class="box" x="700" y="180" width="85" height="40" rx="7"/><text x="742" y="205" text-anchor="middle">学习包</text></g>
+        <g data-node="course"><rect class="box" x="790" y="180" width="85" height="40" rx="7"/><text x="832" y="205" text-anchor="middle">课程规划</text></g>
+        <g data-node="producer"><rect class="box" x="520" y="225" width="85" height="40" rx="7"/><text x="562" y="250" text-anchor="middle">自主制片</text></g>
+        <g data-node="critic"><rect class="box" x="610" y="225" width="85" height="40" rx="7"/><text x="652" y="250" text-anchor="middle">收敛评估</text></g>
+        <g data-node="researcher"><rect class="box" x="700" y="225" width="85" height="40" rx="7"/><text x="742" y="250" text-anchor="middle">赛前研究</text></g>
+        <g data-node="publisher"><rect class="box" x="790" y="225" width="85" height="40" rx="7"/><text x="832" y="250" text-anchor="middle">赛后出版</text></g>
+        <text class="sm" x="697" y="290" text-anchor="middle">8 类后台子智能体 · 无状态 · 0 工具 · utility-runner.ts</text>
+        <text class="sm" x="200" y="290" text-anchor="middle">不加载 index.ts，所以不能调用 speak</text>
+      </svg>
+      <div class="pillars" id="d1-pillars"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">比较主持人和发言人：同一个 pi 程序，参数不同，能力就完全不同。再点几个后台子智能体：它们只有系统提示词文件不同，其余参数一样。<br><span class="data-note">示意图（课程重绘），依据白皮书 §2 表格、§2.4 与 run.ts、utility-runner.ts 的参数。</span></div>
+  </div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>生命周期：谁常驻，谁即生即灭</h2>
+  <p>结论：整场节目只有一个主持人进程。其他 Agent 都是“用一次就退出”的子进程。每位嘉宾每发言一次，就有一个新的发言人进程。</p>
+  <p>这样设计有三个直接后果。</p>
+  <ul class="checklist">
+    <li>发言人没有跨轮记忆。它每次都从 stdin 拿到完整的上下文，这叫<a class="term" href="glossary.html#context-materialization">上下文物化</a>，<a href="AG08-context.html">AG08</a> 详讲。</li>
+    <li>发言人进程看不到主持人的思考链、工具报错，也看不到别人的私密目标。</li>
+    <li>每个子进程都有 5 分钟超时（<code>run.ts</code> 的 <code>TIMEOUT_MS</code>、<code>utility-runner.ts</code> 的 <code>DEFAULT_UTILITY_TIMEOUT_MS</code>）。一个子进程卡住，不会拖垮主持人。</li>
+  </ul>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">进程时间线：一场辩论派生多少个子进程</div>
+      <label class="ctrl">轮数 = <b id="d2-rv">2</b> <input id="d2-r" type="range" min="1" max="5" value="2"></label>
+      <label class="ctrl">辩手人数 = <b id="d2-nv">2</b> <input id="d2-n" type="range" min="2" max="6" value="2"></label>
+      <label class="ctrl"><input type="checkbox" id="d2-fc"> factcheck=on</label>
+      <label class="ctrl"><input type="checkbox" id="d2-jd"> judge=on</label>
+    </div>
+    <div class="legend"><span><i style="background:#3d7be8"></i>主持人（常驻）</span><span><i style="background:#e8a33d"></i>发言人子进程</span><span><i style="background:#16a085"></i>事实核查子进程（发言后、返回主持人前）</span><span><i style="background:#9b59b6"></i>裁判子进程</span></div>
+    <div class="demo" id="d2-lanes"></div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">把轮数和人数拉大，再打开 factcheck。发言人进程数 = 轮数 × 人数。打开事实核查后，每次发言后多一个核查进程，子进程数翻倍。主持人始终只有 1 个。<br><span class="data-note">简化模型：耗时都是演示假设，不是实测。每次发言 30–60 秒随机，核查 15–25 秒，裁判 30 秒，主持人每次提问 8 秒。计数规则：每次发言后核查一次，节目结束时裁判一次。index.ts 在 speak 返回给主持人之前 await 核查结果，所以图中核查排在下一次提问之前。没有画收敛评估器（AGORA_CONVERGENCE 只在演播室里默认开启）。</span></div>
+  </div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>模型配置：按角色的优先级链</h2>
+  <p>结论：Agora 按角色决定模型，每类角色有自己的优先级链。这样一场节目可以混用不同模型家族。白皮书说，目的是减少观点趋同。</p>
+  <blockquote class="src">模型解析遵循按角色划分的确定性优先级链，允许在同一场节目中混用不同模型家族以减少观点趋同。<cite>白皮书 §2.1</cite></blockquote>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>角色</th><th>默认模型</th><th>怎样改（后者覆盖前者）</th></tr>
+    <tr><td>主持人（4 位内置主持人和客串主持人）</td><td><code>openai-codex/gpt-6.3-astra</code>，<code>--thinking medium</code></td><td>justfile 的 <code>moderator_model</code>（<code>just moderator_model=&lt;模型&gt; …</code>）。课程和演播室通过 <code>AGORA_MODERATOR_MODEL</code> 透传。<b>不能</b>用 <code>AGORA_MODELS</code> 改</td></tr>
+    <tr><td>13 位内置发言人</td><td>按角色交替：6 位 <code>deepseek/deepseek-flash</code>，7 位 <code>openai-codex/gpt-6.3-astra</code></td><td>① <code>BUILTIN_SPEAKERS</code> 默认值 → ② <code>personas.json</code> 的 <code>model</code> → ③ <code>AGORA_MODELS</code></td></tr>
+    <tr><td>自定义角色</td><td>不写 model 时用 <code>DEFAULT_MODEL</code> = <code>deepseek/deepseek-flash</code></td><td>JSON 的 <code>model</code>、<code>thinking</code> 字段。运行时 <code>AGORA_MODELS</code> 可以覆盖它</td></tr>
+    <tr><td>8 类后台子智能体</td><td><code>DEFAULT_UTILITY_MODEL</code> = <code>openai-codex/gpt-6.3-astra</code></td><td>显式参数 <code>options.model</code> &gt; 环境变量 <code>AGORA_UTILITY_MODEL</code> &gt; 默认常量</td></tr>
+  </table></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>默认模型</th><th>内置发言人（speakers.ts 实际值）</th></tr>
+    <tr><td><code>deepseek/deepseek-flash</code>（6 位）</td><td>trump、amodei、huang、zuckerberg、palihapitiya、vance</td></tr>
+    <tr><td><code>openai-codex/gpt-6.3-astra</code>（7 位）</td><td>obama、pichai、hassabis、nadella、gates、gu、rubio</td></tr>
+  </table></div>
+  <p><code>loadSpeakers()</code> 按三步加载发言人：</p>
+  <ol class="steps">
+    <li>浅拷贝 <code>BUILTIN_SPEAKERS</code>。</li>
+    <li>加载 <code>AGORA_PERSONAS</code> 指定的文件；没指定时，加载根目录的 <code>personas.json</code>（存在时）。同名内置角色只覆盖写了的字段，新角色缺省时用 <code>DEFAULT_MODEL</code> 和 <code>DEFAULT_THINKING</code>。</li>
+    <li>应用 <code>AGORA_MODELS</code>。所以命令行覆盖的优先级最高。</li>
+  </ol>
+  <div class="callout warn"><span class="ttl">先看计费再换模型</span>换模型就是换计费方。<code>deepseek/*</code> 和 <code>openai-codex/*</code> 的计费方式不同。用 <code>models=</code> 或 <code>moderator_model=</code> 之前，先确认目标 provider 怎么收费。</div>
+  <div class="callout note"><span class="ttl">补充：客串主持人用谁的模型</span><code>host=obama</code> 时，obama 的人设提示词进主持人的系统提示词，但主持人进程的 <code>--model</code> 仍是 justfile 的 <code>moderator_model</code>。角色表里 obama 的 <code>model</code> 只在他当发言人时生效。</div>
+  <p>思考深度（<a class="term" href="glossary.html#thinking-level">--thinking</a>）走同样的链：发言人取角色配置，后台子智能体按 <code>options.thinking</code> → <code>AGORA_UTILITY_THINKING</code> → <code>DEFAULT_UTILITY_THINKING</code>。三类默认都是 <code>medium</code>。</p>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>动手：模型解析器</h2>
+  <p>选一个角色，勾选你设置了哪些覆盖。解析器按源码的顺序逐层判断，标出最终生效的一层。</p>
+
+  <div class="chart-card" id="demo3">
+    <div class="chart-head">
+      <div class="chart-title">模型解析器：最终是哪一层说了算</div>
+    </div>
+    <div class="demo">
+      <div class="ctrls">
+        <label>角色 <select id="d3-role">
+          <option value="trump">内置发言人 trump</option>
+          <option value="obama">内置发言人 obama</option>
+          <option value="feynman">自定义角色 feynman（personas.example.json）</option>
+          <option value="newbie">自定义角色（JSON 里没写 model）</option>
+          <option value="host">主持人 sorkin</option>
+          <option value="judge">后台：裁判 judge</option>
+          <option value="critic">后台：收敛评估 critic</option>
+        </select></label>
+      </div>
+      <div class="ctrls" id="d3-toggles"></div>
+      <ul class="layers" id="d3-layers"></ul>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d3-out"></div></div>
+    <div class="chart-foot">试两件事：给 trump 同时勾 personas.json 和 AGORA_MODELS，看谁赢；选主持人，勾“在 AGORA_MODELS 里写 moderator=…”，看它在哪一步报错。<br><span class="data-note">简化模型：覆盖值是演示用例子，只用仓库里出现过的两个模型名。解析顺序出自 speakers.ts 的 loadSpeakers / parseModelOverrides 和 utility-runner.ts 的 resolveUtilityModel。</span></div>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>自测与速记</h2>
+  <div class="quiz" data-answer="2">
+    <div class="q">你想让 huang 在辩论里改用 <code>openai-codex/gpt-6.3-astra</code>，又不想改任何文件。该怎么做？</div>
+    <div class="opts"><button>just moderator_model=openai-codex/gpt-6.3-astra …</button><button>改 speakers.ts 里 huang 的默认值</button><button>just models=huang=openai-codex/gpt-6.3-astra …</button><button>设置 AGORA_UTILITY_MODEL</button></div>
+    <div class="explain"><code>models=</code> 导出为 <code>AGORA_MODELS</code>，是发言人链的最后一层，优先级最高。moderator_model 只管主持人；AGORA_UTILITY_MODEL 只管 8 类后台子智能体。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q">一场 3 轮、4 人的辩论，开了 factcheck、没开 judge。按本课的计数规则，共派生多少个子进程？</div>
+    <div class="opts"><button>24</button><button>12</button><button>13</button><button>25</button></div>
+    <div class="explain">发言 3 × 4 = 12 次，派生 12 个发言人进程；每次发言后再派生 1 个核查进程，又是 12 个。合计 24。主持人是父进程，不算子进程。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">下面哪个说法<b>不对</b>？</div>
+    <div class="opts"><button>发言人进程不加载 index.ts，所以不能调用 speak</button><button>8 类后台子智能体都用 --no-tools 运行</button><button>自定义角色不写 model 时用 deepseek/deepseek-flash</button><button>AGORA_MODELS 写 moderator=… 可以覆盖主持人模型</button></div>
+    <div class="explain"><code>parseModelOverrides()</code> 遇到 moderator 会报错，提示改用 moderator_model 参数。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q">一位开发者给 judge 的提示词加了一条新评分规则。按四大基石，这改的是哪个契约？</div>
+    <div class="opts"><button>模型</button><button>提示词</button><button>上下文</button><button>工具</button></div>
+    <div class="explain">评分规则是跨轮稳定的规则，写在 <code>prompts/judge.md</code> 这个系统提示词里，属于提示词契约。下一课 <a href="AG07-prompts.html">AG07</a> 详讲。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>四大基石</td><td>模型、提示词、上下文、工具：每类 Agent 的四个显式契约</td></tr>
+    <tr><td>三类 Agent</td><td>主持人：常驻，5 工具。发言人：每次发言一个进程，2 只读工具。后台 8 类：每次任务一个进程，0 工具</td></tr>
+    <tr><td>子进程数</td><td>发言人 = 轮数 × 人数；factcheck=on 时再翻一倍；judge=on 时 +1</td></tr>
+    <tr><td>主持人模型</td><td>只由 moderator_model 决定；AGORA_MODELS 不能覆盖</td></tr>
+    <tr><td>发言人模型</td><td>BUILTIN_SPEAKERS → personas.json → AGORA_MODELS（后者赢）</td></tr>
+    <tr><td>后台模型</td><td>options.model → AGORA_UTILITY_MODEL → DEFAULT_UTILITY_MODEL</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG07-prompts.html"><small>下一课 · AG07</small>提示词：系统提示词分层</a>
+    <a href="AG09-tools.html"><small>AG09</small>工具：5 / 2 / 0 权限矩阵</a>
+    <a href="AG01-overview-justfile.html"><small>AG01</small>全景与启动：从 just 到 pi</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG06-agents-models.html"></nav>
+<p class="disclaimer">原文：《Agora：多智能体 Pi 演播室架构与工程白皮书》§2、§2.1（v2.0），以及 extensions/agora/speakers.ts、utility-runner.ts、run.ts 和 justfile。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  const ASTRA = "openai-codex/gpt-6.3-astra", FLASH = "deepseek/deepseek-flash";
+
+  /* ---- 1. 全景图 ---- */
+  const UT = (name, file, mod, ctx) => ({
+    title: name + "（后台子智能体）",
+    life: "单次任务即生即灭，无状态（-p --mode json --no-session）。由 " + mod + " 经 runUtilityPrompt 派生。",
+    model: "DEFAULT_UTILITY_MODEL = " + ASTRA + "，thinking medium；可被 options.model 或 AGORA_UTILITY_MODEL 覆盖。",
+    prompt: "--system-prompt " + file + "；没有 --append-system-prompt。",
+    context: ctx,
+    tools: "0 个：--no-tools --no-extensions。只向 stdout 输出受约束的 JSON。",
+  });
+  const NODES = {
+    host: { title: "主持人 Pi Agent", life: "整场常驻。交互模式有状态，保存完整会话历史；课程、演播室里是无头 --mode rpc --no-session。入口：justfile → exec pi → extensions/agora/index.ts。",
+      model: "justfile 的 moderator_model，默认 " + ASTRA + "，--thinking medium。AGORA_MODELS 不能覆盖。",
+      prompt: "--system-prompt prompts/<格式>-host.md（辩论是 moderator.md）；换主持人时追加 --append-system-prompt（身份覆盖）。",
+      context: "有状态会话：system + 自己的 assistant 回复 + tool 调用与结果。/tree 分支切换时 restore(ctx) 重建状态机。",
+      tools: "5 个：speak、search_source、stage_control、whiteboard、verify_claim。" },
+    speaker: { title: "发言人子进程", life: "每次发言派生一个新进程，说完就退出（-p --mode json --no-session）。入口：run.ts 的 runDebater。5 分钟超时。",
+      model: "SPEAKERS[id].model：BUILTIN_SPEAKERS → personas.json → AGORA_MODELS。",
+      prompt: "--system-prompt 角色人设（prompts/<id>.md 或 promptText）；一个 --append-system-prompt：格式嘉宾叠层 + 信任边界 + 可选私密目标。",
+      context: "无会话。每次经 stdin 拿到物化好的 user 消息：<session_state> <transcript> … <current_question>。",
+      tools: "2 个只读：calc；有资料索引时再加 lookup_source。不加载 index.ts，所以不能调用 speak。" },
+    judge: UT("裁判", "prompts/judge.md", "judge.ts", "buildJudgePrompt 物化完整文字稿和评分要求。"),
+    factcheck: UT("事实核查", "prompts/factchecker.md", "factcheck.ts", "buildFactCheckPrompt 物化单次发言和资料。失败时降级为非致命提示。"),
+    study: UT("学习包", "prompts/study-notes.md", "study.ts", "buildStudyPrompt 物化学习节目文字稿，生成 study-notes.md 与 quiz.md。"),
+    course: UT("课程规划", "prompts/course-planner.md", "course.ts", "buildCoursePlanPrompt 物化主题、集数、难度，输出 2–12 集大纲。"),
+    producer: UT("自主制片", "prompts/producer.md", "producer.ts", "buildProducerPrompt 物化目标、角色清单和资料摘要，输出 StudioPlan。"),
+    critic: UT("收敛评估", "prompts/goal-critic.md", "critic.ts", "buildCriticPrompt 物化目标、退出条件和白板摘要，输出 confidence 等判断。"),
+    researcher: UT("赛前研究", "prompts/researcher.md", "research-publish.ts", "buildResearchPrompt 物化目标和资料，输出 ResearchDossier。"),
+    publisher: UT("赛后出版", "prompts/publisher.md", "research-publish.ts", "buildPublishPrompt 物化文字稿、白板和资料，输出交付物。"),
+  };
+  const groups = CL.$$("#demo1 [data-node]"), out1 = CL.$("#d1-out"), pil = CL.$("#d1-pillars");
+  function pick1(id) {
+    const n = NODES[id];
+    groups.forEach((g) => { const on = g.dataset.node === id; g.querySelector("rect").classList.toggle("hl", on); g.style.opacity = on ? 1 : 0.45; });
+    CL.$$("#demo1 [data-pick]").forEach((b) => b.classList.toggle("on", b.dataset.pick === id));
+    pil.innerHTML = [["模型", n.model], ["提示词", n.prompt], ["上下文", n.context], ["工具", n.tools]]
+      .map(([k, v]) => "<div class=\"pc\"><b>" + k + "</b>" + CL.esc(v) + "</div>").join("");
+    out1.textContent = n.title + "\n生命周期：" + n.life + "\n工具：" + n.tools;
+  }
+  groups.forEach((g) => g.addEventListener("click", () => pick1(g.dataset.node)));
+  CL.$$("#demo1 [data-pick]").forEach((b) => b.addEventListener("click", () => pick1(b.dataset.pick)));
+  pick1("host");
+
+  /* ---- 2. 进程时间线 ---- */
+  const NAMES = ["huang", "amodei", "obama", "gates", "rubio", "hassabis"];
+  function draw2() {
+    const R = +CL.$("#d2-r").value, N = +CL.$("#d2-n").value, fc = CL.$("#d2-fc").checked, jd = CL.$("#d2-jd").checked;
+    CL.$("#d2-rv").textContent = R; CL.$("#d2-nv").textContent = N;
+    const r = CL.rng(11); for (let i = 0; i < 50; i++) r();
+    const sp = [], fk = [], jg = [];
+    let t = 10, speechSum = 0, n = 0;
+    for (let k = 0; k < R; k++) for (let i = 0; i < N; i++) {
+      t += 8;
+      const d = 30 + r() * 30;
+      sp.push({ t0: t, t1: t + d, cls: "c2", text: NAMES[i] });
+      speechSum += d; n++;
+      let f = 0;
+      if (fc) { f = 15 + r() * 10; fk.push({ t0: t + d, t1: t + d + f, cls: "c3", text: "核查" }); }
+      t += d + f;
+    }
+    let end = t + 15;
+    if (jd) { jg.push({ t0: t + 8, t1: t + 38, cls: "c4", text: "裁判" }); end = t + 50; }
+    const lanes = [{ name: "主持人", segs: [{ t0: 0, t1: end, cls: "c1", text: "常驻：开场 → 提问 → 总结" }] }, { name: "发言人", segs: sp }];
+    if (fc) lanes.push({ name: "事实核查", segs: fk });
+    if (jd) lanes.push({ name: "裁判", segs: jg });
+    CL.lanes("#d2-lanes", lanes, { t1: end, unit: " 秒" });
+    const speakers = R * N, checks = fc ? R * N : 0, judges = jd ? 1 : 0;
+    CL.$("#d2-out").textContent =
+      "派生子进程合计 " + (speakers + checks + judges) + " 个：发言人 " + speakers + " 个（" + R + " 轮 × " + N + " 人）" +
+      (fc ? "，事实核查 " + checks + " 个" : "") + (jd ? "，裁判 1 个" : "") + "。主持人进程始终 1 个。\n" +
+      "在这个模拟里，主持人存活约 " + CL.fmt(end, 0) + " 秒，每个发言人进程平均只活约 " + CL.fmt(speechSum / n, 0) + " 秒。";
+  }
+  ["#d2-r", "#d2-n", "#d2-fc", "#d2-jd"].forEach((id) => CL.$(id).addEventListener("input", draw2));
+  draw2();
+
+  /* ---- 3. 模型解析器 ---- */
+  const ROLES = {
+    trump:   { kind: "speaker", base: FLASH, baseSrc: "BUILTIN_SPEAKERS.trump（speakers.ts）" },
+    obama:   { kind: "speaker", base: ASTRA, baseSrc: "BUILTIN_SPEAKERS.obama（speakers.ts）" },
+    feynman: { kind: "custom", json: ASTRA, base: null, baseSrc: "" },
+    newbie:  { kind: "custom", json: null, base: null, baseSrc: "" },
+    host:    { kind: "host" },
+    judge:   { kind: "utility", label: "judge.ts" },
+    critic:  { kind: "utility", label: "critic.ts" },
+  };
+  const other = (m) => (m === FLASH ? ASTRA : FLASH);
+  const TOG = {
+    speaker: [["p", "personas.json 里写了 model"], ["m", "命令行 models=<id>=…（AGORA_MODELS）"]],
+    custom: [["m", "命令行 models=<id>=…（AGORA_MODELS）"]],
+    host: [["mm", "命令行 moderator_model=…"], ["bad", "在 AGORA_MODELS 里写 moderator=…"]],
+    utility: [["env", "环境变量 AGORA_UTILITY_MODEL"], ["opt", "代码里显式传 options.model"]],
+  };
+  const state = {};
+  function drawToggles() {
+    const role = ROLES[CL.$("#d3-role").value];
+    CL.$("#d3-toggles").innerHTML = TOG[role.kind].map(([k, t]) => "<label><input type=\"checkbox\" data-t=\"" + k + "\"" + (state[k] ? " checked" : "") + "> " + CL.esc(t) + "</label>").join("");
+    CL.$$("#d3-toggles [data-t]").forEach((c) => c.addEventListener("input", () => { state[c.dataset.t] = c.checked; draw3(); }));
+  }
+  function draw3() {
+    const id = CL.$("#d3-role").value, role = ROLES[id];
+    const L = []; // [text, cls]
+    let model = "", winner = -1, error = "";
+    if (role.kind === "speaker" || role.kind === "custom") {
+      if (role.kind === "speaker") { L.push(["① 内置默认 " + role.baseSrc + " = " + role.base, ""]); model = role.base; winner = 0; }
+      else {
+        const has = role.json !== null;
+        L.push(["① personas.json 的 model 字段：" + (has ? role.json : "没写 → 回退 DEFAULT_MODEL = " + FLASH), ""]);
+        model = has ? role.json : FLASH; winner = 0;
+      }
+      if (role.kind === "speaker") {
+        const v = other(role.base);
+        L.push([state.p ? "② personas.json 写了 \"" + id + "\": { model: \"" + v + "\" }（同名内置角色只覆盖写了的字段）" : "② personas.json 没写 model", state.p ? "" : "off"]);
+        if (state.p) { model = v; winner = 1; }
+      }
+      const mv = other(model);
+      L.push([state.m ? "③ AGORA_MODELS=" + id + "=" + mv + "（loadSpeakers 最后一步）" : "③ AGORA_MODELS 没写这个角色", state.m ? "" : "off"]);
+      if (state.m) { model = mv; winner = L.length - 1; }
+    } else if (role.kind === "host") {
+      L.push(["① justfile 默认 moderator_model = " + ASTRA, ""]); model = ASTRA; winner = 0;
+      L.push([state.mm ? "② just moderator_model=" + FLASH + " …（写进 --model）" : "② 命令行没改 moderator_model", state.mm ? "" : "off"]);
+      if (state.mm) { model = FLASH; winner = 1; }
+      if (state.bad) {
+        error = "parseModelOverrides() 报错：不能通过 AGORA_MODELS 覆盖主持人 \"moderator\" 的模型，请使用 moderator_model 参数。";
+        L.push(["③ AGORA_MODELS=moderator=… → " + error, "err"]);
+      } else L.push(["③ AGORA_MODELS 与主持人无关", "off"]);
+    } else {
+      L.push(["① 默认常量 DEFAULT_UTILITY_MODEL = " + ASTRA + "（" + role.label + " 的 DEFAULT_*_MODEL 是它的别名）", ""]); model = ASTRA; winner = 0;
+      L.push([state.env ? "② AGORA_UTILITY_MODEL=" + FLASH : "② 没设置 AGORA_UTILITY_MODEL", state.env ? "" : "off"]);
+      if (state.env) { model = FLASH; winner = 1; }
+      L.push([state.opt ? "③ 显式 options.model = " + ASTRA + "（resolveUtilityModel 第一优先）" : "③ 调用方没传 options.model", state.opt ? "" : "off"]);
+      if (state.opt) { model = ASTRA; winner = 2; }
+    }
+    CL.$("#d3-layers").innerHTML = L.map(([t, c], i) => "<li class=\"" + (c || (i === winner && !error ? "win" : "")) + "\">" + CL.esc(t) + (i === winner && !error ? "　← 生效" : "") + "</li>").join("");
+    CL.$("#d3-out").textContent = error
+      ? "结果：启动失败。" + error + " 主持人模型只能用 moderator_model 改。"
+      : "结果：" + (role.kind === "host" ? "主持人" : id + " ") + "最终使用 " + model + "，由第 " + (winner + 1) + " 层决定" +
+        "。";
+  }
+  CL.$("#d3-role").addEventListener("change", () => { for (const k in state) delete state[k]; drawToggles(); draw3(); });
+  drawToggles(); draw3();
+});
+</script>
+</body>
+</html>

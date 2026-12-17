@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>语音：Edge、Qwen3-TTS 与声纹克隆 · AG04</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px; margin-bottom: 12px; }
+  .builder label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-3); }
+  .builder select { font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .cmdline { font-family: var(--mono); font-size: 13px; background: var(--code-bg, var(--surface-2)); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; color: var(--ink); margin: 8px 0; }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; color: var(--ink-3); margin-bottom: 10px; }
+  .takes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+  .take { border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; font-size: 13px; color: var(--ink-3); background: var(--surface); }
+  .take b { color: var(--ink); display: block; margin-bottom: 4px; }
+  .take select { width: 100%; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); margin-bottom: 6px; }
+  .take.pass { border-color: #2e9d5b; }
+  .take.fail { border-color: #d64541; }
+  .take.skip { opacity: .4; }
+  .take.pick { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 35%, transparent); }
+  .evs { list-style: none; padding: 0; margin: 6px 0; font-size: 13.5px; }
+  .evs li { padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  .evs .hit { color: #2e9d5b; font-weight: 700; }
+  .evs .miss { color: #d64541; font-weight: 700; }
+  @media (max-width: 700px) { .takes { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">四种语音模式</a></li>
+    <li><a href="#s2">一段发言怎么变成声音</a></li>
+    <li><a href="#s3">语音槽位与零样本克隆</a></li>
+    <li><a href="#s4">Qwen 的质检闸门</a></li>
+    <li><a href="#s5">准备参考录音与预热</a></li>
+    <li><a href="#s6">录制与导出音频</a></li>
+    <li><a href="#s7">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG04 · 功能篇：上手使用</div>
+  <h1>语音：Edge、Qwen3-TTS 与声纹克隆</h1>
+  <p>Agora 可以用在线的 Edge 声音朗读，也可以在本机用 Qwen3-TTS 模仿真人的声音。这一课讲怎么选语音、怎么准备参考录音，以及 Agora 怎样检查每一段合成的声音。</p>
+  <div class="meta"><span>原文：README §选择语音与配置 Qwen3-TTS · 白皮书 §4</span><span>阅读约 18 分钟</span><span>含 3 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>说出 <code>voice=on</code>、<code>edge</code>、<code>qwen</code>、<code>off</code> 的区别，包括哪种会把文字发到网上。</li>
+    <li>根据角色 ID 和 <code>voices/</code> 里的文件，判断 Qwen 会克隆、回退到预置音色，还是报错。</li>
+    <li>解释 Qwen 质检闸门的三个数：每段 ≤50 词、最多 3 次、错词率 ≤15% 且声纹相似度 ≥0.70。</li>
+    <li>用 <code>just voice-prep</code> 准备一对参考文件，并说出<a class="term" href="glossary.html#embedding-cache">声纹嵌入缓存</a>什么时候失效。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>四种语音模式</h2>
+  <p>先说结论：练习和调试时用 <code>voice=off</code>；想快速听效果用默认的 Edge；想要像真人的声音、并且文字不出本机，用 Qwen。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>写法</th><th>引擎</th><th>文字去哪里</th><th>需要什么</th></tr>
+    <tr><td><code>voice=on</code>（默认）或 <code>voice=edge</code></td><td><a class="term" href="glossary.html#edge-tts">Edge TTS</a> 预置音色</td><td>发给微软的在线服务</td><td><code>edge-tts</code>、FFmpeg、联网</td></tr>
+    <tr><td><code>voice=qwen</code></td><td>本地 <a class="term" href="glossary.html#qwen3-tts">Qwen3-TTS</a></td><td>只在本机；参考录音不上传</td><td>Apple Silicon、uv、FFmpeg；首次运行下载模型</td></tr>
+    <tr><td><code>voice=off</code></td><td>无</td><td>不合成</td><td>—</td></tr>
+  </table></div>
+  <div class="callout warn"><span class="ttl">隐私提示</span>用 Edge 前先想一想主题。Edge 会把每一段发言文字发给微软。主题或资料涉及隐私时，改用 <code>voice=qwen</code> 或 <code>voice=off</code>。</div>
+  <p>会话中输入 <code>/voice</code> 可以随时开关语音。关闭时，正在播放和等待合成的片段会立即中止。</p>
+  <p>justfile 只接受 <code>on</code>、<code>edge</code>、<code>qwen</code>、<code>off</code> 四个值（见 <a href="AG01-overview-justfile.html#s4">AG01</a> 的第 1 步校验）。扩展启动时再决定要不要合成。voice 不是 <code>off</code> 时，两种情况会打开语音：交互终端里要播放，或者 <code>record=on</code> 要保存音频。</p>
+  <div class="callout rule"><span class="ttl">语言规则</span>节目里的发言都是英语，所以两种引擎都按英语合成。Qwen 的合成和质检都固定用英语（<code>lang_code="english"</code>、<code>language="en"</code>）。</div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>一段发言怎么变成声音</h2>
+  <p>结论：每段发言先进一个队列。合成立即开始，播放按顺序排队，所以两个人的声音不会重叠。这部分代码在 <code>voice.ts</code> 的 <code>VoicePlayer</code> 里。</p>
+  <figure class="diagram">
+    <svg viewBox="0 0 900 210" role="img" aria-label="VoicePlayer 的处理流程">
+      <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="currentColor"/></marker></defs>
+      <g style="color: var(--ink-3)">
+        <path class="edge" d="M170 60 H205" marker-end="url(#ar4)"/>
+        <path class="edge" d="M360 60 H395" marker-end="url(#ar4)"/>
+        <path class="edge" d="M530 45 H575" marker-end="url(#ar4)"/>
+        <path class="edge" d="M530 80 H552 V140 H575" marker-end="url(#ar4)"/>
+        <path class="edge" d="M740 45 H770 V85" marker-end="url(#ar4)"/>
+        <path class="edge" d="M740 140 H770 V115" marker-end="url(#ar4)"/>
+        <path class="edge dash" d="M465 95 V150" marker-end="url(#ar4)"/>
+      </g>
+      <g><rect class="box" x="20" y="30" width="150" height="60" rx="8"/><text x="95" y="56" text-anchor="middle">发言文字</text><text class="sm" x="95" y="76" text-anchor="middle">speak 返回的原文</text></g>
+      <g><rect class="box" x="210" y="30" width="150" height="60" rx="8"/><text x="285" y="56" text-anchor="middle">清理文字</text><text class="sm" x="285" y="76" text-anchor="middle">去掉 [S1] 与 Markdown</text></g>
+      <g><rect class="box hl" x="400" y="20" width="130" height="75" rx="8"/><text x="465" y="50" text-anchor="middle">按 voice 分流</text><text class="sm" x="465" y="72" text-anchor="middle">AGORA_VOICE</text></g>
+      <g><rect class="box" x="580" y="15" width="160" height="60" rx="8"/><text x="660" y="40" text-anchor="middle">edge-tts → FFmpeg</text><text class="sm" x="660" y="60" text-anchor="middle">一遍 loudnorm，24 kHz</text></g>
+      <g><rect class="box" x="580" y="110" width="160" height="60" rx="8"/><text x="660" y="135" text-anchor="middle">qwen.py（本机）</text><text class="sm" x="660" y="155" text-anchor="middle">分段 · 质检 · 两遍 loudnorm</text></g>
+      <g><rect class="box" x="395" y="155" width="140" height="45" rx="8" stroke-dasharray="5 4"/><text x="465" y="182" text-anchor="middle">voice=off：不合成</text></g>
+      <g><rect class="box" x="745" y="85" width="140" height="60" rx="8"/><text x="815" y="110" text-anchor="middle">播放队列</text><text class="sm" x="815" y="130" text-anchor="middle">afplay，按顺序</text></g>
+    </svg>
+    <figcaption>示意图（课程重绘）：一段发言从文字到播放的路径。依据 extensions/agora/voice.ts 与 qwen.py。</figcaption>
+  </figure>
+  <ul class="checklist">
+    <li><b>清理文字。</b>朗读前删掉 <code>[S1]</code> 这类资料引用标记和 Markdown 符号。文字稿里的引用保留，只是不念出来。</li>
+    <li><b>Edge 路径。</b>每个角色的音色、语速、音高写在 <code>speakers.ts</code> 的 <code>voice</code> 字段里。例如默认主持人 sorkin 用 <code>en-US-GuyNeural</code>、语速 <code>+12%</code>。自定义角色没写时用 <code>en-US-AndrewNeural</code>。</li>
+    <li><b>Qwen 路径。</b>Agora 启动一个常驻的 <code>qwen.py</code> 进程，按行发送请求。模型加载一次，后面的发言复用。</li>
+    <li><b>出错就关。</b>任何一段合成或播放失败，<code>VoicePlayer</code> 清空队列、关闭语音，并提示“语音已关闭”。节目继续，只是没有声音。</li>
+  </ul>
+  <div class="callout note"><span class="ttl">补充：为什么合成和播放分开排队</span>主持人请下一位发言时，上一位的声音可能还没播完。<code>say()</code> 让合成马上开始，播放排在前一段之后。这样下一段通常在轮到它时已经合成好，停顿更短。</div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>语音槽位与零样本克隆</h2>
+  <p>结论：Qwen 用一个“<a class="term" href="glossary.html#voice-slot">语音槽位</a>”名字去找 <code>voices/&lt;槽位&gt;.wav</code> 和 <code>voices/&lt;槽位&gt;.txt</code>。两个文件都在就<a class="term" href="glossary.html#voice-clone">零样本克隆</a>，都不在就用预置音色，只有一个就报错。</p>
+  <ul class="checklist">
+    <li>默认主持人 sorkin 的槽位叫 <code>moderator</code>。</li>
+    <li>其他内置主持人用自己的 ID：<code>dwarkesh</code>、<code>fridman</code>、<code>rogan</code>。</li>
+    <li>内置发言人用角色 ID，如 <code>huang</code>、<code>obama</code>。</li>
+    <li>自定义角色默认用 <code>id</code>，也可以在 <code>personas.json</code> 里用 <code>voice.slot</code> 指定。</li>
+  </ul>
+  <div class="cmdline">voices/
+├── moderator.wav    # 默认主持人 sorkin
+├── moderator.txt    # 与录音逐字一致的英文文本，不能为空
+├── huang.wav
+└── huang.txt</div>
+  <p>“零样本”的意思是：不训练新模型，也不生成额外的模型文件。每次合成时，Qwen 直接拿参考录音和它的逐字稿当示范。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">槽位解析器：这个角色会用哪个声音</div>
+    </div>
+    <div class="demo">
+      <div class="builder">
+        <label>角色 <select id="d1-role">
+          <option value="sorkin">sorkin（默认主持人）</option><option value="dwarkesh">dwarkesh（内置主持人）</option>
+          <option value="rogan">rogan（内置主持人）</option><option value="huang">huang（内置发言人）</option>
+          <option value="obama">obama（内置发言人）</option><option value="feynman">feynman（自定义，示例文件里 slot=feynman）</option>
+          <option value="mydad">mydad（自定义，没写 voice）</option><option value="buffett2">buffett2（自定义，voice.slot=grandpa）</option></select></label>
+        <label>voice 模式 <select id="d1-mode"><option value="qwen">qwen</option><option value="on">on / edge</option><option value="off">off</option></select></label>
+        <label>voices/ 里的文件 <select id="d1-files">
+          <option value="both">.wav 和 .txt 都有</option><option value="none">两个都没有</option>
+          <option value="wav">只有 .wav</option><option value="txt">只有 .txt</option><option value="empty">都有，但 .txt 是空的</option></select></label>
+      </div>
+      <div class="cmdline" id="d1-trace"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">先保持 qwen 模式，把文件状态从“都有”换到“只有 .wav”，再换到“两个都没有”。然后把模式切到 on：槽位和文件都不再起作用。<br><span class="data-note">规则出自 speakers.ts（槽位与默认音色）和 qwen.py 的 <code>synthesize()</code>（文件判断）。mydad、buffett2 是演示用的假想角色。</span></div>
+  </div>
+  <div class="callout warn"><span class="ttl">常见误解</span>“没准备录音就会报错”是错的。两个文件都没有时，Qwen 回退到预置音色（CustomVoice 模型），照常出声。只有“文件不成对”或“逐字稿为空”才报错。</div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>Qwen 的质检闸门</h2>
+  <p>结论：Qwen 合成的每一段都要回听检查。不合格就重新合成，最多 3 次。3 次都不合格，Agora 关闭语音，节目以文字继续。</p>
+  <blockquote class="src">每段 ≤50 词最多尝试 3 次并经 whisper-large-v3-turbo 错词率（≤15%）与声纹余弦相似度（≥0.70）质检，最后经 FFmpeg 两遍 loudnorm 标准化到 -20 LUFS / -1.5 dBTP。<cite>白皮书 §4</cite></blockquote>
+  <ol class="steps">
+    <li><b>分段。</b>一次发言按 ≤50 个英文单词切段，尽量在句号、问号处断开。段与段之间留 0.2 秒静音。</li>
+    <li><b>合成一次。</b>有参考录音时用 Base 模型克隆，否则用 CustomVoice 预置音色。</li>
+    <li><b>听感检查。</b>太短、静音、削波、超过 2 秒的停顿、底噪太大，都直接判不合格。</li>
+    <li><b>回听检查。</b>Whisper 把音频转回文字，和原文比对。缺词或错词超过 15% 判不合格。</li>
+    <li><b>音色检查。</b>只在克隆时做：合成音频和参考录音的声纹余弦相似度低于 0.70 判不合格。</li>
+    <li><b>选最好的一次。</b>合格的几次里，错词最少的胜出；错词一样时，音色更像、更干净的胜出。</li>
+  </ol>
+  <p>下面的模拟把这个循环放慢。你给三次尝试各选一个结果，看哪几次真的会运行、最后选中哪一次。</p>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">质检闸门：三次尝试里，Qwen 选中哪一次</div>
+    </div>
+    <div class="demo">
+      <div class="row">参考录音：<button class="btn on" data-ref="1">有（克隆，检查音色）</button><button class="btn" data-ref="0">没有（预置音色，不检查音色）</button></div>
+      <div class="row">一段 40 词的英文。快速场景：<button class="btn" data-preset="good">第 1 次就完美</button><button class="btn" data-preset="minor">都有少量错词</button><button class="btn" data-preset="timbre">音色总是不像</button><button class="btn" data-preset="bad">三次都不合格（克隆时）</button></div>
+      <div class="takes" id="d2-takes"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">注意两个反直觉的点。第一，第 1 次就完美时，Qwen 仍会合成第 2 次。提前停止的条件是“至少试了 2 次，并且最好的一次没有错词”。第二，没有参考录音时，“音色不像”不会让尝试失败。<br><span class="data-note">简化模型：一段固定 40 词，15% 对应最多 6 个词有差异；听感检查合并成“静音或削波”一项；错词相同时只按相似度比较（真实代码还计入底噪、削波和停顿）。规则出自 qwen.py 的 <code>select()</code> 与 <code>assess()</code>。</span></div>
+  </div>
+  <p>全部段落都选好后，Qwen 把它们拼起来。然后 FFmpeg 做两遍<a class="term" href="glossary.html#loudnorm">响度标准化</a>：第一遍测量，第二遍校正。目标是 −20 LUFS，真峰值不超过 −1.5 dBTP。Edge 路径在转码时一遍完成同样的目标。所以换引擎、换角色时音量接近。</p>
+  <div class="callout note"><span class="ttl">补充：为什么要回听</span>语音模型偶尔会漏词、重复，或者念出含糊的声音。人很难逐段检查几十段音频。用 Whisper 转回文字再比对，是一种便宜的自动检查。它不保证好听，但能挡住“说的不是原文”这类明显错误。</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>准备参考录音与预热</h2>
+  <p>结论：用 <code>just voice-prep</code> 一条命令生成一对参考文件；Agora 开场前会预热模型，并把每个角色的声纹算好放进缓存。</p>
+  <div class="cmdline">just voice-prep path/to/clip.mp4 huang
+# 生成 voices/huang.wav（24 kHz 单声道 16 位 WAV）
+# 生成 voices/huang.txt（mlx_whisper 转写的英文逐字稿）</div>
+  <ol class="steps">
+    <li>准备一段干净的单人英语录音或视频。</li>
+    <li>运行 <code>just voice-prep &lt;文件&gt; &lt;槽位&gt;</code>。FFmpeg 把它转成 24 kHz 单声道 WAV。</li>
+    <li>脚本用 <code>mlx_whisper</code>（whisper-large-v3-turbo）转写出逐字稿。</li>
+    <li>打开 <code>voices/&lt;槽位&gt;.txt</code>，对照录音检查一遍。逐字稿要和录音一字不差。</li>
+  </ol>
+  <div class="callout tip"><span class="ttl">直接运行脚本的额外选项</span>justfile 只传“文件”和“槽位”两个参数。要手写逐字稿（<code>--transcript</code>）、只转码不转写（<code>--no-transcribe</code>）或裁掉首尾静音（<code>--trim-silence</code>），直接运行 <code>uv run --script scripts/voice-prep.py</code>。</div>
+  <p>开场前的预热分两件事。第一，扩展的 <code>session_start</code> 钩子调用 <code>VoicePlayer.prewarm()</code>，把主持人和全部参与者的槽位发给 <code>qwen.py</code>。第二，<code>qwen.py</code> 收到 <code>warmup</code> 请求后加载要用的模型，并为有参考录音的槽位提取声纹，存进 <code>_EMBEDDING_CACHE</code>。这样主持人开口时，第一句不用等模型加载。</p>
+
+  <div class="chart-card" id="demo3">
+    <div class="chart-head">
+      <div class="chart-title">声纹嵌入缓存：这一步要不要重新提取声纹</div>
+    </div>
+    <div class="demo">
+      <div class="row">按顺序点事件：<button class="btn" data-ev="warm">开场预热（huang）</button><button class="btn" data-ev="speak">huang 发言</button><button class="btn" data-ev="touch">替换 huang.wav</button><button class="btn" data-ev="restart">/voice 关了再开</button><button class="btn" data-ev="reset3">重来</button></div>
+      <ul class="evs" id="d3-log"></ul>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d3-out"></div></div>
+    <div class="chart-foot">缓存键是“绝对路径 + 修改时间（纳秒）+ 文件大小”。替换录音后，修改时间变了，下一次发言就会重新提取。关闭语音会停掉 qwen.py 进程，内存里的缓存随进程一起消失。<br><span class="data-note">简化模型：只跟踪 huang 一个槽位；原文没有给出提取声纹的耗时。原文只说缓存“避免重复提取”，预热“显著降低首句合成延迟”。规则出自 qwen.py 的 <code>reference_embedding()</code> 和 voice.ts 的 <code>stop()</code>。</span></div>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>录制与导出音频</h2>
+  <p>结论：不录制时，音频只是临时文件，播完就删。<code>record=on</code> 时，每段音频先复制一份，节目结束后拼成 <code>episode.mp3</code>。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>情况</th><th>音频去哪里</th></tr>
+    <tr><td><code>record=off</code></td><td>合成到系统临时目录，播放结束后删除</td></tr>
+    <tr><td><code>record=on</code></td><td>每段复制到单期目录的 <code>.tracks/</code>；结束时用 FFmpeg 拼成 128 kbps 的 <code>episode.mp3</code>，再删掉 <code>.tracks/</code></td></tr>
+    <tr><td>任一段缺音频，或 <code>voice=off</code></td><td>不生成 MP3，只导出文字稿</td></tr>
+  </table></div>
+  <p>单期目录怎么命名、里面还有哪些文件，见 <a href="AG05-directories-data.html">AG05</a>。</p>
+  <div class="callout warn"><span class="ttl">分享前</span>保留 AI 模拟声明。用真人声音克隆出来的音频很像本人。导出的 MP3 元数据标题里写有 “AI simulation”，文字稿开头也有同样的声明，分享时不要删掉。</div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="lesson-sec" id="s7">
+  <h2><span class="num">07</span>自测与速记</h2>
+  <div class="quiz" data-answer="2">
+    <div class="q">哪种语音模式会把发言文字发到网上？</div>
+    <div class="opts"><button>voice=qwen</button><button>voice=off</button><button>voice=on 或 voice=edge</button><button>四种都会</button></div>
+    <div class="explain">Edge TTS 是在线服务，文字会发给微软。Qwen 在本机合成，参考录音和逐字稿只在本机使用。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q">voice=qwen，角色是默认主持人 sorkin，<code>voices/</code> 里只有 <code>moderator.wav</code>，没有 <code>moderator.txt</code>。结果是？</div>
+    <div class="opts"><button>回退到预置音色</button><button>报错：请同时提供 voices/moderator.wav 和 voices/moderator.txt</button><button>用 Whisper 自动生成逐字稿后克隆</button><button>改用 Edge</button></div>
+    <div class="explain">只要有一个文件存在，<code>synthesize()</code> 就要求两个都在。两个都没有时才回退到预置音色。自动生成逐字稿是 <code>voice-prep</code> 的事，合成时不做。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">一段合成的错词率是 10%，声纹相似度是 0.65，有参考录音。这次尝试合格吗？</div>
+    <div class="opts"><button>合格，因为错词率 ≤15%</button><button>合格，因为相似度只是参考</button><button>不合格，因为错词率太高</button><button>不合格，因为相似度低于 0.70</button></div>
+    <div class="explain">两个条件都要满足：错词率 ≤15% 并且相似度 ≥0.70。克隆时相似度低于 0.70 直接判不合格。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q">三次合成都没通过质检，会发生什么？</div>
+    <div class="opts"><button>语音自动关闭，节目以文字继续</button><button>节目终止</button><button>跳过这一段，下一段继续出声</button><button>改用 Edge 再试</button></div>
+    <div class="explain">qwen.py 报“三次合成都未通过语音质量检查”。VoicePlayer 收到错误后清空队列并关闭语音。节目继续，只有文字。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>四种模式</td><td>on/edge 在线；qwen 本机；off 不合成；会话中 /voice 开关</td></tr>
+    <tr><td>槽位</td><td>sorkin→moderator；其他主持人和发言人用 ID；自定义可写 voice.slot</td></tr>
+    <tr><td>克隆条件</td><td>wav + txt 都在→克隆；都不在→预置音色；不成对或 txt 空→报错</td></tr>
+    <tr><td>质检</td><td>≤50 词一段，最多 3 次；错词 ≤15%，相似度 ≥0.70</td></tr>
+    <tr><td>失败</td><td>任何一段失败→关闭语音，节目以文字继续</td></tr>
+    <tr><td>响度</td><td>−20 LUFS，真峰值 −1.5 dBTP；Qwen 两遍，Edge 一遍</td></tr>
+    <tr><td>缓存</td><td>键 = 路径 + 修改时间 + 大小；开场 warmup 预热</td></tr>
+    <tr><td>导出</td><td>record=on 且每段都有音频→episode.mp3</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG05-directories-data.html"><small>下一课 · AG05</small>目录结构与数据流</a>
+    <a href="AG01-overview-justfile.html"><small>AG01</small>全景与启动：从 just 到 pi</a>
+    <a href="AG12-harness.html"><small>AG12</small>Harness 工程与全课复盘</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG04-voice.html"></nav>
+<p class="disclaimer">原文：Agora 仓库 README.md §选择语音与配置 Qwen3-TTS 语音克隆、《Agora：多智能体 Pi 演播室架构与工程白皮书》§4（v2.0），以及 extensions/agora/voice.ts、qwen.py、speakers.ts 和 scripts/voice-prep.py。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 1. 槽位解析器（speakers.ts + qwen.py synthesize） ---- */
+  const ROLES = {
+    sorkin:   { slot: "moderator", edge: "en-US-GuyNeural（+12%）", qwen: "ryan", src: "默认主持人固定用 moderator 槽位" },
+    dwarkesh: { slot: "dwarkesh", edge: "en-US-AndrewNeural（+4%）", qwen: "aiden", src: "内置主持人用自己的 ID" },
+    rogan:    { slot: "rogan", edge: "en-US-ChristopherNeural（+2%）", qwen: "uncle_fu", src: "内置主持人用自己的 ID" },
+    huang:    { slot: "huang", edge: "en-US-RogerNeural", qwen: "uncle_fu", src: "内置发言人用角色 ID" },
+    obama:    { slot: "obama", edge: "en-US-EricNeural（−4%）", qwen: "aiden", src: "内置发言人用角色 ID" },
+    feynman:  { slot: "feynman", edge: "en-US-AndrewNeural（+4%）", qwen: "ryan", src: "personas.example.json 里写了 voice.slot=feynman" },
+    mydad:    { slot: "mydad", edge: "en-US-AndrewNeural（默认）", qwen: "ryan（默认）", src: "没写 voice：槽位默认用 id，音色用默认值" },
+    buffett2: { slot: "grandpa", edge: "en-US-RogerNeural", qwen: "uncle_fu", src: "voice.slot=grandpa 覆盖了默认的 id" },
+  };
+  function draw1() {
+    const r = ROLES[CL.$("#d1-role").value], mode = CL.$("#d1-mode").value, f = CL.$("#d1-files").value, id = CL.$("#d1-role").value;
+    const lines = [];
+    let out;
+    lines.push("角色 " + id + " → 槽位 " + r.slot + "（" + r.src + "）");
+    if (mode === "off") {
+      lines.push("AGORA_VOICE=off：VoicePlayer 不启用，不读 voices/，不合成。");
+      out = "voice=off：没有声音，槽位和文件都不起作用。节目只有文字。";
+    } else if (mode === "on") {
+      lines.push("AGORA_VOICE=on：走 edge-tts，音色 " + r.edge + "。");
+      lines.push("voices/" + r.slot + ".* 不被读取。");
+      out = "Edge 模式：用预置音色 " + r.edge + " 朗读，文字发给微软的服务。voices/ 里的文件不起作用。";
+    } else {
+      const wav = f === "both" || f === "wav" || f === "empty", txt = f === "both" || f === "txt" || f === "empty";
+      lines.push("检查 voices/" + r.slot + ".wav：" + (wav ? "有" : "没有") + "；voices/" + r.slot + ".txt：" + (txt ? (f === "empty" ? "有，但内容为空" : "有") : "没有"));
+      if (!wav && !txt) {
+        lines.push("→ model(\"CustomVoice\")，预置音色 " + r.qwen);
+        out = "回退：两个文件都没有，用 CustomVoice 预置音色 " + r.qwen + "。不检查声纹相似度，节目正常出声。";
+      } else if (!(wav && txt)) {
+        lines.push("→ ValueError：请同时提供 voices/" + r.slot + ".wav 和 voices/" + r.slot + ".txt");
+        out = "报错：文件不成对。这一段合成失败，VoicePlayer 关闭语音，节目以文字继续。";
+      } else if (f === "empty") {
+        lines.push("→ ValueError：请填写 voices/" + r.slot + ".txt 的录音原文");
+        out = "报错：逐字稿为空。这一段合成失败，VoicePlayer 关闭语音，节目以文字继续。";
+      } else {
+        lines.push("→ model(\"Base\") + ref_audio=voices/" + r.slot + ".wav + ref_text=逐字稿");
+        lines.push("→ 提取（或从缓存取）参考声纹，质检时比较相似度");
+        out = "零样本克隆：用 voices/" + r.slot + ".wav 的声音朗读，每段都检查错词率和声纹相似度。";
+      }
+    }
+    CL.$("#d1-trace").textContent = lines.join("\n");
+    CL.$("#d1-out").textContent = out;
+  }
+  ["#d1-role", "#d1-mode", "#d1-files"].forEach((s) => CL.$(s).addEventListener("change", draw1));
+  draw1();
+
+  /* ---- 2. 质检闸门（qwen.py select/assess） ---- */
+  const WORDS = 40, LIMIT = Math.floor(WORDS * 0.15); // 6
+  const OUTCOMES = {
+    perfect: { label: "完美：0 词差异，相似度 0.84", miss: 0, sim: 0.84 },
+    ok2:     { label: "小错：2 词差异，相似度 0.80", miss: 2, sim: 0.80 },
+    edge6:   { label: "边界：6 词差异（15%），相似度 0.75", miss: 6, sim: 0.75 },
+    wer8:    { label: "错词多：8 词差异（20%），相似度 0.82", miss: 8, sim: 0.82 },
+    timbre:  { label: "音色不像：0 词差异，相似度 0.62", miss: 0, sim: 0.62 },
+    silent:  { label: "静音或削波", miss: null, sim: null },
+  };
+  const PRESETS = { good: ["perfect", "ok2", "ok2"], minor: ["ok2", "edge6", "ok2"], timbre: ["timbre", "timbre", "ok2"], bad: ["wer8", "silent", "timbre"] };
+  let takes = ["ok2", "perfect", "wer8"], withRef = true;
+  function assess(o) {
+    const t = OUTCOMES[o];
+    if (t.miss === null) return { pass: false, why: "听感检查不合格（静音、削波、长停顿或底噪）" };
+    if (t.miss > LIMIT) return { pass: false, why: t.miss + " 词差异 > " + LIMIT + "（15%）" };
+    const sim = withRef ? t.sim : 1.0;
+    if (sim < 0.7) return { pass: false, why: "相似度 " + t.sim.toFixed(2) + " < 0.70" };
+    return { pass: true, rank: [t.miss, -sim], why: "合格：" + t.miss + " 词差异" + (withRef ? "，相似度 " + t.sim.toFixed(2) : "，不检查音色（相似度记为 1.0）") };
+  }
+  function better(a, b) { return a[0] !== b[0] ? a[0] < b[0] : a[1] < b[1]; }
+  function draw2() {
+    let best = null, ran = 0;
+    const res = [];
+    for (let k = 0; k < 3; k++) {
+      ran = k + 1;
+      const a = assess(takes[k]); res.push(a);
+      if (a.pass && (!best || better(a.rank, best.rank))) best = { k, rank: a.rank };
+      if (ran >= 2 && best && best.rank[0] === 0) break;
+    }
+    CL.$("#d2-takes").innerHTML = [0, 1, 2].map((k) => {
+      const skipped = k >= ran, a = res[k];
+      const cls = "take" + (skipped ? " skip" : a.pass ? " pass" : " fail") + (best && best.k === k ? " pick" : "");
+      const opts = Object.keys(OUTCOMES).map((o) => "<option value=\"" + o + "\"" + (o === takes[k] ? " selected" : "") + ">" + OUTCOMES[o].label + "</option>").join("");
+      return "<div class=\"" + cls + "\"><b>第 " + (k + 1) + " 次尝试" + (best && best.k === k ? " · 选中" : "") + "</b><select data-k=\"" + k + "\">" + opts + "</select>" +
+        (skipped ? "没有运行：前面已经满足提前停止条件。" : CL.esc(a.why)) + "</div>";
+    }).join("");
+    CL.$$("#d2-takes select").forEach((s) => s.addEventListener("change", () => { takes[+s.dataset.k] = s.value; draw2(); }));
+    let out = "共运行 " + ran + " 次。";
+    if (best) out += "选中第 " + (best.k + 1) + " 次（" + best.rank[0] + " 词差异）。这一段通过质检，进入两遍 loudnorm：目标 −20 LUFS，真峰值 ≤ −1.5 dBTP。";
+    else out += "三次都不合格 → qwen.py 报“三次合成都未通过语音质量检查” → VoicePlayer 清空队列、关闭语音，节目以文字继续。";
+    if (ran === 3 && best && best.rank[0] > 0) out += " 跑满 3 次的原因：合格的几次都有错词，没有满足“至少 2 次且最好的一次 0 词差异”。";
+    CL.$("#d2-out").textContent = out;
+  }
+  CL.$$("#demo2 [data-ref]").forEach((b) => b.addEventListener("click", () => {
+    withRef = b.dataset.ref === "1"; CL.$$("#demo2 [data-ref]").forEach((x) => x.classList.toggle("on", x === b)); draw2();
+  }));
+  CL.$$("#demo2 [data-preset]").forEach((b) => b.addEventListener("click", () => { takes = PRESETS[b.dataset.preset].slice(); draw2(); }));
+  draw2();
+
+  /* ---- 3. 声纹嵌入缓存（qwen.py reference_embedding） ---- */
+  let cache = null, mtime = 1, proc = false, log = [], hits = 0, misses = 0;
+  function key() { return "voices/huang.wav @ mtime#" + mtime + ", size 1.2 MB"; }
+  function lookup(what) {
+    if (!proc) { proc = true; log.push(["", "启动 qwen.py 进程（uv run --script），缓存为空"]); }
+    if (cache === key()) { hits++; log.push(["hit", what + "：命中缓存，直接用声纹"]); }
+    else { misses++; cache = key(); log.push(["miss", what + "：没命中，提取声纹并存入缓存（键 = " + key() + "）"]); }
+  }
+  function ev(e) {
+    if (e === "reset3") { cache = null; mtime = 1; proc = false; log = []; hits = 0; misses = 0; }
+    else if (e === "warm") lookup("warmup 预热 huang");
+    else if (e === "speak") lookup("huang 发言");
+    else if (e === "touch") { mtime++; log.push(["", "你替换了 voices/huang.wav：修改时间变了，缓存键随之变化"]); }
+    else if (e === "restart") { proc = false; cache = null; log.push(["", "/voice 关闭：stop() 停掉 qwen.py 进程，内存缓存清空"]); }
+    CL.$("#d3-log").innerHTML = log.length ? log.map(([c, t], i) => "<li>" + (i + 1) + ". " + (c ? "<span class=\"" + c + "\">" + (c === "hit" ? "命中" : "未命中") + "</span> " : "") + CL.esc(t) + "</li>").join("") : "<li>还没有事件。先点“开场预热”。</li>";
+    CL.$("#d3-out").textContent = "提取声纹 " + misses + " 次，命中缓存 " + hits + " 次。" + (misses + hits ? "" : "按顺序点：开场预热 → huang 发言 → 替换 huang.wav → huang 发言。");
+  }
+  CL.$$("#demo3 [data-ev]").forEach((b) => b.addEventListener("click", () => ev(b.dataset.ev)));
+  ev("reset3");
+});
+</script>
+</body>
+</html>

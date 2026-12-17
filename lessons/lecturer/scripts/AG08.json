@@ -1,0 +1,347 @@
+{
+  "lesson": "AG08-context.html",
+  "title": "上下文：四个物理槽位与上下文物化",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到第八课，上下文。上一课我们讲了提示词，也就是 system 里那份稳定的契约。这一课讲每一轮都在变的东西。一句话预告：模型协议里根本没有 context 这个角色，上下文工程要做的，就是把每条信息放进对的槽位。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到五件事。说出四个槽位各放什么。分清有状态的主持人和无状态的子进程。写出一条物化后的 user 消息结构。解释为什么用第三人称记录。最后，列出窗口治理的五条措施，分清哪些已经实现。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "先讲第一个重点：四个物理槽位。不管你在架构上把信息叫做记忆、资料还是事件，发给模型时只有四个格子：system、user、assistant、tool。你可以把它想成邮局只有四种信封，内容再多，也得装进其中一种。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .callout.rule",
+      "say": "怎么选信封？记住这条核心句。稳定又可信的，放 system。会变或者不可信的，放 user。自己说过的话，放 assistant。工具返回的观测，放 tool。Agora 判断时看三件事：稳定性、信任级别和会话形态。"
+    },
+    {
+      "id": "s1-03",
+      "section": "s1",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "我们来做分拣练习。我先故意分错一条：把黄仁勋第二轮的发言放进 assistant。你看，它显示叉，应进 user。再把 calc 的计算值放进 tool，这条是对的。读数写着，已分拣两条，答对一条。",
+      "actions": [
+        {
+          "click": "#d3-reset"
+        },
+        {
+          "click": "#d3-list [data-i=\"4\"][data-s=\"assistant\"]"
+        },
+        {
+          "click": "#d3-list [data-i=\"11\"][data-s=\"tool\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s1-04",
+      "section": "s1",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "现在点显示全部答案。十二条的分布是：system 四条，user 四条，assistant 只有一条，tool 三条。assistant 最少，因为只有主持人是有状态会话，只有它自己说过的话能进 assistant。",
+      "actions": [
+        {
+          "click": "#d3-reset"
+        },
+        {
+          "click": "#d3-all"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .vs",
+      "say": "第二个重点：两种上下文模式。主持人是有状态的，它持有完整的 Pi 会话，重载或切分支时用 restore 重建状态机。发言人和八类后台子智能体是无状态的，每次都启动一个全新进程，用 no session 运行，没有跨轮的消息历史。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 blockquote.src",
+      "say": "那无状态进程怎么知道前面发生了什么？靠上下文物化。TypeScript 在发包前，把记录、轮次、资料和事件序列化成一段文本，通过标准输入一次性写进 user 槽位。课程补充了一点：构造器是纯函数，喂一个状态快照，输出就完全确定，所以能直接写单元测试。"
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .tbl",
+      "say": "六种格式各有一个构造器。辩论用 buildDebaterMessage，播客用 buildGuestMessage，学习播客的最丰富，还带听众画像、跨集摘要和 S1 到 Sn 的资料。八类后台子智能体也有各自的构造器，并且要求输出严格的 JSON。"
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .diagram",
+      "say": "这张图是发言人子进程的两路输入。左边是 user 槽位，每轮重建，六段 XML 标签，当轮问题永远在最后。右边是 system 槽位，整场不变：角色人设，加上合并成一个字符串的嘉宾叠层、信任边界声明和私密目标。"
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "来看播放器。我选第一次发言，黄仁勋开场。transcript 里写着辩论刚刚开始，还没有人发言。整条 user 消息很短。",
+      "actions": [
+        {
+          "set": "#d1-turn",
+          "value": "0"
+        },
+        {
+          "set": "#d1-len",
+          "value": "900"
+        },
+        {
+          "set": "#d1-news",
+          "value": "false"
+        },
+        {
+          "set": "#d1-wrong",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "现在拖到第九次发言，也就是第三轮最后一个人。看读数：user 消息约八千二百字符，transcript 占了百分之九十六。每多一次发言，后面每条消息都多大约 964 个字符。增长是线性的，外推到二十轮，最后一次发言约五万八千字符。",
+      "actions": [
+        {
+          "set": "#d1-turn",
+          "value": "8"
+        },
+        {
+          "set": "#d1-len",
+          "value": "900"
+        },
+        {
+          "set": "#d1-news",
+          "value": "false"
+        },
+        {
+          "set": "#d1-wrong",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "我再打开注入突发新闻。注意 breaking news 这一段的位置：它插在 current question 前面，不是后面。这样当轮问题始终是消息的最后一段，是模型最后读到的指令。",
+      "actions": [
+        {
+          "set": "#d1-turn",
+          "value": "4"
+        },
+        {
+          "set": "#d1-len",
+          "value": "900"
+        },
+        {
+          "set": "#d1-news",
+          "value": "true"
+        },
+        {
+          "set": "#d1-wrong",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-04",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .callout.warn",
+      "say": "这里一定要分清现状和计划。输入随发言次数线性增长，原文把二十轮以上的早期轮次滚动摘要列为后续演进项。现在的 Agora 还没有实现它，每次都物化完整记录。"
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 h2",
+      "say": "第三个重点：为什么用第三人称记录。想象一场六人辩论。对阿莫代伊来说，黄仁勋的话是外面发生的事，不是他自己刚才说的话。如果硬塞进 user 和 assistant 两方交替的格式，就得把别人的话标成 assistant，模型会把对手的立场当成自己的。"
+    },
+    {
+      "id": "s5-02",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "我在播放器里打开错误做法，共享 session。读数写着：有三条别人的发言，被标成了哈萨比斯自己的 assistant 历史。这正是 Agora 否决的方案。",
+      "actions": [
+        {
+          "set": "#d1-turn",
+          "value": "4"
+        },
+        {
+          "set": "#d1-len",
+          "value": "900"
+        },
+        {
+          "set": "#d1-news",
+          "value": "false"
+        },
+        {
+          "set": "#d1-wrong",
+          "value": "true"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s5-03",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .vs",
+      "say": "所以 Agora 选右边。每次发言都是新进程，所有人的话都写成主持人问谁、谁说了什么，放进 transcript。专文归纳了三个好处：不会角色错乱；看不到主持人的思考链和别人的私密目标；输入完全确定，可以测试。"
+    },
+    {
+      "id": "s5-04",
+      "section": "s5",
+      "kind": "proxy",
+      "target": "#s5",
+      "say": "讲到这里，有同学可能会问：每次都把完整记录重新发一遍，会不会很浪费？我们请助教来说说。",
+      "question": "Agora 的无状态发言人每次都重新发送完整的公开记录，这样会不会很浪费？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .steps",
+      "say": "最后看窗口治理的五条措施。精简 AGENTS.md；主持人分支恢复；资料预算加按需检索；白板和跨集摘要压缩；防注入的 XML 边界。前四条加上第五条里的两项都已实现，只有滚动摘要还是后续演进。"
+    },
+    {
+      "id": "s6-02",
+      "section": "s6",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "看资料预算演示。默认单块三千、总量两万四千字符。三份资料按顺序累加，入选十二块，正好两万四千字符，最后一块被截断，还有一块直接丢弃。",
+      "actions": [
+        {
+          "set": "#d2-chunk",
+          "value": "3000"
+        },
+        {
+          "set": "#d2-total",
+          "value": "24000"
+        },
+        {
+          "set": "#d2-rounds",
+          "value": "8"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s6-03",
+      "section": "s6",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "我把总量上限拖到三万六千。现在十三块全部入选，truncated 变成 false。但代价也在读数里：学习模式每轮的 user 消息都带完整的 sources 块，每轮输入跟着变大。预算就是在引用完整和每轮成本之间做取舍。",
+      "actions": [
+        {
+          "set": "#d2-chunk",
+          "value": "3000"
+        },
+        {
+          "set": "#d2-total",
+          "value": "36000"
+        },
+        {
+          "set": "#d2-rounds",
+          "value": "8"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s7-01",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第一题。辩论中阿莫代伊发言时，黄仁勋上一轮的发言放在哪个槽位？A，system，因为它很重要。B，assistant，因为它是模型生成的。C，user 里的 transcript，以第三人称记录。D，tool，因为它是 speak 返回的。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 C。对阿莫代伊的子进程来说，黄仁勋的话是外部事件，写成第三人称记录放进 transcript。D 最迷惑人：speak 的返回值是给主持人的 tool 结果，不是给阿莫代伊的。"
+    },
+    {
+      "id": "s7-02",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第二题。composeSpeakerMessage 把突发新闻插在哪里？A，current question 之前，让当轮问题留在末尾。B，消息最前面。C，current question 之后。D，system 槽位。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 A。函数找到最后一个 current question，把新闻块插在它前面，当轮问题始终是最后一段。D 不对，突发新闻是不可信外部数据，不能进 system。"
+    },
+    {
+      "id": "s7-03",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第三题，注意问的是还没实现的。A，资料单块三千、总计两万四千字符。B，私密目标迁入 system。C，六种格式的 XML 边界标签。D，二十轮以上的早期轮次滚动摘要。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 D。滚动摘要是后续演进项。A、B、C 都已经实现，其中 B 和 C 是 ADR 0001 的两项决策。"
+    },
+    {
+      "id": "s7-04",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第四题。为什么只有主持人需要 restore？A，只有主持人能调用工具。B，只有主持人持有 Pi 会话，发言人每次都是新进程。C，发言人的状态存在 AGENTS.md 里。D，restore 只能恢复 assistant 消息。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 B。发言人和后台子智能体没有会话可以恢复，它们的上下文每次都由构造器从状态机现算出来。A 不对，发言人也有只读工具。"
+    },
+    {
+      "id": "s7-05",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .tbl",
+      "say": "收个尾。这一课的主线是四种信封。没有 context 角色，只有四个槽位。主持人有状态，子进程无状态，靠物化把上下文写进 user。别人的话是第三人称记录，不是自己的历史。窗口靠预算、检索和摘要来管，滚动摘要还在路上。"
+    },
+    {
+      "id": "s7-06",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .related",
+      "say": "下一课讲四大基石的最后一块：工具。我们会看到五、二、零的权限矩阵：主持人五个工具，发言人两个只读工具，后台子智能体一个都没有。"
+    }
+  ]
+}

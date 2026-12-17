@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>目录结构与数据流 · AG05</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .cmdline { font-family: var(--mono); font-size: 13px; background: var(--code-bg, var(--surface-2)); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; color: var(--ink); margin: 8px 0; }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13.5px; color: var(--ink-3); margin-bottom: 10px; }
+  .tree { font-family: var(--mono); font-size: 13px; line-height: 1.75; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; background: var(--surface); }
+  .tree .n { display: block; padding: 0 6px; border-radius: 4px; color: var(--ink-3); }
+  .tree .n .tag { font-family: var(--sans, inherit); font-size: 11.5px; margin-left: 8px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--ink-3); }
+  .tree .n.ign .nm { font-style: italic; }
+  .tree .n.rd { color: var(--ink); background: color-mix(in srgb, #3d7be8 16%, transparent); }
+  .tree .n.wr { color: var(--ink); background: color-mix(in srgb, #e8a33d 24%, transparent); font-weight: 700; }
+  .tree .n .why { font-family: var(--sans, inherit); font-size: 12px; margin-left: 10px; color: var(--ink-3); font-weight: 400; }
+  .legend2 { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-3); margin: 6px 0; }
+  .legend2 i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+  .form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 14px; margin-bottom: 10px; }
+  .form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-3); }
+  .form select, .form input { font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .form .cb { flex-direction: row; align-items: center; gap: 6px; }
+  .files { list-style: none; padding: 0; margin: 6px 0; font-size: 13.5px; }
+  .files li { padding: 3px 0; }
+  .files .yes::before { content: "✓ "; color: #2e9d5b; font-weight: 700; }
+  .files .no { opacity: .55; }
+  .files .no::before { content: "– "; font-weight: 700; }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">两类目录：跟踪的与本地的</a></li>
+    <li><a href="#s2">输入：配置、提示词与资料</a></li>
+    <li><a href="#s3">一条命令读什么、写什么</a></li>
+    <li><a href="#s4">单期目录 episodes/</a></li>
+    <li><a href="#s5">courses/ 与 studio/</a></li>
+    <li><a href="#s6">文档体系</a></li>
+    <li><a href="#s7">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG05 · 功能篇：上手使用</div>
+  <h1>目录结构与数据流</h1>
+  <p>Agora 的仓库只放配置和代码，节目产出全部留在你的机器上。这一课画出目录地图。它回答三个问题：命令从哪里读输入，结果写到哪里，导出的文件里有什么。</p>
+  <div class="meta"><span>原文：AGENTS.md §项目结构 · 白皮书 §4、§6 · README §快速开始与节目导出</span><span>阅读约 15 分钟</span><span>含 2 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>说出哪些目录进版本控制，哪四个目录由 <code>.gitignore</code> 忽略。</li>
+    <li>对任意一条 just 命令，说出它读取的配置和写出的文件。</li>
+    <li>按 <code>episode.ts</code> 的规则写出一个<a class="term" href="glossary.html#episode-dir">单期目录</a>名，并说出每个文件出现的条件。</li>
+    <li>读懂 <a class="term" href="glossary.html#meta-json">meta.json</a> 和 <a class="term" href="glossary.html#transcript-md">transcript.md</a> 的结构。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>两类目录：跟踪的与本地的</h2>
+  <p>先说结论：仓库跟踪“怎么做节目”，不跟踪“做出来的节目”。参考录音和全部产出都在 Git 不跟踪的<a class="term" href="glossary.html#ignored-dirs">本地产出目录</a>里。</p>
+  <div class="grid-2">
+    <div class="kp"><div class="k">进版本控制</div><div class="v">配置与代码</div><p><code>justfile</code>、<code>prompts/</code>、<code>extensions/agora/</code>、<code>scripts/</code>、<code>tests/</code>、<code>scenarios/</code>、<code>docs/</code>、<code>personas.example.json</code>、<code>playbook.html</code>、<code>README.md</code>、<code>AGENTS.md</code>、<code>HANDOFF.md</code>。</p></div>
+    <div class="kp"><div class="k">被 .gitignore 忽略</div><div class="v">本地数据与产出</div><p><code>voices/</code>（参考录音）、<code>episodes/</code>（单期节目）、<code>courses/</code>（多集课程）、<code>studio/</code>（自主演播室）。另外还忽略 <code>.env</code>、<code>__pycache__/</code>、<code>.venv/</code>。</p></div>
+  </div>
+  <div class="callout warn"><span class="ttl">分享前检查</span>不要把 <code>voices/</code> 里的录音提交或上传。它们可能是真人的声音，仓库默认不包含任何参考录音。</div>
+  <p>这样分有一个好处。克隆仓库的人拿到全部能力，但拿不到你的声音、资料和节目。</p>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>输入：配置、提示词与资料</h2>
+  <p>结论：一期节目的输入有五类。前三类在仓库里，后两类由你提供。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>输入</th><th>位置</th><th>谁读它</th></tr>
+    <tr><td>启动参数</td><td><code>justfile</code></td><td>你运行 <code>just</code> 时；详见 <a href="AG01-overview-justfile.html">AG01</a></td></tr>
+    <tr><td>系统提示词</td><td><code>prompts/*.md</code> 与 <code>prompts/hosts/*.md</code>：格式主持与嘉宾叠层、13 位发言人、3 位非默认主持人、8 类后台任务</td><td>主持人和每个子进程启动时；详见 <a href="AG07-prompts.html">AG07</a></td></tr>
+    <tr><td>仓库契约</td><td><code>AGENTS.md</code></td><td>Pi 每次启动都自动注入，三类 Agent 都会读到</td></tr>
+    <tr><td>角色与剧本</td><td><code>personas.json</code>（或 <code>personas=</code>）、<code>scenarios/*.json</code></td><td>speakers.ts、scenario.ts</td></tr>
+    <tr><td>资料与录音</td><td><code>source=</code> 指定的文件、目录、PDF、URL；<code>voices/</code></td><td>sources.ts、qwen.py</td></tr>
+  </table></div>
+  <p>代码分三处。<code>extensions/agora/</code> 是 Pi 扩展：格式状态机、角色加载、资料摄取、工具、语音和导出。<code>scripts/</code> 放编排脚本：<code>run-course.ts</code>、<code>run-studio.ts</code>、<code>voice-prep.py</code>。<code>tests/</code> 放 Bun 和 Python 测试。</p>
+  <div class="callout tip"><span class="ttl">资料有大小上限</span>sources.ts 把资料切成 <code>[S1]..[Sn]</code> 块：单块 ≤3,000 字符，总计 ≤24,000 字符。扫描目录时跳过 <code>node_modules</code>、<code>__pycache__</code>、<code>episodes</code>、<code>voices</code>。上限为什么这样定，见 <a href="AG08-context.html">AG08</a>。</div>
+  <div class="callout note"><span class="ttl">补充：为什么 AGENTS.md 要短</span>Agora 用 <code>--no-extensions --no-skills</code> 等参数关掉了 Pi 的大部分默认加载，但 Pi 仍会读根目录的 <code>AGENTS.md</code>。白皮书 §2.3 因此要求它保持精简：每个 Agent 的每一次调用都带着它。</div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>一条命令读什么、写什么</h2>
+  <p>结论：节目命令只写 <code>episodes/</code>；课程命令多写一份 <code>courses/</code>；演播室命令多写一份 <code>studio/</code>；<code>voice-prep</code> 只写 <code>voices/</code>。下面的目录树把这些路径画出来。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">交互式目录树：点一条命令，看它读写哪些路径</div>
+    </div>
+    <div class="demo">
+      <div class="row" id="d1-cmds">命令：</div>
+      <div class="cmdline" id="d1-cmd"></div>
+      <div class="legend2"><span><i style="background:color-mix(in srgb,#3d7be8 40%,transparent)"></i>读取</span><span><i style="background:color-mix(in srgb,#e8a33d 55%,transparent)"></i>写入</span><span><i style="border:1px solid var(--line)"></i>斜体 = 被 .gitignore 忽略</span></div>
+      <div class="tree" id="d1-tree"></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">依次点每条命令。注意 <code>studio</code>：它在 <code>studio/</code> 和 <code>episodes/</code> 两处都写交付物。还要注意 <code>test</code>：它只读不写，测试用系统临时目录。<br><span class="data-note">简化模型：只列主要路径，不列每个源码文件。读写关系依据 justfile、index.ts、episode.ts、scripts/run-course.ts、scripts/run-studio.ts 与 scripts/voice-prep.py。演示命令里的主题和文件名是演示用例子。</span></div>
+  </div>
+  <div class="callout warn"><span class="ttl">课程默认录制，其他命令默认不录</span>justfile 里 <code>record</code> 默认留空。六种格式把空值当 off；<code>run-course.ts</code> 把空值当 on。所以 <code>just course</code> 不写 record 也会在 <code>episodes/</code> 留下每集的文字稿和笔记。不想留档时写 <code>record=off</code>。演播室不受影响：<code>run-studio.ts</code> 固定传 <code>AGORA_RECORD=on</code>。</div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>单期目录 episodes/</h2>
+  <p>结论：<code>record=on</code> 时，每期节目在 <code>episodes/</code> 下新建一个人能读懂的目录。目录名 = 本地时间 + 格式 + 主题缩写。</p>
+  <div class="cmdline">episodes/YYYY-MM-DD_HH-MM_&lt;format&gt;_&lt;topic-slug&gt;/
+├── transcript.md     # 一定有
+├── meta.json         # 至少有一次发言遥测时
+├── episode.mp3       # 每一段都有音频时
+├── study-notes.md    # learn 模式结束时，或 /notes
+└── quiz.md           # learn 模式结束时，或 /quiz</div>
+  <p>主题缩写的规则写在 <code>episode.ts</code> 的 <code>formatFolderSlug()</code> 里：</p>
+  <ol class="steps">
+    <li>做 NFKC 规范化，转成小写。</li>
+    <li>把英文字母、数字、汉字以外的连续字符换成一个 <code>-</code>。</li>
+    <li>去掉首尾的 <code>-</code>，截到 40 个字符，再去掉末尾的 <code>-</code>。</li>
+    <li>结果为空时用 <code>episode</code>。</li>
+    <li>目录已存在时，依次试 <code>-2</code>、<code>-3</code>……</li>
+  </ol>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">单期目录生成器：目录叫什么、里面有哪些文件</div>
+    </div>
+    <div class="demo">
+      <div class="form">
+        <label>开始时间（本地）<input id="d2-time" type="datetime-local" value="2026-12-17T09:05"></label>
+        <label>格式 <select id="d2-fmt"><option>debate</option><option>podcast</option><option>boardroom</option><option>pitch</option><option selected>learn</option><option>salon</option></select></label>
+        <label>主题 <input id="d2-topic" value="Reinforcement Learning: from first principles!"></label>
+        <label>同名目录已有几个 <select id="d2-dup"><option value="0">0 个</option><option value="1">1 个</option><option value="2">2 个</option></select></label>
+        <label class="cb"><input type="checkbox" id="d2-voice" checked> 语音开且每段都合成成功</label>
+        <label class="cb"><input type="checkbox" id="d2-judge"> judge=on</label>
+        <label class="cb"><input type="checkbox" id="d2-fc"> factcheck=on（且有核查结果）</label>
+        <label class="cb"><input type="checkbox" id="d2-ask"> 有观众 /ask 提问</label>
+        <label class="cb"><input type="checkbox" id="d2-wb" checked> 主持人写过白板</label>
+        <label class="cb"><input type="checkbox" id="d2-src"> learn 带了 source= 资料</label>
+      </div>
+      <div class="cmdline" id="d2-name"></div>
+      <ul class="files" id="d2-files"></ul>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">试试把主题改成中文，例如“AI 监管：谁来买单？”。汉字会保留，标点变成 <code>-</code>。再把主题改成一串标点：缩写变成 <code>episode</code>。<br><span class="data-note">目录命名规则照抄 episode.ts 的 <code>formatFolderSlug()</code> 与 <code>createFolder()</code>；文件出现条件依据 episode.ts 的 <code>save()</code> 和 index.ts 的 <code>finishEpisode()</code>。附录顺序是真实代码的写入顺序。</span></div>
+  </div>
+  <p><b>transcript.md</b> 开头是标题行、AI 模拟声明和元信息行。元信息行写格式、轮数、主持人和参与者。然后每段发言一个 <code>### 姓名</code> 小节。最后是可选附录，顺序如下：资料索引、观众提问、事实核查报告、AI 裁判裁决、白板 <a class="term" href="glossary.html#whiteboard">W1..Wn</a>。没有内容的附录不写。</p>
+  <p><b>meta.json</b> 是这期节目的运行清单。它有三部分。第一部分是节目信息：<code>format</code>、<code>topic</code>、<code>rounds</code>、<code>participants</code>、<code>startedAt</code>、<code>finishedAt</code>、<code>durationMs</code>。第二部分是 <code>totals</code> 汇总：发言次数、耗时、输入和输出 token、费用。第三部分是 <code>turns</code>：逐次发言的角色、模型、轮次、延迟、token 和费用。它和 TUI 底部的实时遥测条用同一份数据。</p>
+  <div class="callout note"><span class="ttl">补充：为什么 MP3 要“全有才导出”</span>只要有一段没有音频，<code>episode.ts</code> 就只导出文字稿。拼一个缺段的 MP3，听的人会以为某人没说话。宁可没有音频，也不给出和文字稿对不上的音频。</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>courses/ 与 studio/</h2>
+  <p>结论：多集课程和自主演播室各有一个“项目目录”，放计划和进度；每一集的节目本身仍写进 <code>episodes/</code>。两者的目录名都用 ISO 时间戳（冒号换成 <code>-</code>）加目标或主题的缩写。</p>
+  <div class="grid-2">
+    <div class="kp"><div class="k">courses/&lt;时间戳&gt;-&lt;slug&gt;/</div><div class="v">课程大纲与进度</div><p><code>course.json</code> 存大纲和每集的完成状态；<code>syllabus.md</code> 是给人读的大纲，每集完成后回填文字稿、音频、笔记、测验的链接。中断后用 <code>just course-resume &lt;目录&gt;</code> 从断点继续。</p></div>
+    <div class="kp"><div class="k">studio/&lt;时间戳&gt;-&lt;slug&gt;/</div><div class="v">方案、调研与交付物</div><p><code>plan.json</code>、<code>plan.md</code>（制片方案）、<code>dossier.json</code>、<code>dossier.md</code>（赛前调研）、可选 <code>personas.json</code>、<code>scenario.json</code>，以及交付物：<code>decision-memo.md</code>、<code>diligence-qa.md</code>、<code>flashcards.md</code> 或 <code>synthesis-brief.md</code> 之一。</p></div>
+  </div>
+  <p>演播室的交付物写两份：一份在 <code>studio/</code>，一份在对应的 <code>episodes/</code> 单期目录。用 <code>just studio-plan</code> 只规划时，目录里只有 <code>plan.json</code> 和 <code>plan.md</code>。两条流水线的细节见 <a href="AG03-live-controls-course-studio.html">AG03</a>。</p>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>文档体系</h2>
+  <p>结论：Agora 的文档按读者分工。用户读 README 和 playbook；工程师读 HANDOFF、白皮书、专文和 ADR；智能体读 AGENTS.md。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>文档</th><th>路径</th><th>写给谁、讲什么</th></tr>
+    <tr><td>用户手册</td><td><code>README.md</code></td><td>用户：安装、六种格式、课程、主持人与角色、剧本、语音</td></tr>
+    <tr><td>交互式指南</td><td><code>playbook.html</code></td><td>用户：中英双语单页，命令生成器、示例命令库、会话内命令速查、personas 和 scenario 的 Schema</td></tr>
+    <tr><td>智能体契约</td><td><code>AGENTS.md</code></td><td>每个 Agent：每次启动由 Pi 自动注入的精简规范</td></tr>
+    <tr><td>工程交接</td><td><code>HANDOFF.md</code></td><td>接手的工程师：子系统总览，映射到验证命令</td></tr>
+    <tr><td>技术白皮书</td><td><code>docs/technical-paper/</code></td><td>工程师：中英双语，Markdown、HTML、PDF 三种格式</td></tr>
+    <tr><td>工程专文</td><td><code>docs/agentic-engineering/prompt-context-engineering.md</code></td><td>工程师：提示词与上下文工程的边界</td></tr>
+    <tr><td>架构决策记录</td><td><code>docs/adr/0001-…md</code></td><td>工程师：私密目标迁移与 XML 边界的决策过程</td></tr>
+  </table></div>
+  <p>这门互动课程本身在 <code>lessons/</code> 下。它的 API key 放在 <code>lessons/.env</code>，Git 不跟踪这个文件。</p>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="lesson-sec" id="s7">
+  <h2><span class="num">07</span>自测与速记</h2>
+  <div class="quiz" data-answer="3">
+    <div class="q">下面哪个目录<b>进</b>版本控制？</div>
+    <div class="opts"><button>voices/</button><button>episodes/</button><button>studio/</button><button>scenarios/</button></div>
+    <div class="explain"><code>.gitignore</code> 忽略 voices/、episodes/、courses/、studio/。scenarios/ 放剧本示例，属于配置，进版本控制。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q">2026-12-17 09:05 开始一期 learn，主题是 “Reinforcement Learning: from first principles!”。目录名是？</div>
+    <div class="opts"><button>episodes/2026-12-17T09-05-00.000Z-learn/</button><button>episodes/2026-12-17_09-05_learn_reinforcement-learning-from-first-princi/</button><button>episodes/2026-12-17_09-05_learn_Reinforcement-Learning/</button><button>episodes/learn/2026-12-17_09-05/</button></div>
+    <div class="explain">时间用本地时间 <code>YYYY-MM-DD_HH-MM</code>；缩写转小写、标点换成 <code>-</code>、截到 40 个字符，所以 principles 只剩 <code>princi</code>。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q">一期辩论开着语音录制，但其中一段语音合成失败了。导出结果是？</div>
+    <div class="opts"><button>有 transcript.md，没有 episode.mp3</button><button>有 episode.mp3，缺的那段是静音</button><button>什么都不导出</button><button>重新合成那一段后导出 MP3</button></div>
+    <div class="explain"><code>save()</code> 只在每一段都有音频时拼 MP3，否则只写文字稿。另外，合成失败时语音会自动关闭（见 <a href="AG04-voice.html#s4">AG04</a>）。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q"><code>just course "Modern Distributed Systems" 4</code> 没写 record=on，会怎样？</div>
+    <div class="opts"><button>报错，必须写 record</button><button>和 record=on 一样，脚本默认录制</button><button>各集照常运行，但不在 episodes/ 留下文字稿</button><button>只生成大纲，不运行各集</button></div>
+    <div class="explain">justfile 里 <code>record</code> 默认留空，导出的 <code>AGORA_RECORD</code> 是空字符串。run-course.ts 把空值当 on，所以默认录制。只生成大纲要用 <code>course-plan</code>。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>跟踪</td><td>justfile、prompts/、extensions/、scripts/、tests/、scenarios/、docs/ 和示例文件</td></tr>
+    <tr><td>忽略</td><td>voices/、episodes/、courses/、studio/，以及 .env</td></tr>
+    <tr><td>单期目录</td><td><code>YYYY-MM-DD_HH-MM_&lt;format&gt;_&lt;slug&gt;</code>，同名加 -2、-3</td></tr>
+    <tr><td>必有与可选</td><td>transcript.md 必有；meta.json 有遥测才有；MP3 全段有音频才有；学习包限 learn</td></tr>
+    <tr><td>附录顺序</td><td>资料索引 → 观众提问 → 事实核查 → AI 裁判 → 白板</td></tr>
+    <tr><td>项目目录</td><td>courses/ 放大纲与进度；studio/ 放方案、调研与交付物</td></tr>
+    <tr><td>课程留档</td><td>just course 默认录制；record=off 关闭</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG06-agents-models.html"><small>下一课 · AG06</small>三类 Pi Agent 与大模型</a>
+    <a href="AG03-live-controls-course-studio.html"><small>AG03</small>会话互动、剧本、多集课程与自主演播室</a>
+    <a href="AG08-context.html"><small>AG08</small>上下文：四个物理槽位与上下文物化</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG05-directories-data.html"></nav>
+<p class="disclaimer">原文：Agora 仓库 AGENTS.md §项目结构、README.md、.gitignore、《Agora：多智能体 Pi 演播室架构与工程白皮书》§4、§6（v2.0），以及 extensions/agora/episode.ts、index.ts 与 scripts/run-course.ts、run-studio.ts。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 1. 交互式目录树 ---- */
+  const TREE = [
+    { id: "justfile", nm: "justfile" },
+    { id: "agents", nm: "AGENTS.md" },
+    { id: "prompts", nm: "prompts/            # 格式主持、嘉宾叠层、发言人、后台任务" },
+    { id: "hosts", nm: "  hosts/            # dwarkesh / fridman / rogan" },
+    { id: "ext", nm: "extensions/agora/   # Pi 扩展：状态机、工具、语音、导出" },
+    { id: "scripts", nm: "scripts/            # run-course.ts · run-studio.ts · voice-prep.py" },
+    { id: "tests", nm: "tests/" },
+    { id: "scen", nm: "scenarios/          # 剧本示例" },
+    { id: "personas", nm: "personas.json       # 可选，自定义角色" },
+    { id: "src", nm: "<你的资料>           # source= 指定的文件 / 目录 / PDF / URL" },
+    { id: "media", nm: "<你的音视频>         # voice-prep 的输入" },
+    { id: "voices", nm: "voices/", ign: 1 },
+    { id: "episodes", nm: "episodes/", ign: 1 },
+    { id: "ep", nm: "  2026-12-17_09-05_<format>_<slug>/", ign: 1 },
+    { id: "courses", nm: "courses/", ign: 1 },
+    { id: "co", nm: "  <ISO时间戳>-<slug>/  course.json · syllabus.md", ign: 1 },
+    { id: "studio", nm: "studio/", ign: 1 },
+    { id: "st", nm: "  <ISO时间戳>-<slug>/  plan · dossier · scenario · 交付物", ign: 1 },
+    { id: "tmp", nm: "<系统临时目录>        # 语音片段、资料索引、测试" },
+  ];
+  const CMDS = [
+    { name: "debate", cmd: "just cast=huang,amodei record=on voice=qwen debate \"Open weights?\" 2",
+      rd: { justfile: "启动参数", agents: "Pi 自动注入", prompts: "moderator.md + huang.md / amodei.md", ext: "index.ts 等", voices: "huang、amodei、moderator 的参考录音" },
+      wr: { episodes: "", ep: "transcript.md · meta.json · episode.mp3", tmp: "语音片段，播完即删" },
+      out: "读：justfile、AGENTS.md、prompts/、extensions/agora/、voices/。写：episodes/ 下一个单期目录（transcript.md、meta.json、episode.mp3），语音片段先进临时目录。" },
+    { name: "learn + 资料", cmd: "just guest=hassabis source=paper.pdf record=on voice=off learn",
+      rd: { justfile: "", agents: "", prompts: "learn-host.md、learn-guest.md、hassabis.md、study-notes.md", ext: "learn.ts、sources.ts、source-index.ts", src: "摄取为 [S1]..[Sn]" },
+      wr: { episodes: "", ep: "transcript.md（含资料索引）· meta.json · study-notes.md · quiz.md", tmp: "BM25 资料索引 JSON" },
+      out: "读：learn 的主持与嘉宾提示词、study-notes.md 提示词、你的资料。写：单期目录里多出 study-notes.md 和 quiz.md；资料索引写在系统临时目录。voice=off，所以没有 MP3。" },
+    { name: "course", cmd: "just voice=off course \"Modern Distributed Systems\" 4",
+      rd: { justfile: "", agents: "", prompts: "course-planner.md + learn-*.md", ext: "course.ts、learn.ts", scripts: "run-course.ts" },
+      wr: { courses: "", co: "course.json · syllabus.md（每集完成后回填）", episodes: "", ep: "每集一个单期目录" },
+      out: "读：course-planner.md、learn 提示词、run-course.ts。写：courses/ 下一个课程目录；每集在 episodes/ 下各一个单期目录（course 默认录制）。" },
+    { name: "studio", cmd: "just studio \"Decide whether to open-source our SDK\"",
+      rd: { justfile: "", agents: "", prompts: "producer.md、researcher.md、goal-critic.md、publisher.md + 格式提示词", ext: "producer.ts、critic.ts、research-publish.ts", scripts: "run-studio.ts" },
+      wr: { studio: "", st: "plan.json · plan.md · dossier.* · scenario.json · 交付物", episodes: "", ep: "录制的节目 + 交付物副本" },
+      out: "读：四类演播室提示词和 run-studio.ts。写两处：studio/ 下的方案、调研和交付物；episodes/ 下的节目和交付物副本。run-studio.ts 固定 AGORA_RECORD=on。" },
+    { name: "voice-prep", cmd: "just voice-prep clip.mp4 huang",
+      rd: { justfile: "", scripts: "voice-prep.py", media: "clip.mp4" },
+      wr: { voices: "huang.wav（24 kHz 单声道）· huang.txt（逐字稿）" },
+      out: "读：你的音视频和 voice-prep.py。写：voices/huang.wav 和 voices/huang.txt。只写 voices/，不碰节目目录。" },
+    { name: "test", cmd: "just test",
+      rd: { justfile: "", ext: "被测代码", scripts: "被测代码", tests: "21 个 Bun 套件 + 2 个 Python 文件", prompts: "部分测试读取提示词" },
+      wr: { tmp: "测试用的临时目录" },
+      out: "读：tests/、extensions/agora/、scripts/。写：只写系统临时目录，不写 episodes/ 等项目目录，也不调用模型。" },
+  ];
+  let ci = 0;
+  CL.$("#d1-cmds").innerHTML = "命令：" + CMDS.map((c, i) => "<button class=\"btn\" data-ci=\"" + i + "\">" + c.name + "</button>").join("");
+  function draw1() {
+    const c = CMDS[ci];
+    CL.$$("#d1-cmds [data-ci]").forEach((b) => b.classList.toggle("on", +b.dataset.ci === ci));
+    CL.$("#d1-cmd").textContent = "$ " + c.cmd;
+    CL.$("#d1-tree").innerHTML = TREE.map((t) => {
+      const w = Object.hasOwn(c.wr, t.id), r = Object.hasOwn(c.rd, t.id);
+      const cls = "n" + (t.ign ? " ign" : "") + (w ? " wr" : r ? " rd" : "");
+      const why = w ? c.wr[t.id] : r ? c.rd[t.id] : "";
+      return "<span class=\"" + cls + "\"><span class=\"nm\">" + CL.esc(t.nm) + "</span>" + (t.ign && !t.id.match(/^(ep|co|st)$/) ? "<span class=\"tag\">.gitignore</span>" : "") + (why ? "<span class=\"why\">← " + (w ? "写入：" : "读取：") + CL.esc(why) + "</span>" : "") + "</span>";
+    }).join("");
+    CL.$("#d1-out").textContent = c.out;
+  }
+  CL.$$("#d1-cmds [data-ci]").forEach((b) => b.addEventListener("click", () => { ci = +b.dataset.ci; draw1(); }));
+  draw1();
+
+  /* ---- 2. 单期目录生成器（episode.ts formatFolderSlug / createFolder / save） ---- */
+  function slug(topic) {
+    return topic.normalize("NFKC").toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/g, "") || "episode";
+  }
+  function draw2() {
+    const t = CL.$("#d2-time").value || "2026-12-17T09:05";
+    const [date, hm] = t.split("T");
+    const stamp = date + "_" + hm.slice(0, 5).replace(":", "-");
+    const fmt = CL.$("#d2-fmt").value, dup = +CL.$("#d2-dup").value;
+    const stem = stamp + "_" + fmt + "_" + slug(CL.$("#d2-topic").value);
+    const name = dup === 0 ? stem : stem + "-" + (dup + 1);
+    const learn = fmt === "learn";
+    const voice = CL.$("#d2-voice").checked;
+    const apx = [];
+    if (learn && CL.$("#d2-src").checked) apx.push("资料索引");
+    if (CL.$("#d2-ask").checked) apx.push("观众提问");
+    if (CL.$("#d2-fc").checked) apx.push("事实核查报告");
+    if (CL.$("#d2-judge").checked) apx.push("AI 裁判裁决");
+    if (CL.$("#d2-wb").checked) apx.push("白板 W1..Wn");
+    CL.$("#d2-name").textContent = "episodes/" + name + "/" + (dup ? "\n# " + stem + (dup > 1 ? " 和 " + stem + "-2" : "") + " 已存在，所以加 -" + (dup + 1) : "");
+    const files = [
+      [true, "transcript.md：标题、AI 模拟声明、元信息、每段发言" + (apx.length ? "，附录：" + apx.join(" → ") : "，没有附录")],
+      [true, "meta.json：至少有一次发言遥测（正常节目都有）"],
+      [voice, "episode.mp3：" + (voice ? "每段都有音频，FFmpeg 拼成 128 kbps MP3" : "缺音频，不导出")],
+      [learn, "study-notes.md：" + (learn ? "learn 结束时自动生成" : "只有 learn 模式自动生成")],
+      [learn, "quiz.md：" + (learn ? "learn 结束时自动生成" : "只有 learn 模式自动生成")],
+    ];
+    CL.$("#d2-files").innerHTML = files.map(([y, s]) => "<li class=\"" + (y ? "yes" : "no") + "\">" + CL.esc(s) + "</li>").join("");
+    if (!learn && CL.$("#d2-src").checked) CL.$("#d2-files").insertAdjacentHTML("beforeend", "<li class=\"no\">source= 资料只在 learn 模式摄取，这里没有资料索引附录</li>");
+    CL.$("#d2-out").textContent = "目录名：" + name + "。会生成 " + files.filter((f) => f[0]).length + " 个文件；transcript.md 有 " + apx.length + " 个附录。";
+  }
+  ["#d2-time", "#d2-fmt", "#d2-topic", "#d2-dup", "#d2-voice", "#d2-judge", "#d2-fc", "#d2-ask", "#d2-wb", "#d2-src"].forEach((s) => {
+    CL.$(s).addEventListener("input", draw2); CL.$(s).addEventListener("change", draw2);
+  });
+  draw2();
+});
+</script>
+</body>
+</html>

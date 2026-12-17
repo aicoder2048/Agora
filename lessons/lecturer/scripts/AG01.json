@@ -1,0 +1,358 @@
+{
+  "lesson": "AG01-overview-justfile.html",
+  "title": "全景与启动：从 just 到 pi",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到 Agora 互动课程的第一课。这门课分两半：前五课教你用 Agora，后七课用 Agora 当教材，讲智能体工程。今天这一课只回答一个问题：敲下一条 just 命令之后，到 AI 主持人开口之前，到底发生了什么。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到四件事。说出 Agora 能做什么。写出一条带变量的启动命令。按顺序说出 justfile 启动前的四项准备。看到一条命令，就能判断它会在哪一步失败。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "先说结论。Agora 是一个跑在你自己 Mac 上的 AI 节目演播室。你给一个主题，AI 主持人请几位 AI 角色轮流发言，最后总结。记住一点：所有角色和发言，都是 AI 模拟的，不代表真人观点。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .grid-3",
+      "say": "它有三种玩法。第一种，六种节目格式，一条命令开一期。第二种，多集课程，先规划大纲，再一集一集录。第三种，自主演播室，你只给一句目标，它自己选格式、选角色、调研、录制，最后交一份文档。"
+    },
+    {
+      "id": "s1-03",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .callout.rule",
+      "say": "还有一条语言规则。主题用什么语言写都行，但节目里的开场、提问、回答和总结都是英语。界面和提示是中文。主持人开场时会说明，所有发言都是 AI 模拟。"
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .callout.warn",
+      "say": "动手之前先看这条警告。每条节目命令都会真实调用大模型。主持人默认用 Codex 的模型，有些发言人默认用 DeepSeek。先弄清这些模型怎么计费，再运行。练习的时候加上 voice 等于 off，先把语音关掉。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .steps",
+      "say": "准备环境按这五步走。配好 Pi 的模型权限，装上 just、Bun、FFmpeg 和 uv。要默认语音的话，再装 edge-tts。然后跑 just speakers，看能不能列出角色。最后跑 just test，测试不调用模型，放心跑。"
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .cmdline",
+      "say": "下面讲这一课的第一个重点：一条命令的三段结构。最前面是变量，写成 key 等于 value，比如 host 等于 dwarkesh。中间是命令名，比如 learn。最后是位置参数，主题和轮数。记住，变量一定写在命令名前面。"
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .tbl",
+      "say": "为什么变量要写在前面？因为 justfile 顶部给每个变量一个默认值，再把它导出成环境变量。Agora 的扩展和子进程，读的是环境变量。这张表就是对照表：host 变成 AGORA HOST，cast 变成 AGORA CAST，以此类推。"
+    },
+    {
+      "id": "s3-03",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .callout.tip",
+      "say": "变量名有一条统一规则：导出的环境变量都以 AGORA 开头。语音变量 voice 导出成 AGORA VOICE。早期版本叫 DEBATE VOICE，现在已经改名，旧名字不再生效。"
+    },
+    {
+      "id": "s3-04",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "我们打开命令拼装器。现在是一场辩论，主持人是默认的 sorkin，参与者是黄仁勋和阿莫代伊，两轮。看下面的检查清单，五条全是绿勾，最后一行写着：四项准备全部通过，主持人只有 5 个工具。",
+      "actions": [
+        {
+          "set": "#d1-fmt",
+          "value": "debate"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "set": "#d1-host",
+          "value": "sorkin"
+        },
+        {
+          "set": "#d1-people",
+          "value": "huang,amodei"
+        },
+        {
+          "set": "#d1-voice",
+          "value": "off"
+        },
+        {
+          "set": "#d1-rec",
+          "value": "off"
+        },
+        {
+          "set": "#d1-max",
+          "value": ""
+        },
+        {
+          "set": "#d1-rounds",
+          "value": "2"
+        },
+        {
+          "set": "#d1-topic",
+          "value": "Open weights vs closed frontier models"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s3-05",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "现在我把主持人换成 huang。他同时也在参与者名单里。你看，第二条检查变红了：主持人不能同时作为参与者。结果栏写着，在第 2 步失败，pi 不会启动，也不会产生模型费用。",
+      "actions": [
+        {
+          "set": "#d1-fmt",
+          "value": "debate"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "set": "#d1-host",
+          "value": "huang"
+        },
+        {
+          "set": "#d1-people",
+          "value": "huang,amodei"
+        },
+        {
+          "set": "#d1-voice",
+          "value": "off"
+        },
+        {
+          "set": "#d1-rec",
+          "value": "off"
+        },
+        {
+          "set": "#d1-max",
+          "value": ""
+        },
+        {
+          "set": "#d1-rounds",
+          "value": "2"
+        },
+        {
+          "set": "#d1-topic",
+          "value": "Open weights vs closed frontier models"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s3-06",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "再试一个。主持人换回 sorkin，参与者填七个人。辩论默认最多六个人，所以同样在第 2 步失败。注意，这个六人上限只管辩论。董事会、路演和沙龙，只要求至少两个人。",
+      "actions": [
+        {
+          "set": "#d1-fmt",
+          "value": "debate"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "set": "#d1-host",
+          "value": "sorkin"
+        },
+        {
+          "set": "#d1-people",
+          "value": "huang,amodei,gates,obama,trump,rubio,vance"
+        },
+        {
+          "set": "#d1-voice",
+          "value": "off"
+        },
+        {
+          "set": "#d1-rec",
+          "value": "off"
+        },
+        {
+          "set": "#d1-max",
+          "value": ""
+        },
+        {
+          "set": "#d1-rounds",
+          "value": "2"
+        },
+        {
+          "set": "#d1-topic",
+          "value": "Open weights vs closed frontier models"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 h2",
+      "say": "第二个重点，也是这一课的核心：从 just 到 pi 的四项准备。你可以把 justfile 想成登机前的安检。证件不对、行李超重，在登机口就拦下来了，飞机根本不起飞。这里的飞机，就是会花钱的大模型。"
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .steps",
+      "say": "四步依次是。第一，环境变量校验，比如 voice 只能是 on、edge、qwen、off 四个值。第二，主持人身份解析，用 bun 导入 speakers 点 ts，检查名单和主持人冲突。第三，没给主题就在终端问你。第四，exec pi，正式启动。"
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .cmdline",
+      "say": "第四步启动 pi 的参数都在这里。它只加载 Agora 自己的扩展，关掉默认的 skills 和 MCP，工具精确锁定成五个，绑定主持提示词，再把斜杠命令作为第一句输入。这些参数，技术篇会一个一个拆开讲。"
+    },
+    {
+      "id": "s4-04",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "我们用逐步播放器验证一下。选主持人冲突这条命令，点两次下一步。第一步环境变量校验通过了。第二步变红：主持人 huang 不能同时作为参与者。后面两步变灰，根本没有执行。",
+      "actions": [
+        {
+          "click": "#d2-cases [data-ci=\"2\"]"
+        },
+        {
+          "click": "#d2-next"
+        },
+        {
+          "click": "#d2-next"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-05",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "换一条，没写主题。四步都会走完，但第三步停下来，终端会提示你输入主题。第四步才 exec pi。所以，忘了写主题不会报错，只是多问你一句。",
+      "actions": [
+        {
+          "click": "#d2-cases [data-ci=\"4\"]"
+        },
+        {
+          "click": "#d2-next"
+        },
+        {
+          "click": "#d2-next"
+        },
+        {
+          "click": "#d2-next"
+        },
+        {
+          "click": "#d2-next"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-06",
+      "section": "s4",
+      "kind": "proxy",
+      "target": "#s4",
+      "say": "讲到这里，熟悉 Bash 的同学可能会问：为什么最后一步用 exec，不直接运行 pi？我们请助教来说说。",
+      "question": "Agora 的 justfile 最后为什么用 exec pi，而不是直接运行 pi？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .tbl",
+      "say": "最后看命令全景。运行 just，就能列出全部命令，按用途分成五组：查看角色、六种节目、多集课程、自主演播室、语音和测试。表格最右一列，告诉你每组在哪一课展开。"
+    },
+    {
+      "id": "s5-02",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .callout.note",
+      "say": "注意两类入口的区别。六个节目命令用 exec pi，打开一个你能交互的主持人会话。课程和演播室命令用 exec bun，运行编排脚本，主持人在后台无头运行。还有，这门课自己的入口叫 just lessons。因为 course 这个名字已经被 Agora 占了。"
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第一题。命令 just debate voice 等于 off，后面跟主题。它有什么问题？A，voice 没有 off 这个值。B，变量必须写在命令名前面。C，debate 必须写轮数。D，主题不能用中文。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 B。just 变量要写在命令名前面。A 不对，off 是合法值。C 也不对，不写轮数时默认三轮。"
+    },
+    {
+      "id": "s6-02",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第二题。主持人设成 huang，参与者是 huang 和 amodei。这条命令在哪一步失败？A，第一步环境变量校验。B，第三步交互式补全。C，第二步，导入 speakers 点 ts 时检查主持人冲突。D，pi 启动以后。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 C。speakers 点 ts 一导入就检查主持人冲突，所以第二步就失败了，pi 没有启动。D 是最迷惑人的选项，但这时候还没轮到 pi。"
+    },
+    {
+      "id": "s6-03",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第三题。voice 这个变量，导出成哪个环境变量？A，DEBATE VOICE。B，AGORA VOICE。C，VOICE。D，它不导出，直接写进 pi 的参数。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 B，AGORA VOICE。和其他变量一样，都带 AGORA 前缀。A 是早期只有辩论模式时的旧名字，已经改名，代码不再读它。"
+    },
+    {
+      "id": "s6-04",
+      "section": "s6",
+      "kind": "quiz",
+      "target": "#s6 .quiz",
+      "say": "第四题。关于默认最多六个人的限制，哪句对？A，六种格式都最多六人。B，只有沙龙最多六人。C，max cast 只能调小。D，它只约束辩论，可以用 max cast 放宽到八人或不限。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 D。辩论的名单上限来自 AGORA MAX CAST，默认六。董事会、路演和沙龙只要求至少两人，没有这个上限。"
+    },
+    {
+      "id": "s6-05",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .tbl",
+      "say": "收个尾。这一课的主线是一句话：justfile 是登机前的安检。变量写在前面，导出成环境变量。四项准备依次是校验、解析主持人、补全主题、exec pi。前三步拦下的错误，一分钱模型费用都不会产生。"
+    },
+    {
+      "id": "s6-06",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .related",
+      "say": "下一课，我们进入六种节目格式：辩论、播客、董事会、路演、学习播客和圆桌沙龙。看看每种格式的流程有什么不同，什么场景该用哪一种。"
+    }
+  ]
+}

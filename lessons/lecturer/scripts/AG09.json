@@ -1,0 +1,297 @@
+{
+  "lesson": "AG09-tools.html",
+  "title": "工具：5 / 2 / 0 权限矩阵",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到第九课，工具。这是四大基石的最后一块。上一课讲了上下文怎么装进四个槽位。这一课讲 Agent 能对世界做什么。一句话预告：五、二、零。主持人五个工具，发言人两个只读工具，后台子智能体一个都没有。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到四件事。说出三类 Agent 各有哪些工具。描述主持人五个工具的作用。解释 calc 和 lookup source 为什么安全。看到一次工具调用，就能判断允许还是拒绝，并指出是哪个启动参数决定的。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "先讲第一个重点：分级最小权限。Agora 不靠提示词告诉模型别用某个工具。它在启动进程的时候，只把需要的工具交给模型。你可以把它想成发门禁卡：没给你那张卡，门就刷不开，不管你多想进去。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .tbl",
+      "say": "这张表就是三类 Agent 的门禁卡。主持人用 tools 参数列出五个工具。发言人只加载 speaker tools 这个扩展，最多两个只读工具。后台子智能体直接用 no tools，一个都不给。Pi 自带的读文件、写文件、bash 这些编程工具，全部移除。"
+    },
+    {
+      "id": "s1-03",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .callout.rule",
+      "say": "记住这条核心句：权限写在进程派生参数里，不写在提示词里。模型有可能绕过提示词，但它没法调用一个根本不存在的工具。"
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .tbl",
+      "say": "主持人的五个工具分三类。推进发言的 speak。检索和核查的 search source 与 verify claim。控场和记录的 stage control 与 whiteboard。其中 speak 最核心：它校验发言次序，组装 user 消息，派生发言人子进程。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 h2",
+      "say": "第二个重点：speak 为什么必须串行。每次 speak 都会改状态机：轮次、谁已经发过言、有没有待处理的反驳。两次 speak 如果并行，第二次看到的状态可能已经过时。串行保证每次发言都基于上一次的结果。"
+    },
+    {
+      "id": "s2-03",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .grid-2",
+      "say": "speak 返回的结果末尾有一段流程提示，告诉主持人下一步该谁、有没有核查警告、突发新闻和观众提问。控场工具有四个动作：反驳、表决、转向、收尾。反驳默认每场最多两次。白板记四类条目：主张、权衡、表决和待解问题，编号是 W1、W2 往下排。"
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "我们来当一回主持人。我先授予黄仁勋反驳，再授予阿莫代伊反驳，然后再给黄仁勋一次。看日志最后一行：第三次直接报错，反驳次数已达上限。默认上限就是两次，防止讨论跑题。",
+      "actions": [
+        {
+          "click": "#demo1 [data-act=\"reset\"]"
+        },
+        {
+          "click": "#demo1 [data-act=\"rebut:Jensen Huang\"]"
+        },
+        {
+          "click": "#demo1 [data-act=\"rebut:Dario Amodei\"]"
+        },
+        {
+          "click": "#demo1 [data-act=\"rebut:Jensen Huang\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "重来一遍。这次先在白板上记一条主张，再记一条权衡，编号是 W1 和 W2。然后点 conclude 收尾。最后再点 speak，看日志：conclude 之后，发言被锁定，speak 也报错了。",
+      "actions": [
+        {
+          "click": "#demo1 [data-act=\"reset\"]"
+        },
+        {
+          "click": "#demo1 [data-act=\"wb:claim\"]"
+        },
+        {
+          "click": "#demo1 [data-act=\"wb:tradeoff\"]"
+        },
+        {
+          "click": "#demo1 [data-act=\"conclude\"]"
+        },
+        {
+          "click": "#demo1 [data-act=\"speak:Jensen Huang\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .vs",
+      "say": "再看发言人的两个只读工具。calc 是一个计算器。lookup source 是一个受控检索，只读一个环境变量指向的索引文件，参数只有查询词和条数，没有路径参数，所以读不到任意文件。"
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 h2",
+      "say": "第三个重点：calc 为什么免疫代码注入。它是纯 TypeScript 写的递归下降求值器，自己一个字符一个字符地解析算式，从来不调用 eval。输入再怎么写，都只会被当成算式，不会被当成代码执行。"
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "先试一个正常算式：二的十次方，除以三加一。calc 接受了它，算出两百五十六。",
+      "actions": [
+        {
+          "click": "#d2-presets [data-p=\"0\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s4-04",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "现在换一个试图让进程退出的恶意输入。分词器在第一步就拒绝了它，报的是无效数字。因为点号只能出现在数字里。整个过程没有任何一步交给 JavaScript 引擎执行。",
+      "actions": [
+        {
+          "click": "#d2-presets [data-p=\"7\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s4-05",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "lookup source 用的是 BM25 检索。我查上下文槽位。中文没有空格，所以分词器把它切成重叠的两字词：上下、下文、文槽、槽位。结果只有一块有得分，是 S2，得分 3.69。另外几块一个两字词都没命中。",
+      "actions": [
+        {
+          "set": "#d3-k",
+          "value": "3"
+        },
+        {
+          "click": "#d3-presets [data-q=\"0\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s4-06",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "再查英文 agents，带复数。结果是什么都没找到。因为源码不做词干还原，agents 和 agent 是两个不同的词。这一点和白皮书写的不一样，课程按源码讲。",
+      "actions": [
+        {
+          "set": "#d3-k",
+          "value": "3"
+        },
+        {
+          "click": "#d3-presets [data-q=\"4\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 h2",
+      "say": "八类后台子智能体，裁判、事实核查、学习包、课程规划这些，一个工具都没有。它们统一由 utility runner 派生，启动参数里写死了 no tools 和 no extensions，只读 system 里的 JSON Schema 和 user 里的材料，只输出 JSON。"
+    },
+    {
+      "id": "s5-02",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .callout.note",
+      "say": "课程这里补充了一个理由：它们的任务是读材料、给判断。材料已经物化进 user 槽位了。不给工具，就没有副作用。材料里就算藏了注入指令，也没有工具可以被诱导去调用。"
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "demo",
+      "target": "#demo4",
+      "say": "最后看权限矩阵。我点发言人有资料这一行、speak 这一列。看读数：拒绝。发言人进程不加载注册 speak 的 index 点 ts，所以它不能派生子智能体。这就是递归防护。",
+      "actions": [
+        {
+          "click": "#d4-mx td[data-a=\"2\"][data-t=\"0\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s6-02",
+      "section": "s6",
+      "kind": "demo",
+      "target": "#demo4",
+      "say": "再点发言人无资料这一行、lookup source 这一列。也是拒绝。没有资料索引的时候，启动参数只写了 calc。资料索引只在学习模式加载资料时才生成，所以其他五种格式的发言人只有 calc。整张矩阵五十格，只有十三格允许。",
+      "actions": [
+        {
+          "click": "#d4-mx td[data-a=\"3\"][data-t=\"6\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s6-03",
+      "section": "s6",
+      "kind": "proxy",
+      "target": "#s6",
+      "say": "讲到这里，有同学可能会问：既然后台子智能体零工具，那 verify claim 核查事实时，不能上网查，靠什么判断真假？我们请助教来说说。",
+      "question": "Agora 的 verify_claim 背后的核查子智能体是 0 工具，不能联网，它靠什么判断一条陈述是否可信？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s7-01",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第一题。辩论模式里，发言人想调用 lookup source，会怎样？A，成功，返回前三个片段。B，失败，没有资料索引时只有 calc。C，失败，lookup source 只有主持人能用。D，成功，但只能搜 AGENTS.md。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 B。资料索引只在学习模式加载资料时生成，辩论没有，所以启动参数只写 calc。C 最迷惑人：主持人用的是另一个工具 search source，lookup source 本来就是发言人的。"
+    },
+    {
+      "id": "s7-02",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第二题。主持人已经授予过两次反驳，再调用 grant rebuttal 会怎样？A，成功，计数变成三。B，静默忽略。C，自动改成 conclude。D，报错，反驳次数已达上限。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 D。默认上限是两次，第三次直接抛出错误。B 不对，Agora 不会静默忽略，错误会回到主持人那里，让它换一种做法。"
+    },
+    {
+      "id": "s7-03",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第三题。calc 收到一个试图让进程退出的表达式，会怎样？A，分词阶段就报无效数字，不执行任何代码。B，进程退出。C，返回零。D，交给 eval，但在沙箱里执行。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 A。calc 是递归下降求值器，根本没有 eval。点号只能出现在数字里，分词器第一步就拒绝了。D 听起来像安全做法，但 calc 连沙箱都不需要。"
+    },
+    {
+      "id": "s7-04",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第四题。为什么发言人不能调用 speak 派生新的子智能体？A，提示词里禁止了。B，speak 有调用次数上限。C，发言人进程只加载 speaker tools，没有加载注册 speak 的 index 点 ts。D，发言人没有网络权限。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 C。权限写在启动参数里，发言人进程里根本不存在 speak 这个工具。A 是最常见的误解：Agora 恰恰不靠提示词来限制工具。"
+    },
+    {
+      "id": "s7-05",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .tbl",
+      "say": "收个尾。这一课的主线是门禁卡。五、二、零：主持人五个编排工具，发言人两个只读工具，后台零个。speak 串行，反驳最多两次，conclude 锁定发言。calc 零 eval，lookup source 没有路径参数。权限写在启动参数里，不写在提示词里。"
+    },
+    {
+      "id": "s7-06",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .related",
+      "say": "四大基石到这里就讲完了：模型、提示词、上下文、工具。下一课进入智能体工程，先讲提示词工程和上下文工程的边界：为什么每轮改 system 是反模式，缓存和注入分别会出什么问题。"
+    }
+  ]
+}

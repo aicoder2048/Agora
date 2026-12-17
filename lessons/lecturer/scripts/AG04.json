@@ -1,0 +1,412 @@
+{
+  "lesson": "AG04-voice.html",
+  "title": "语音：Edge、Qwen3-TTS 与声纹克隆",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到第四课，语音。前面三课，我们学会了启动节目、选格式、用会话里的命令。这一课让节目开口说话：Agora 可以用在线的 Edge 声音，也可以在你的 Mac 上用 Qwen3-TTS 模仿真人的声音。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到四件事。说出四种语音模式的区别。看一眼 voices 目录，就知道会克隆、回退还是报错。讲清质检闸门的三个数。用 voice-prep 准备参考录音，并知道声纹缓存什么时候失效。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "先说结论。练习和调试时，用 voice 等于 off。想快速听效果，用默认的 Edge。想要像真人的声音，而且文字不出本机，用 Qwen。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .callout.warn",
+      "say": "这里有一条隐私提示，要放在你选模式之前。Edge 是微软的在线服务，每一段发言文字都会发过去。主题或资料涉及隐私时，改用 qwen 或者 off。Qwen 全程在本机，参考录音也不上传。"
+    },
+    {
+      "id": "s1-03",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .callout.rule",
+      "say": "还有一条语言规则。节目里的发言都是英语，所以两种引擎都按英语合成。Qwen 的合成和回听质检，都固定用英语。会话中随时输入斜杠 voice，可以开关语音。"
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 h2",
+      "say": "第一个重点：一段发言怎么变成声音。结论是，每段发言先进一个队列。合成立即开始，播放按顺序排队。所以两个人的声音不会叠在一起。这部分代码在 voice 点 ts 的 VoicePlayer 里。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .callout.note",
+      "say": "为什么合成和播放要分开排队？你可以想成餐厅后厨。上一道菜还在上桌，下一道已经开始做了。主持人请下一位发言时，上一位的声音可能还没播完。下一段提前合成好，轮到它时停顿就短。"
+    },
+    {
+      "id": "s2-03",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2",
+      "say": "还要记住一条兜底规则。任何一段合成或播放失败，VoicePlayer 会清空队列、关闭语音。节目不会中断，只是变成纯文字继续。"
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 h2",
+      "say": "第二个重点：语音槽位。Qwen 用一个槽位名字，去 voices 目录找同名的 wav 和 txt。默认主持人 sorkin 的槽位叫 moderator，其他主持人和发言人用自己的 ID，自定义角色可以用 voice 点 slot 指定。"
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .cmdline",
+      "say": "零样本的意思是：不训练新模型，也不生成额外的模型文件。每次合成时，Qwen 直接拿参考录音和它的逐字稿当示范。逐字稿必须和录音一字不差，而且不能为空。"
+    },
+    {
+      "id": "s3-03",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "我们打开槽位解析器。角色选 sorkin，模式 qwen，两个文件都有。结果是零样本克隆：用 voices 目录下 moderator 点 wav 的声音朗读，每段都检查错词率和声纹相似度。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "sorkin"
+        },
+        {
+          "set": "#d1-mode",
+          "value": "qwen"
+        },
+        {
+          "set": "#d1-files",
+          "value": "both"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s3-04",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "现在把文件状态改成只有 wav。结果变成报错：文件不成对。这一段合成失败，VoicePlayer 关闭语音，节目以文字继续。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "sorkin"
+        },
+        {
+          "set": "#d1-mode",
+          "value": "qwen"
+        },
+        {
+          "set": "#d1-files",
+          "value": "wav"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s3-05",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "再改成两个文件都没有。你可能以为更糟，其实不会报错。它回退到 CustomVoice 预置音色 ryan，节目正常出声，只是不检查声纹相似度。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "sorkin"
+        },
+        {
+          "set": "#d1-mode",
+          "value": "qwen"
+        },
+        {
+          "set": "#d1-files",
+          "value": "none"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s3-06",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "最后换一个自定义角色 buffett2，模式切到 on。这时用的是 Edge 预置音色 en-US-RogerNeural，文字发给微软。voices 目录里有什么文件，都不起作用了。",
+      "actions": [
+        {
+          "set": "#d1-role",
+          "value": "buffett2"
+        },
+        {
+          "set": "#d1-mode",
+          "value": "on"
+        },
+        {
+          "set": "#d1-files",
+          "value": "wav"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 h2",
+      "say": "第三个重点，质检闸门。Qwen 合成的每一段都要回听检查。不合格就重来，最多三次。三次都不合格，Agora 关闭语音，节目以文字继续。"
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .steps",
+      "say": "检查分三层。听感检查，挡住静音、削波和长停顿。回听检查，Whisper 把音频转回文字，错词超过百分之十五不合格。音色检查，只在克隆时做，声纹相似度低于零点七不合格。合格的几次里，错词最少的胜出。"
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "来看模拟。有参考录音，选第 1 次就完美。读数说：共运行 2 次，选中第 1 次。为什么完美了还要合成第二次？因为提前停止的条件是，至少试过两次，并且最好的一次没有错词。",
+      "actions": [
+        {
+          "click": "#demo2 [data-ref=\"1\"]"
+        },
+        {
+          "click": "#demo2 [data-preset=\"good\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-04",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "换成音色总是不像。前两次错词是零，但相似度只有零点六二，都不合格。第三次有 2 个词的差异，相似度够了。所以共运行 3 次，选中第 3 次。",
+      "actions": [
+        {
+          "click": "#demo2 [data-ref=\"1\"]"
+        },
+        {
+          "click": "#demo2 [data-preset=\"timbre\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-05",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "同样的场景，把参考录音改成没有。没有录音就不检查音色。第一次零错词直接合格，共运行 2 次，选中第 1 次。同一组结果，有没有参考录音，答案完全不同。",
+      "actions": [
+        {
+          "click": "#demo2 [data-ref=\"0\"]"
+        },
+        {
+          "click": "#demo2 [data-preset=\"timbre\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-06",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "最后选三次都不合格。共运行 3 次，qwen 点 py 报三次合成都未通过质检。VoicePlayer 清空队列、关闭语音，节目以文字继续。",
+      "actions": [
+        {
+          "click": "#demo2 [data-ref=\"1\"]"
+        },
+        {
+          "click": "#demo2 [data-preset=\"bad\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-07",
+      "section": "s4",
+      "kind": "proxy",
+      "target": "#s4",
+      "say": "讲到这里，有同学可能会问：用 Whisper 回听来判断合成好不好，会不会是 Whisper 自己听错了？我们请助教来说说。",
+      "question": "Agora 用 Whisper 回听检查 Qwen 合成的语音，如果是 Whisper 自己转写错了，会不会误判？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s4-08",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .callout.note",
+      "say": "合格的段落拼起来后，FFmpeg 做两遍响度标准化，目标是负 20 LUFS，真峰值不超过负 1.5 dBTP。Edge 在转码时一遍完成同样的目标。所以换引擎、换角色，音量都差不多。"
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .cmdline",
+      "say": "准备参考录音，只要一条命令：just voice-prep，后面跟文件和槽位。FFmpeg 把它转成 24 kHz 单声道 WAV，mlx whisper 转写出逐字稿。生成以后，一定对照录音把逐字稿检查一遍。"
+    },
+    {
+      "id": "s5-02",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .callout.tip",
+      "say": "justfile 只传文件和槽位两个参数。要手写逐字稿、只转码不转写，或者裁掉首尾静音，就直接用 uv 运行 voice-prep 点 py 脚本，加对应的选项。"
+    },
+    {
+      "id": "s5-03",
+      "section": "s5",
+      "kind": "say",
+      "target": "#demo3",
+      "say": "开场前还有预热。扩展启动时把所有槽位发给 qwen 点 py，它先加载模型，再把每个角色的声纹算好放进缓存。缓存的钥匙是三样东西：文件路径、修改时间和文件大小。"
+    },
+    {
+      "id": "s5-04",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "我们点两下：开场预热，然后 huang 发言。读数是提取声纹 1 次，命中缓存 1 次。预热时算好了，发言时直接用。",
+      "actions": [
+        {
+          "click": "#demo3 [data-ev=\"reset3\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"warm\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"speak\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s5-05",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "接着替换 huang 点 wav，再发言；然后用斜杠 voice 关了再开，再发言。读数变成提取声纹 3 次，命中 1 次。换文件改了修改时间，缓存失效；关掉语音会停掉进程，内存里的缓存也没了。",
+      "actions": [
+        {
+          "click": "#demo3 [data-ev=\"reset3\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"warm\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"speak\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"touch\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"speak\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"restart\"]"
+        },
+        {
+          "click": "#demo3 [data-ev=\"speak\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .tbl",
+      "say": "最后看导出。record 等于 off 时，音频写到系统临时目录，播完就删。record 等于 on 时，每段先复制一份，节目结束后拼成 episode 点 mp3。只要有一段没有音频，或者语音是关的，就只导出文字稿。"
+    },
+    {
+      "id": "s6-02",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .callout.warn",
+      "say": "分享之前记住这条。用真人声音克隆出来的音频很像本人。MP3 的标题和文字稿开头都写着 AI 模拟声明，分享时不要删掉。"
+    },
+    {
+      "id": "s7-01",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第一题。哪种语音模式会把发言文字发到网上？A，voice 等于 qwen。B，voice 等于 off。C，voice 等于 on 或者 edge。D，四种都会。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 C。Edge 是在线服务，文字会发给微软。A 是最容易混的，但 Qwen 全程在本机，参考录音也不上传。"
+    },
+    {
+      "id": "s7-02",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第二题。用 qwen 模式，角色是默认主持人 sorkin，voices 目录里只有 moderator 点 wav，没有 txt。结果是？A，回退到预置音色。B，报错，要求两个文件都提供。C，用 Whisper 自动生成逐字稿后克隆。D，改用 Edge。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 B。只要有一个文件存在，就要求两个都在。两个都没有，才回退到预置音色，所以 A 不对。自动生成逐字稿是 voice-prep 的事，合成时不做。"
+    },
+    {
+      "id": "s7-03",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第三题。一段合成的错词率是百分之十，声纹相似度是零点六五，有参考录音。这次合格吗？A，合格，因为错词率不超过百分之十五。B，合格，相似度只是参考。C，不合格，错词率太高。D，不合格，相似度低于零点七。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 D。两个条件都要满足。错词率百分之十确实合格，所以 A 看起来对。但克隆时相似度低于零点七，直接判不合格。"
+    },
+    {
+      "id": "s7-04",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第四题。三次合成都没通过质检，会发生什么？A，语音自动关闭，节目以文字继续。B，节目终止。C，跳过这一段，下一段继续出声。D，改用 Edge 再试。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 A。VoicePlayer 收到错误，清空队列并关闭语音。节目不会终止，也不会自动换成 Edge。"
+    },
+    {
+      "id": "s7-05",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .tbl",
+      "say": "收个尾。这一课的主线是一条流水线：选模式，决定文字去不去网上。槽位决定找哪对文件，文件成对才克隆。每段都要过质检闸门，过不了就关语音、留文字。最后拼成 MP3，响度统一。"
+    },
+    {
+      "id": "s7-06",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .related",
+      "say": "下一课，我们画一张目录地图：哪些目录进版本控制，每条命令读什么、写什么，导出的单期目录里又有哪些文件。"
+    }
+  ]
+}

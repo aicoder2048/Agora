@@ -1,0 +1,436 @@
+{
+  "lesson": "AG12-harness.html",
+  "title": "Harness 工程与全课复盘",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到最后一课。上一课我们看了 ADR-0001，一次把私密目标搬进 system 槽位的真实加固。这一课换个角度：模型之外，是什么让一期节目可靠地跑完？课程把这一层叫 Harness 工程。先说明，这个词是课程的归纳，原文没有用。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到五件事。说出三种工程的分工。写出各类 Agent 的隔离参数，并估算一期节目派生多少进程。判断收敛评估器某一轮会不会收尾。说出自主演播室四段的产出。最后，用两张表把整门课复述一遍。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "第一个重点：三种工程各管什么。打个比方，提示词工程写剧本，告诉演员他是谁。上下文工程是递台词，决定演员这一刻看到什么。Harness 工程是整个剧场：谁开灯，演员能碰什么道具，演多久，什么时候落幕，出了事故怎么查。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .tbl",
+      "say": "这张表把三种工程对到 Agora 的产物上。提示词工程的产物是 prompts 目录和两层系统提示词。上下文工程是物化构造器、XML 边界和资料预算。Harness 工程是 justfile、run 点 ts、utility runner、critic 点 ts 和测试。"
+    },
+    {
+      "id": "s1-03",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .steps",
+      "say": "白皮书把执行拆成四层：justfile 启动，主持人会话和扩展，回合循环，最后是即时派生的子智能体。这一课就沿着这四层往下走，再加上可观测性和测试。"
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 h2",
+      "say": "先看隔离。结论只有一句：Agora 不靠提示词约束权限，靠进程派生参数。一个 Agent 能碰什么，在它启动的那一刻就定死了。提示词里写一万遍不许调用，也不如参数里根本不给这个工具。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .tbl",
+      "say": "这张表按参数列。主持人加载 index 点 ts，有 5 个工具。发言人只加载 speaker tools，工具是 calc，有资料时再加 lookup source。后台子智能体干脆不加载扩展，参数里写 no tools。还要记住，发言人没有 speak，所以不能再派生子智能体。"
+    },
+    {
+      "id": "s2-03",
+      "section": "s2",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "我们用计数器数一数。默认是一场三人两轮的辩论，开事实核查和裁判。看读数，一共 14 个 pi 进程：主持人 1 个，发言 6 次，每次发言后核查 6 次，最后裁判 1 次。",
+      "actions": [
+        {
+          "set": "#d1-n",
+          "value": "3"
+        },
+        {
+          "set": "#d1-r",
+          "value": "2"
+        },
+        {
+          "set": "#d1-fc",
+          "value": "true"
+        },
+        {
+          "set": "#d1-judge",
+          "value": "true"
+        },
+        {
+          "set": "#d1-src",
+          "value": "false"
+        },
+        {
+          "set": "#d1-conv",
+          "value": "false"
+        },
+        {
+          "set": "#d1-qwen",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s2-04",
+      "section": "s2",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "现在关掉事实核查，再打开收敛评估。总数掉到 9 个。核查少了 6 个，收敛评估只加了 1 个，因为它只在轮次边界跑，最后一轮不算。每个进程都是一次独立的模型调用，开关之前想清楚换来的是什么。",
+      "actions": [
+        {
+          "set": "#d1-n",
+          "value": "3"
+        },
+        {
+          "set": "#d1-r",
+          "value": "2"
+        },
+        {
+          "set": "#d1-fc",
+          "value": "false"
+        },
+        {
+          "set": "#d1-judge",
+          "value": "true"
+        },
+        {
+          "set": "#d1-src",
+          "value": "false"
+        },
+        {
+          "set": "#d1-conv",
+          "value": "true"
+        },
+        {
+          "set": "#d1-qwen",
+          "value": "false"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .steps",
+      "say": "第二个重点：一个子进程的一生，五个动作。派生进程，参数由构造函数生成。把物化好的消息一次写进 stdin，然后关掉。逐行读 JSON 事件，拼成流式文字。超过 5 分钟就中止。最后验收：退出码不对、没有最终消息、文字为空，都算失败。"
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .vs",
+      "say": "后台子智能体走同一套模式，但有三处不同。它不推流，只读最后一条消息。它零工具，只能输出文本。它的输出还要再按 JSON Schema 解析和校验，比如置信度必须在零到一之间。"
+    },
+    {
+      "id": "s3-03",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .callout.tip",
+      "say": "这里有个很聪明的设计。每个后台模块都能接收一个假的 runner。测试时传进去，直接返回准备好的文字，不派生任何进程。所以 bun test 跑完全部测试，一次模型都不调用。"
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 h2",
+      "say": "第三个重点：编排循环靠什么推进。主持人不靠记忆决定下一步。每次 speak 返回，Harness 都把运行时状态整理成一段流程提示，放进 tool 槽位。里面依次是下一步指引、核查警告、收敛结论、突发新闻和观众提问。任何一项出错，节目都不会中断。"
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .cmdline",
+      "say": "收敛评估只在轮次边界运行。shouldStopSession 按这个顺序判断。先看是否到了最大轮数。再看三个条件是否同时满足：判定收敛、建议收尾、置信度不低于 0.7。都不满足，就继续，并把没达成的条件写进下一次提示。"
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "我们跑置信度不够这个剧本。第 2 轮，评估器说已经收敛，也建议收尾，但置信度只有 0.62，低于 0.7，节目继续。到第 3 轮，置信度 0.74，才停下来。",
+      "actions": [
+        {
+          "click": "#d2-cases [data-ci=\"1\"]"
+        },
+        {
+          "set": "#d2-t",
+          "value": "0.7"
+        },
+        {
+          "click": "#d2-all"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-04",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "现在把阈值拖到 0.6，再跑一遍。同样是第 2 轮，0.62 已经够了，节目在第 2 轮就停。你看，一个阈值，就决定了节目多录一轮还是少录一轮。",
+      "actions": [
+        {
+          "click": "#d2-cases [data-ci=\"1\"]"
+        },
+        {
+          "set": "#d2-t",
+          "value": "0.6"
+        },
+        {
+          "click": "#d2-all"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-05",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "再看 critic 建议继续这个剧本。第 2 轮，评估器标了收敛，置信度高达 0.9，可它建议继续，节目就不停，到第 3 轮才收尾。这正是源码比白皮书多的那一条：建议必须是收尾。以源码为准。",
+      "actions": [
+        {
+          "click": "#d2-cases [data-ci=\"2\"]"
+        },
+        {
+          "set": "#d2-t",
+          "value": "0.7"
+        },
+        {
+          "click": "#d2-all"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s4-06",
+      "section": "s4",
+      "kind": "proxy",
+      "target": "#s4",
+      "say": "讲到这里，你可能会想：既然有 maxRounds 兜底，为什么还要收敛评估器？我们请助教来说说。",
+      "question": "Agora 已经有 maxRounds 上限，为什么还要收敛评估器提前收尾？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .steps",
+      "say": "自主演播室把前面的零件串成四段流水线：制片人出方案，研究员出简报，主持人在收敛感知的 RPC 会话里录制，出版人写交付物。注意，段和段之间只通过文件交接。"
+    },
+    {
+      "id": "s5-02",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "我们把四段完整播一遍，交付物选决策备忘录。看读数，四段跑完，studio 目录里一共 6 个文件，有 plan、dossier、scenario，最后的 decision memo 同时写进 studio 和 episodes 两个目录。",
+      "actions": [
+        {
+          "set": "#d3-plan",
+          "value": "false"
+        },
+        {
+          "set": "#d3-inline",
+          "value": "false"
+        },
+        {
+          "set": "#d3-type",
+          "value": "decision-memo"
+        },
+        {
+          "click": "#d3-reset"
+        },
+        {
+          "click": "#d3-next"
+        },
+        {
+          "click": "#d3-next"
+        },
+        {
+          "click": "#d3-next"
+        },
+        {
+          "click": "#d3-next"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s5-03",
+      "section": "s5",
+      "kind": "demo",
+      "target": "#demo3",
+      "say": "再打开 plan only。流水线写完 plan 点 json 和 plan 点 md 就退出，后面三段都不运行。这样你可以先审方案，再决定花不花录制的钱。这就是文件交接的好处：中间状态看得见，也能停在任何一段。",
+      "actions": [
+        {
+          "set": "#d3-plan",
+          "value": "true"
+        },
+        {
+          "set": "#d3-inline",
+          "value": "false"
+        },
+        {
+          "set": "#d3-type",
+          "value": "decision-memo"
+        },
+        {
+          "click": "#d3-reset"
+        },
+        {
+          "click": "#d3-next"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .grid-3",
+      "say": "长时间跑多个模型，有两件事必须做到：看得见成本，断了能接着跑。Agora 用三个装置。底部的遥测条实时累计 token、耗时和费用。导出的 meta 点 json 和遥测条数字一致。多集课程每集记状态，中断后用 course resume 从断点继续。"
+    },
+    {
+      "id": "s7-01",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .grid-3",
+      "say": "测试体系。白皮书说 245 项，课程在 12 月 16 日实测：bun test 229 项，加 Python 16 项，正好 245，全部离线，不调用模型。以后代码变了，以 just test 的实际输出为准。"
+    },
+    {
+      "id": "s7-02",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .callout",
+      "say": "这些测试锁定的是契约，不是模型的回答。模型每次说的话都不一样，没法写断言。但给定状态，子进程收到什么输入，是确定的。Agora 把参数、消息结构、分支判定、文件产物全部测住，把不确定的模型挡在 runner 后面。"
+    },
+    {
+      "id": "s8-01",
+      "section": "s8",
+      "kind": "say",
+      "target": "#s8 .callout.warn",
+      "say": "最后是原文自己列出的开放问题：超长节目的滚动摘要。发言人每轮都读完整记录，输入随轮次线性增长。专文设想超过 15 到 20 轮时，把早期轮次压成摘要。记住，这一项目前还没有实现。"
+    },
+    {
+      "id": "s8-02",
+      "section": "s8",
+      "kind": "say",
+      "target": "#s8 .callout.note",
+      "say": "课程这里补充了几个值得想的问题。比如摘要由谁写？如果交给一个子智能体，后面每一轮都会继承它的错误。再比如，摘要来自对手的发言，它仍然是不可信数据，应该留在 user 槽位。"
+    },
+    {
+      "id": "s9-01",
+      "section": "s9",
+      "kind": "demo",
+      "target": "#s9",
+      "say": "全课复盘。这张矩阵是技术篇的骨架：三类 Agent，各有四个契约。我点 Harness 工程，读数说高亮了 3 行：矩阵里的模型和工具两行，加上课程地图里的 Harness 那一行。为什么模型也算？因为模型选择和工具白名单，都写在进程派生参数里。",
+      "actions": [
+        {
+          "click": "#d4-btns [data-eng=\"harness\"]"
+        },
+        {
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "id": "s9-02",
+      "section": "s9",
+      "kind": "say",
+      "target": "#s9 .callout",
+      "say": "一句话总结这门课的技术篇。提示词定义它是谁。上下文决定它看见什么。Harness 决定它能做什么、跑多久、什么时候停、坏了怎么知道。三者都对了，一个多智能体系统才可靠。"
+    },
+    {
+      "id": "s10-01",
+      "section": "s10",
+      "kind": "quiz",
+      "target": "#s10 .quiz",
+      "say": "第一题。Agora 怎样保证发言人不能再派生子智能体？A，在系统提示词里写不要调用 speak。B，主持人在调用前检查回答。C，发言人子进程不加载 index 点 ts，根本没有 speak 工具。D，发言人的模型不支持工具调用。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 C。权限靠派生参数，不靠提示词。A 最迷惑人，但提示词只是请求，参数才是硬边界。"
+    },
+    {
+      "id": "s10-02",
+      "section": "s10",
+      "kind": "quiz",
+      "target": "#s10 .quiz",
+      "say": "第二题。评估器返回已收敛、建议继续、置信度 0.9，还没到最后一轮。结果是？A，停止，置信度超过 0.7。B，继续，评估器建议继续。C，停止，已标记收敛。D，报错。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 B。停下来要同时满足三个条件，建议必须是收尾。这里命中第四个分支，节目继续。"
+    },
+    {
+      "id": "s10-03",
+      "section": "s10",
+      "kind": "quiz",
+      "target": "#s10 .quiz",
+      "say": "第三题。三人两轮的辩论，开事实核查和裁判，按本课计数器，一共派生多少个 pi 进程，含主持人？A，4。B，7。C，10。D，14。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 D，14 个。主持人 1 个，发言 6 次，每次发言后核查 6 次，裁判 1 次。"
+    },
+    {
+      "id": "s10-04",
+      "section": "s10",
+      "kind": "quiz",
+      "target": "#s10 .quiz",
+      "say": "第四题。运行 just studio plan 以后，studio 目录里有哪些文件？A，plan 点 json 和 plan 点 md。B，plan、dossier 和 scenario。C，只有决策备忘录。D，什么都没有。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 A。run studio 先写两份 plan 文件，然后发现是 plan only，就退出了。D 不对，方案是写进文件的，不只打印到终端。"
+    },
+    {
+      "id": "s10-05",
+      "section": "s10",
+      "kind": "quiz",
+      "target": "#s10 .quiz",
+      "say": "第五题。关于 20 轮以上的滚动摘要，哪句对？A，Agora 2.0 默认开启。B，它是原文列出的后续演进项，目前没有实现。C，它会从 transcript 里删掉早期轮次。D，它把摘要放进 system 槽位。选完按空格。",
+      "nth": 4,
+      "explain": "答案是 B。专文和 ADR 都把它列为后续演进项。C 也不对，设想中导出的文字稿仍保留完整原文。"
+    },
+    {
+      "id": "s10-06",
+      "section": "s10",
+      "kind": "say",
+      "target": "#s10 .tbl",
+      "say": "这一课的主线：Harness 是整个剧场。权限写在参数里，子进程按固定的一生运行，流程提示推动主持人，收敛评估决定何时落幕，遥测和测试证明它没坏。"
+    },
+    {
+      "id": "s10-07",
+      "section": "s10",
+      "kind": "say",
+      "target": "#s10 .related",
+      "say": "整门课到这里就结束了。我们从一条 just 命令出发，学了六种格式、语音和目录。然后拆开四大基石：模型、提示词、上下文、工具。最后讲了三种工程，提示词、上下文和 Harness。还有一件事没做完：滚动摘要，原文留给了后续版本。谢谢你听完这十二课。"
+    }
+  ]
+}

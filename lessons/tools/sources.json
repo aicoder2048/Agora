@@ -1,0 +1,628 @@
+{
+  "course": {
+    "title": "Agora 互动课程：从使用到智能体工程",
+    "prefix": "ag",
+    "port": 8777,
+    "persona": "你像一位耐心、资深的智能体工程讲师，熟悉 Agora 的源码、justfile 和 Pi 运行时，讲解时先给结论，再用 Agora 的真实文件和命令举例。",
+    "rules": [
+      "Agora 的所有角色和发言都是 AI 模拟。讲到人物角色时说明这一点，不要把模拟发言当成真人观点。",
+      "技术篇以白皮书、Prompt/Context 工程专文和 ADR-0001 为准；功能篇以 README.md、playbook.html 和 justfile 为准。文档与源码不一致时以源码为准，并输出勘误块。",
+      "“Harness 工程”是课程作者用来归纳 Agora 启动器、进程隔离、子智能体派生、收敛评估和测试体系的说法，原文没有用这个词。引用时说明这是课程的归纳。",
+      "“20+ 轮早期轮次滚动摘要”是原文列出的后续演进项，还没有实现。不要说成已有功能。",
+      "运行示例命令会真实调用 Pi 模型并可能计费。给命令时默认加 voice=off，并提醒学员这一点。"
+    ],
+    "budget_chars": 300000
+  },
+  "sources": [
+    {
+      "id": "article",
+      "label": "原文《Agora：多智能体 Pi 演播室架构与工程白皮书》",
+      "path": "docs/technical-paper/agora-technical-paper.zh.md",
+      "scope": "all",
+      "aliases": [
+        "Agora：多智能体 Pi 演播室架构与工程白皮书",
+        "白皮书"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "a492ca6a20ea270e43e40e13bc4038d94849590f71971820fee2006fb6eaa97c"
+      }
+    },
+    {
+      "id": "pce",
+      "label": "专文《Prompt Engineering 与 Context Engineering 的工程边界》",
+      "path": "docs/agentic-engineering/prompt-context-engineering.md",
+      "scope": [
+        "AG07-prompts.html",
+        "AG08-context.html",
+        "AG10-prompt-vs-context.html",
+        "AG11-adr-0001.html",
+        "AG12-harness.html"
+      ],
+      "aliases": [
+        "prompt-context-engineering.md",
+        "专文",
+        "《Prompt Engineering 与 Context Engineering 的工程边界》"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "adr1",
+      "label": "ADR-0001：发言人私密目标迁入 system 槽位与 XML 边界",
+      "path": "docs/adr/0001-speaker-context-slot-and-xml-boundaries.md",
+      "scope": [
+        "AG10-prompt-vs-context.html",
+        "AG11-adr-0001.html"
+      ],
+      "aliases": [
+        "ADR-0001",
+        "0001-speaker-context-slot-and-xml-boundaries.md"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "readme",
+      "label": "README.md（中文用户手册）",
+      "path": "README.md",
+      "scope": [
+        "AG01-overview-justfile.html",
+        "AG02-six-formats.html",
+        "AG03-live-controls-course-studio.html",
+        "AG04-voice.html",
+        "AG05-directories-data.html",
+        "AG12-harness.html"
+      ],
+      "aliases": [
+        "README"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "333eb33d3be4c0ffe778f75b36ad6ae35638b19ff1cf3a2e9d7befeb8b326418"
+      }
+    },
+    {
+      "id": "playbook",
+      "label": "playbook.html（交互式使用手册）",
+      "path": "playbook.html",
+      "scope": [
+        "AG01-overview-justfile.html",
+        "AG02-six-formats.html",
+        "AG03-live-controls-course-studio.html"
+      ],
+      "aliases": [
+        "playbook"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "5505a68acf26fdf04c531a8e2217a5e319381ccf5ab0371856dec6ee225caede"
+      }
+    },
+    {
+      "id": "justfile",
+      "label": "justfile（启动器）",
+      "path": "justfile",
+      "scope": [
+        "AG01-overview-justfile.html",
+        "AG02-six-formats.html",
+        "AG03-live-controls-course-studio.html",
+        "AG04-voice.html",
+        "AG05-directories-data.html",
+        "AG06-agents-models.html",
+        "AG07-prompts.html",
+        "AG09-tools.html",
+        "AG12-harness.html"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "7950d2106918b862023544fc1d0e7a6810e9add84115c9abf35974e0686ac526"
+      }
+    },
+    {
+      "id": "agents",
+      "label": "AGENTS.md（仓库精简契约）",
+      "path": "AGENTS.md",
+      "scope": "cited",
+      "aliases": [
+        "AGENTS.md"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "run",
+      "label": "extensions/agora/run.ts（发言人子进程）",
+      "path": "extensions/agora/run.ts",
+      "scope": "cited",
+      "aliases": [
+        "run.ts",
+        "runDebater",
+        "buildSpeakerSystemAppend",
+        "composeSpeakerMessage"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "speakers",
+      "label": "extensions/agora/speakers.ts（角色与主持人）",
+      "path": "extensions/agora/speakers.ts",
+      "scope": "cited",
+      "aliases": [
+        "speakers.ts",
+        "loadSpeakers",
+        "buildHostAppendPrompt"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "debate",
+      "label": "extensions/agora/debate.ts",
+      "path": "extensions/agora/debate.ts",
+      "scope": "cited",
+      "aliases": [
+        "debate.ts",
+        "buildDebaterMessage"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "learn",
+      "label": "extensions/agora/learn.ts",
+      "path": "extensions/agora/learn.ts",
+      "scope": "cited",
+      "aliases": [
+        "learn.ts",
+        "buildLearnGuestMessage"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "formats",
+      "label": "extensions/agora/formats.ts",
+      "path": "extensions/agora/formats.ts",
+      "scope": "cited",
+      "aliases": [
+        "formats.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "sources",
+      "label": "extensions/agora/sources.ts（资料摄取）",
+      "path": "extensions/agora/sources.ts",
+      "scope": "cited",
+      "aliases": [
+        "sources.ts",
+        "loadSources"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "srcindex",
+      "label": "extensions/agora/source-index.ts（BM25 检索）",
+      "path": "extensions/agora/source-index.ts",
+      "scope": "cited",
+      "aliases": [
+        "source-index.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "stage",
+      "label": "extensions/agora/stage-control.ts",
+      "path": "extensions/agora/stage-control.ts",
+      "scope": "cited",
+      "aliases": [
+        "stage-control.ts",
+        "stage_control"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "critic",
+      "label": "extensions/agora/critic.ts（收敛评估器）",
+      "path": "extensions/agora/critic.ts",
+      "scope": "cited",
+      "aliases": [
+        "critic.ts",
+        "shouldStopSession"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "calc",
+      "label": "extensions/agora/calc.ts",
+      "path": "extensions/agora/calc.ts",
+      "scope": "cited",
+      "aliases": [
+        "calc.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "sptools",
+      "label": "extensions/agora/speaker-tools.ts",
+      "path": "extensions/agora/speaker-tools.ts",
+      "scope": "cited",
+      "aliases": [
+        "speaker-tools.ts",
+        "lookup_source"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "utility",
+      "label": "extensions/agora/utility-runner.ts",
+      "path": "extensions/agora/utility-runner.ts",
+      "scope": "cited",
+      "aliases": [
+        "utility-runner.ts",
+        "runUtilityPrompt"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "episode",
+      "label": "extensions/agora/episode.ts（导出）",
+      "path": "extensions/agora/episode.ts",
+      "scope": "cited",
+      "aliases": [
+        "episode.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "scenario",
+      "label": "extensions/agora/scenario.ts",
+      "path": "extensions/agora/scenario.ts",
+      "scope": "cited",
+      "aliases": [
+        "scenario.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "qwenpy",
+      "label": "extensions/agora/qwen.py（Qwen3-TTS）",
+      "path": "extensions/agora/qwen.py",
+      "scope": "cited",
+      "aliases": [
+        "qwen.py"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "voicets",
+      "label": "extensions/agora/voice.ts",
+      "path": "extensions/agora/voice.ts",
+      "scope": "cited",
+      "aliases": [
+        "voice.ts",
+        "VoicePlayer"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "4f508e52a3399398cd03ee96e10533ddec28879551acfac3a4147c1879f612b4"
+      }
+    },
+    {
+      "id": "voiceprep",
+      "label": "scripts/voice-prep.py",
+      "path": "scripts/voice-prep.py",
+      "scope": "cited",
+      "aliases": [
+        "voice-prep.py"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "runstudio",
+      "label": "scripts/run-studio.ts",
+      "path": "scripts/run-studio.ts",
+      "scope": "cited",
+      "aliases": [
+        "run-studio.ts"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "dd1184fa8abb732b6fc30be920189961ab10b9104d128f92067d222e6ac5ac3f"
+      }
+    },
+    {
+      "id": "runcourse",
+      "label": "scripts/run-course.ts",
+      "path": "scripts/run-course.ts",
+      "scope": "cited",
+      "aliases": [
+        "run-course.ts"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "3ba152e1ccefe9367db28884a1f16d023eff68a87c873f8908d12fd84b724d21"
+      }
+    },
+    {
+      "id": "scenex",
+      "label": "scenarios/example-ai-crisis.json",
+      "path": "scenarios/example-ai-crisis.json",
+      "scope": "cited",
+      "aliases": [
+        "example-ai-crisis.json"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "personas",
+      "label": "personas.example.json",
+      "path": "personas.example.json",
+      "scope": "cited",
+      "aliases": [
+        "personas.example.json"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "index",
+      "label": "extensions/agora/index.ts（主持人扩展：命令、工具、钩子）",
+      "path": "extensions/agora/index.ts",
+      "scope": "cited",
+      "aliases": [
+        "extensions/agora/index.ts",
+        "index.ts"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "1b0c5164acda10820db202784d460961968ca2cf473b76542fcb18eea5ad9123"
+      }
+    },
+    {
+      "id": "podcast",
+      "label": "extensions/agora/podcast.ts",
+      "path": "extensions/agora/podcast.ts",
+      "scope": "cited",
+      "aliases": [
+        "podcast.ts",
+        "buildGuestMessage"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "respub",
+      "label": "extensions/agora/research-publish.ts",
+      "path": "extensions/agora/research-publish.ts",
+      "scope": "cited",
+      "aliases": [
+        "research-publish.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "producer",
+      "label": "extensions/agora/producer.ts",
+      "path": "extensions/agora/producer.ts",
+      "scope": "cited",
+      "aliases": [
+        "producer.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "coursets",
+      "label": "extensions/agora/course.ts",
+      "path": "extensions/agora/course.ts",
+      "scope": "cited",
+      "aliases": [
+        "course.ts",
+        "buildPriorContext"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "audience",
+      "label": "extensions/agora/audience.ts",
+      "path": "extensions/agora/audience.ts",
+      "scope": "cited",
+      "aliases": [
+        "audience.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "whiteboardts",
+      "label": "extensions/agora/whiteboard.ts",
+      "path": "extensions/agora/whiteboard.ts",
+      "scope": "cited",
+      "aliases": [
+        "whiteboard.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "factcheck",
+      "label": "extensions/agora/factcheck.ts",
+      "path": "extensions/agora/factcheck.ts",
+      "scope": "cited",
+      "aliases": [
+        "factcheck.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "judge",
+      "label": "extensions/agora/judge.ts",
+      "path": "extensions/agora/judge.ts",
+      "scope": "cited",
+      "aliases": [
+        "judge.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "render",
+      "label": "extensions/agora/render.ts",
+      "path": "extensions/agora/render.ts",
+      "scope": "cited",
+      "aliases": [
+        "render.ts",
+        "SessionTelemetrySummary"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "spctxtest",
+      "label": "tests/speaker-context.test.ts",
+      "path": "tests/speaker-context.test.ts",
+      "scope": "cited",
+      "aliases": [
+        "tests/speaker-context.test.ts",
+        "speaker-context.test.ts"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "pmoderator",
+      "label": "prompts/moderator.md",
+      "path": "prompts/moderator.md",
+      "scope": "cited",
+      "aliases": [
+        "prompts/moderator.md",
+        "moderator.md"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "plearnguest",
+      "label": "prompts/learn-guest.md",
+      "path": "prompts/learn-guest.md",
+      "scope": "cited",
+      "aliases": [
+        "prompts/learn-guest.md",
+        "learn-guest.md"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "plearnhost",
+      "label": "prompts/learn-host.md",
+      "path": "prompts/learn-host.md",
+      "scope": "cited",
+      "aliases": [
+        "prompts/learn-host.md"
+      ],
+      "snapshot": {
+        "kind": "git",
+        "commit": "4ed361b"
+      }
+    },
+    {
+      "id": "handoff",
+      "label": "HANDOFF.md",
+      "path": "HANDOFF.md",
+      "scope": "cited",
+      "aliases": [
+        "HANDOFF.md"
+      ],
+      "snapshot": {
+        "kind": "file",
+        "sha256": "044ab141ba8982582ba3fe26f9439b9d63871e29ee70dd3260f04b8d0b34f5da"
+      }
+    }
+  ]
+}

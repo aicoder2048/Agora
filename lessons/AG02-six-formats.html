@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>六种节目格式 · AG02</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .ctl-row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; font-size: 13.5px; color: var(--ink-3); }
+  .ctl-row select { font: inherit; font-size: 13.5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+  .flow { display: flex; flex-direction: column; gap: 8px; }
+  .flow .grp { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); }
+  .flow .grp.dim { opacity: .35; }
+  .flow .gh { font-size: 13px; color: var(--ink-3); margin-bottom: 6px; }
+  .flow .gh b { color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12.5px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); background: var(--surface-2, var(--surface)); }
+  .chip.done { border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .chip.next { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent); color: var(--ink); }
+  .chip.f { border-style: dashed; }
+  .pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 16px; margin-bottom: 12px; }
+  .pick fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px 8px; font-size: 13.5px; color: var(--ink-2); }
+  .pick legend { font-size: 13px; color: var(--ink-3); padding: 0 4px; }
+  .pick label { display: block; padding: 2px 0; cursor: pointer; }
+  table.tbl tr.hl td { background: color-mix(in srgb, var(--brand) 12%, transparent); font-weight: 600; }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">六种格式一览</a></li>
+    <li><a href="#s2">动手看：格式流程播放器</a></li>
+    <li><a href="#s3">对抗与决策：debate、boardroom、pitch</a></li>
+    <li><a href="#s4">讲解与共创：podcast、learn、salon</a></li>
+    <li><a href="#s5">该用哪个格式</a></li>
+    <li><a href="#s6">切换主持人与自定义角色</a></li>
+    <li><a href="#s7">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG02 · 功能篇：上手使用</div>
+  <h1>六种节目格式</h1>
+  <p>Agora 的六种格式共用同一个主持人和同一套工具。它们的区别在于状态机：谁先说、每轮几个人说、分几个阶段、什么时候结束。这一课把六种格式的流程摆在一起，帮你按目标选格式。</p>
+  <div class="meta"><span>原文：README §六种节目格式、§切换主持人与自定义角色 · formats.ts · learn.ts</span><span>阅读约 20 分钟</span><span>含 2 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>说出六种格式的命令、默认轮数、轮数范围和人数要求。</li>
+    <li>用流程播放器算出一场节目的总发言次数和阶段顺序。</li>
+    <li>说出 learn 模式的 duration、level、style 怎样影响<a class="term" href="glossary.html#learn-stage">学习阶段</a>。</li>
+    <li>按目标（对抗、决策、投资、讲解、共创）选出合适的格式，并写出命令。</li>
+    <li>用 <code>host=</code> 和 <code>personas=</code> 换主持人、加自定义角色，并避开主持人冲突。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>六种格式一览</h2>
+  <p>先说结论：六种格式只在三件事上不同。第一，人数是 1 位嘉宾还是多位参与者。第二，一“轮”的单位是什么。第三，主持人和发言人加载哪个提示词文件。这些都登记在 formats.ts 的 <a class="term" href="glossary.html#format-meta">FORMAT_META</a> 表里。</p>
+  <div class="tbl-wrap"><table class="tbl" id="fmt-table">
+    <tr><th>格式</th><th>会话命令</th><th>单位 · 默认 · 范围</th><th>人数</th><th>主持提示词</th><th>嘉宾叠层</th></tr>
+    <tr data-f="debate"><td>辩论 debate</td><td><code>/debate [轮数] 辩题</code></td><td>轮 · 3 · 1–10</td><td>cast 2 人起，默认最多 6</td><td><code>prompts/moderator.md</code></td><td>无</td></tr>
+    <tr data-f="podcast"><td>播客 podcast</td><td><code>/podcast [问题数] 主题</code></td><td>问 · 6 · 1–20</td><td>guest 1 位</td><td><code>prompts/podcast-host.md</code></td><td><code>podcast-guest.md</code></td></tr>
+    <tr data-f="boardroom"><td>董事会 boardroom</td><td><code>/boardroom [议程数] 议题</code></td><td>议程 · 3 · 1–10</td><td>cast 2 人起</td><td><code>prompts/boardroom-host.md</code></td><td>无</td></tr>
+    <tr data-f="pitch"><td>创业路演 pitch</td><td><code>/pitch [问答轮数] 项目</code></td><td>问答轮 · 2 · 1–6</td><td>cast 2 人起：1 创始人 + 投资人</td><td><code>prompts/pitch-host.md</code></td><td><code>pitch-guest.md</code></td></tr>
+    <tr data-f="learn"><td>学习播客 learn</td><td><code>/learn [轮数] 主题或路径/URL</code></td><td>步 · 8 · 1–20</td><td>guest 1 位</td><td><code>prompts/learn-host.md</code></td><td><code>learn-guest.md</code></td></tr>
+    <tr data-f="salon"><td>圆桌沙龙 salon</td><td><code>/salon [轮数] 主题</code></td><td>轮 · 3 · 1–10</td><td>cast 2 人起</td><td><code>prompts/salon-host.md</code></td><td><code>salon-guest.md</code></td></tr>
+  </table></div>
+  <p>在 Pi 会话里再输入一次格式命令（如 <code>/debate 2 新辩题</code>），可以沿用原名单重开一场。每个 pi 进程只注册当前格式的那一个启动命令。</p>
+  <div class="callout warn"><span class="ttl">一个源码细节</span>FORMAT_META 里 boardroom、pitch 的 <code>maxParticipants</code> 写的是 6。但启动时只有 debate 用 <code>parseCast</code> 读 <code>AGORA_MAX_CAST</code> 限制人数。boardroom、pitch、salon 用 <code>parseParticipants</code>，只检查至少 2 人。详见 <a href="AG01-overview-justfile.html#s4">AG01</a>。</div>
+  <div class="callout tip"><span class="ttl">什么是“嘉宾叠层”</span>发言人的基础系统提示词是角色人设，如 <code>prompts/huang.md</code>。<a class="term" href="glossary.html#guest-overlay">嘉宾叠层</a>附加在人设后面，告诉角色这期节目怎么答。debate 和 boardroom 不需要叠层：发言人只按人设回答当前问题。叠层的装配方式在 <a href="AG07-prompts.html">AG07</a> 讲。</div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>动手看：格式流程播放器</h2>
+  <p>每种格式的<a class="term" href="glossary.html#state-machine">状态机</a>决定“下一个该谁说”。主持人每调用一次 <a class="term" href="glossary.html#speak-tool">speak</a>，状态机就检查次序。然后它在返回值的 [流程提示] 里告诉主持人下一步。下面的播放器按源码规则排出整场发言序列。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">流程播放器：一场节目一共有几次发言、分几个阶段</div>
+    </div>
+    <div class="demo">
+      <div class="ctl-row">
+        <label>格式 <select id="d1-fmt">
+          <option value="debate">debate 辩论</option><option value="podcast">podcast 播客</option><option value="boardroom">boardroom 董事会</option>
+          <option value="pitch">pitch 路演</option><option value="learn">learn 学习播客</option><option value="salon">salon 圆桌沙龙</option></select></label>
+        <label id="d1-nwrap">参与人数 = <b id="d1-nv">3</b> <input id="d1-n" type="range" min="2" max="6" value="3"></label>
+        <label>轮数 = <b id="d1-rv">3</b> <input id="d1-r" type="range" min="1" max="10" value="3"></label>
+        <label id="d1-durwrap" hidden>duration <select id="d1-dur"><option value="10">10 分钟 → 4 步</option><option value="30" selected>30 分钟 → 8 步</option><option value="60">60 分钟 → 12 步</option></select></label>
+      </div>
+      <div class="flow" id="d1-flow"></div>
+      <div class="ctl-row" style="margin-top:10px"><button class="btn" id="d1-step">下一次发言 ▶</button><button class="btn" id="d1-all">播到结束</button><button class="btn" id="d1-reset">重来</button></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">先选 pitch。把参与人数调到 4（1 位创始人 + 3 位投资人），轮数调到 2，再按“播到结束”。总发言数是 1 + 2 × (3 + 1) + 3 = 12。再选 learn，把 duration 从 30 换到 60，看多出来的 Case Study 和 Deep Dive 插在哪里。<br><span class="data-note">简化模型：总发言数和阶段名照搬 debate.ts、formats.ts、learn.ts 的计算。同一轮内的发言顺序，状态机只要求“本轮还没发过言”；这里按名单顺序排列。debate 每轮首位轮换来自 moderator.md 的主持约定，不是状态机强制。A、B、C 是演示用占位名。</span></div>
+  </div>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>对抗与决策：debate、boardroom、pitch</h2>
+  <p>这三种格式都有多位参与者，并且都要让分歧摆上台面。区别在终点：debate 不判胜负，boardroom 以表决收尾，pitch 以投资或放弃收尾。</p>
+
+  <h3>辩论 debate</h3>
+  <pre>just debate "Does a four-day work week work?"
+just cast=amodei,hassabis,pichai voice=off debate "Who should pay for AI research?" 2
+just cast=trump,obama,huang,amodei,gates,rubio,vance max_cast=unlimited voice=off debate "AI 监管" 1</pre>
+  <p>默认名单是 <code>trump,obama</code>，默认 3 轮。一轮是所有辩手各发言一次。主持人每轮轮换先发言的人，并推进到一个新的分论点。默认最多 6 位辩手；用 <code>max_cast=8</code> 或 <code>max_cast=unlimited</code> 放宽。</p>
+  <blockquote class="src">不站队，不宣布胜负，不透露自己的政治倾向。<cite>prompts/moderator.md §公正</cite></blockquote>
+  <p>想要胜负，就开 <code>judge=on</code>。独立 AI 裁判在节目结束后打分（见 <a href="AG03-live-controls-course-studio.html#s2">AG03</a>）。</p>
+
+  <h3>董事会 boardroom</h3>
+  <pre>just cast=huang,nadella,amodei voice=off boardroom "Should we double next-gen compute capex?" 3</pre>
+  <p>董事会是结构化议程讨论。每项议程里，每位高管发言一次。阶段由 <code>boardroomAgenda()</code> 决定：</p>
+  <ul class="checklist">
+    <li>第 1 项：界定问题与核心目标。</li>
+    <li>中间各项：权衡取舍与风险辩论。</li>
+    <li>最后 1 项：最终决策与表决。每位高管要给出表决立场与执行条件。</li>
+  </ul>
+  <p>只开 1 项议程时，三件事合在这一项里完成。</p>
+
+  <h3>创业路演 pitch</h3>
+  <pre>just cast=huang,palihapitiya,gates voice=off pitch "AI-native ERP for mid-market manufacturers" 2</pre>
+  <p><code>cast</code> 的第一位是<b>创始人</b>，其余是<b>投资人</b>。流程固定为三段：</p>
+  <ol class="steps">
+    <li>创始人路演：创始人发言 1 次，讲愿景、产品、商业模式、护城河与融资需求。</li>
+    <li>投资人问答 N 轮（默认 2，范围 1–6）。每轮每位投资人先提问 1 次。然后创始人统一回应 1 次。</li>
+    <li>最终表决：每位投资人发言 1 次，给出投资或放弃的决定和条款。</li>
+  </ol>
+  <p>所以总发言数是 <b>1 + N × (投资人数 + 1) + 投资人数</b>。这个公式就是 formats.ts 里的 <code>pitchTotalSpeeches()</code>。</p>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>讲解与共创：podcast、learn、salon</h2>
+  <p>这三种格式不追求胜负。podcast 和 learn 是一对一，主持人替听众追问一位嘉宾。salon 是多人协作，嘉宾彼此延展观点。</p>
+
+  <h3>播客访谈 podcast</h3>
+  <pre>just guest=huang voice=off record=on podcast "What happens when computing becomes cheap?" 6
+just guest=amodei voice=off podcast "AI 安全与竞争"</pre>
+  <p><code>guest</code> 选 1 位嘉宾，默认 <code>huang</code>，默认 6 个问题（1–20）。主持人一问一答地追问。</p>
+
+  <h3>渐进式学习播客 learn</h3>
+  <pre>just guest=hassabis level=intermediate duration=30 style=socratic record=on voice=off learn "Reinforcement learning from first principles"
+just guest=huang level=beginner background="frontend engineer" style=storytelling voice=off learn "GPU 架构与 CUDA 原理"
+just guest=amodei source=README.md record=on voice=off learn "How Agora works" 4
+just learn paper.pdf</pre>
+  <p>主持人按学习路线图一步步引导专家讲解，结束时总结 5 条核心要点。五个参数控制这期节目：</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>参数</th><th>环境变量</th><th>取值</th><th>作用</th></tr>
+    <tr><td><code>level</code></td><td><code>AGORA_LEVEL</code></td><td>beginner / intermediate（默认）/ advanced</td><td>难度</td></tr>
+    <tr><td><code>duration</code></td><td><code>AGORA_DURATION</code></td><td>10 / 30（默认）/ 60</td><td>目标时长，对应默认 4 / 8 / 12 轮。命令末尾写轮数（1–20）时，以轮数为准</td></tr>
+    <tr><td><code>style</code></td><td><code>AGORA_STYLE</code></td><td>socratic（默认）/ technical / storytelling</td><td>讲解风格</td></tr>
+    <tr><td><code>background</code></td><td><code>AGORA_BACKGROUND</code></td><td>任意文字</td><td>听众背景，帮专家选类比和前置知识</td></tr>
+    <tr><td><code>source</code></td><td><code>AGORA_SOURCE</code></td><td>文件、目录、PDF、URL，可逗号分隔</td><td>参考资料，发言和笔记里用 [S1]、[S2] 引用</td></tr>
+  </table></div>
+  <p>不设 <code>source</code>、直接把路径或 URL 当主题传给 <code>just learn</code> 时，Agora 自动识别并加载资料，用资料标题作主题。资料怎样切块和检索，见 <a class="term" href="glossary.html#source-ingest">资料摄取</a>。</p>
+  <p>学习阶段由 learn.ts 的 <code>buildStagePlan()</code> 按轮数生成。8 个标准阶段是：</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>轮数</th><th>阶段序列</th></tr>
+    <tr><td>1</td><td>Intuition &amp; Recap（合成一步）</td></tr>
+    <tr><td>4（duration=10）</td><td>Intuition → Mechanics → Application → Recap</td></tr>
+    <tr><td>8（duration=30，默认）</td><td>Intuition → Fundamentals → Mechanics → Deep Dive → Alternatives &amp; Tradeoffs → Misconceptions → Application → Recap</td></tr>
+    <tr><td>12（duration=60）</td><td>前 5 个标准阶段 → Case Study 1 → Deep Dive 2 → Case Study 2 → Deep Dive 3 → Misconceptions → Application → Recap</td></tr>
+  </table></div>
+  <p>开 <code>record=on</code> 时，节目结束后自动在同一期目录生成 <code>study-notes.md</code> 和 <code>quiz.md</code>。会话中也可以随时输入 <code>/notes</code> 或 <code>/quiz</code>。</p>
+  <div class="callout note"><span class="ttl">补充：为什么多出的轮次插在中间</span>多于 8 轮时，额外的 Case Study 和 Deep Dive 插在 Alternatives &amp; Tradeoffs 之后、Misconceptions 之前。这样开头的直觉和基础、结尾的误区、应用、总结都不变，只把“深入”这一段拉长。这是从源码读出的结构，原文没有解释原因。</div>
+
+  <h3>圆桌沙龙 salon</h3>
+  <pre>just personas=personas.example.json cast=feynman,hassabis,munger,huang voice=off record=on salon "How breakthroughs happen at the intersection of physics, biology, and AI" 3
+just cast=hassabis,huang,gates voice=off salon "The future of scientific discovery with AI collaborators"</pre>
+  <p>salon 是跨学科协作式对谈。2 位及以上嘉宾围绕共同主题共创，不对抗，也不强行表决。默认 3 轮（1–10）。阶段由 <code>salonPhase()</code> 决定：第 1 轮多元视角，最后一轮融会贯通，中间各轮思想碰撞。只开 1 轮时，只有“多元视角”。</p>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>该用哪个格式</h2>
+  <p>按你想要的结果选格式，不按人数选。下面的选择器把 README 对每种格式的描述整理成三个问题。</p>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">格式选择器：从目标反推格式和命令</div>
+    </div>
+    <div class="demo">
+      <div class="pick">
+        <fieldset><legend>1. 你想要什么结果？</legend>
+          <label><input type="radio" name="goal" value="clash" checked> 让分歧暴露、观点交锋</label>
+          <label><input type="radio" name="goal" value="decide"> 一个团队做出决定</label>
+          <label><input type="radio" name="goal" value="invest"> 判断一个项目值不值得投</label>
+          <label><input type="radio" name="goal" value="interview"> 深挖一个人的想法</label>
+          <label><input type="radio" name="goal" value="learn"> 系统学会一个主题</label>
+          <label><input type="radio" name="goal" value="cocreate"> 跨学科碰出新想法</label>
+        </fieldset>
+        <fieldset><legend>2. 有参考资料吗？</legend>
+          <label><input type="radio" name="src" value="no" checked> 没有</label>
+          <label><input type="radio" name="src" value="yes"> 有（PDF、目录、URL）</label>
+        </fieldset>
+        <fieldset><legend>3. 需要胜负或打分吗？</legend>
+          <label><input type="radio" name="score" value="no" checked> 不需要</label>
+          <label><input type="radio" name="score" value="yes"> 需要</label>
+        </fieldset>
+      </div>
+      <div class="tbl-wrap"><table class="tbl" id="d2-tbl">
+        <tr><th>格式</th><th>关系</th><th>人数</th><th>终点</th><th>典型产物</th></tr>
+        <tr data-f="debate"><td>debate</td><td>对抗</td><td>2–6（可放宽）</td><td>主持人总结分歧，不判胜负</td><td>transcript.md</td></tr>
+        <tr data-f="boardroom"><td>boardroom</td><td>对抗 → 决策</td><td>2 人起</td><td>最终表决与执行条件</td><td>transcript.md</td></tr>
+        <tr data-f="pitch"><td>pitch</td><td>质询</td><td>1 创始人 + 投资人</td><td>投资人逐个投资或放弃</td><td>transcript.md</td></tr>
+        <tr data-f="podcast"><td>podcast</td><td>访谈</td><td>1 位嘉宾</td><td>问完 N 个问题</td><td>transcript.md</td></tr>
+        <tr data-f="learn"><td>learn</td><td>教学</td><td>1 位专家</td><td>5 条要点总结</td><td>transcript.md、study-notes.md、quiz.md</td></tr>
+        <tr data-f="salon"><td>salon</td><td>协作</td><td>2 人起</td><td>融会贯通，不表决</td><td>transcript.md</td></tr>
+      </table></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">换不同的目标，看高亮的格式和推荐命令。选“有参考资料”时，learn 直接吃资料；其他格式会提示你改用 learn，或者把资料要点写进主题和剧本。<br><span class="data-note">选择规则是课程作者按 README 各格式的描述整理的，不是 Agora 的功能。命令都带 voice=off；运行会真实调用模型。</span></div>
+  </div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>切换主持人与自定义角色</h2>
+  <p>六种格式都能换主持人。Agora 内置 4 位专职主持人，默认模型 <code>openai-codex/gpt-6.3-astra</code>、<code>--thinking medium</code>：</p>
+  <div class="grid-2">
+    <div class="kp"><div class="k">sorkin（默认）</div><div class="v">Andrew Ross Sorkin</div><p>锐利紧凑的财经、媒体访谈与辩论主持风格。</p></div>
+    <div class="kp"><div class="k">dwarkesh</div><div class="v">Dwarkesh Patel</div><p>深度研读、第一性原理追问与长篇学术科技对谈风格。</p></div>
+    <div class="kp"><div class="k">fridman</div><div class="v">Lex Fridman</div><p>沉静哲思、长镜头工程与人文跨学科对话风格。</p></div>
+    <div class="kp"><div class="k">rogan</div><div class="v">Joe Rogan</div><p>轻松开放、直觉好奇的自由漫谈与追问风格。</p></div>
+  </div>
+  <p>用 <code>host=&lt;id&gt;</code>（<code>AGORA_HOST</code>）还能让任意内置或自定义角色当主持人。规则只有一条：主持人不能同时出现在 <code>cast</code> 或 <code>guest</code> 里。</p>
+  <pre>just host=dwarkesh guest=hassabis voice=off learn "Reinforcement learning from first principles"
+just host=rogan guest=huang voice=off podcast "What happens when computing becomes cheap?" 6
+just host=obama cast=huang,amodei voice=off debate "Should frontier AI models be open weights?" 2
+just personas=personas.example.json host=feynman guest=huang voice=off learn "How GPUs and CUDA work from first principles"</pre>
+  <p>换主持人不换格式规则。格式主持提示词（如 <code>prompts/learn-host.md</code>）仍是基础系统提示词。justfile 再用 <code>buildHostAppendPrompt()</code> 生成身份覆盖指令，通过 <code>--append-system-prompt</code> 附加在后面。默认的 sorkin 不附加任何内容。</p>
+  <h3>自定义角色</h3>
+  <p>在项目根目录放 <code>personas.json</code>，或用 <code>personas=&lt;路径&gt;</code> 加载。示例文件 <code>personas.example.json</code> 内置 <code>feynman</code>、<code>buffett</code>、<code>munger</code>、<code>jobs</code> 四个角色。</p>
+  <ul class="checklist">
+    <li>文件可以是数组、<code>{ "personas": [...] }</code>，或以 ID 为键的对象。</li>
+    <li>提示词可以是外部文件（<code>prompt</code>），也可以内联（<code>inlinePrompt: true</code> 或 <code>promptText</code>）。</li>
+    <li>可以覆盖内置角色的模型或音色。</li>
+    <li>先运行 <code>just personas=personas.example.json speakers</code>，确认角色已加载。</li>
+  </ul>
+  <div class="callout warn"><span class="ttl">所有角色都是 AI 模拟</span>内置角色用真实人物的名字，但每一句话都是模型生成的。分享节目时保留开场的 AI 模拟声明。</div>
+</section>
+
+<!-- ============ 7 ============ -->
+<section class="lesson-sec" id="s7">
+  <h2><span class="num">07</span>自测与速记</h2>
+  <div class="quiz" data-answer="2">
+    <div class="q"><code>just cast=huang,palihapitiya,gates pitch "X" 2</code> 一共有几次发言？</div>
+    <div class="opts"><button>6</button><button>7</button><button>9</button><button>12</button></div>
+    <div class="explain">创始人 huang，投资人 2 位。1（路演）+ 2 × (2 + 1)（问答）+ 2（表决）= 9。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q"><code>duration=10</code> 的学习播客有哪几个阶段？</div>
+    <div class="opts"><button>Intuition → Fundamentals → Mechanics → Recap</button><button>Intuition → Mechanics → Application → Recap</button><button>Intuition → Deep Dive → Misconceptions → Recap</button><button>8 个标准阶段，每个讲得更短</button></div>
+    <div class="explain">duration=10 对应 4 轮。learn.ts 的 SUBSET_INDICES[4] 取第 0、2、6、7 个标准阶段。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">哪两种格式没有嘉宾叠层（<code>prompts/&lt;format&gt;-guest.md</code>）？</div>
+    <div class="opts"><button>podcast 和 learn</button><button>pitch 和 salon</button><button>learn 和 salon</button><button>debate 和 boardroom</button></div>
+    <div class="explain">FORMAT_META 里只有 podcast、pitch、learn、salon 配了嘉宾提示词。</div>
+  </div>
+  <div class="quiz" data-answer="0">
+    <div class="q"><code>just host=hassabis guest=hassabis learn "RL"</code> 会怎样？</div>
+    <div class="opts"><button>启动前报错：主持人不能同时作为嘉宾</button><button>hassabis 自问自答</button><button>自动换成默认主持人 sorkin</button><button>pi 启动后第一次 speak 时报错</button></div>
+    <div class="explain">speakers.ts 导入时调用 <code>assertHostNotInParticipants</code>，在 justfile 第 2 步就失败，pi 不会启动。</div>
+  </div>
+  <div class="quiz" data-answer="2">
+    <div class="q">你想让三位思想者从物理、生物、投资角度一起探讨“突破怎样发生”，不需要胜负。该用哪个格式？</div>
+    <div class="opts"><button>debate</button><button>boardroom</button><button>salon</button><button>podcast</button></div>
+    <div class="explain">salon 是跨学科协作式对谈，按多元视角 → 思想碰撞 → 融会贯通推进，不对抗、不表决。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>格式</th><th>一句话</th></tr>
+    <tr><td>debate</td><td>2–6 人，每轮每人一次，首位轮换；主持人不判胜负</td></tr>
+    <tr><td>boardroom</td><td>界定问题 → 权衡取舍 → 最终表决；每项议程每人一次</td></tr>
+    <tr><td>pitch</td><td>cast[0] 是创始人；总发言 = 1 + N × (投资人 + 1) + 投资人</td></tr>
+    <tr><td>podcast</td><td>1 位嘉宾，默认 6 问</td></tr>
+    <tr><td>learn</td><td>duration 10/30/60 → 4/8/12 步；8 个标准阶段；record=on 时生成笔记和测验</td></tr>
+    <tr><td>salon</td><td>多元视角 → 思想碰撞 → 融会贯通；协作不表决</td></tr>
+    <tr><td>换主持人</td><td>host=&lt;id&gt;；格式提示词不变，身份覆盖经 --append-system-prompt 附加</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG03-live-controls-course-studio.html"><small>下一课 · AG03</small>会话互动、剧本、多集课程与自主演播室</a>
+    <a href="AG07-prompts.html"><small>AG07</small>提示词：系统提示词分层</a>
+    <a href="AG08-context.html"><small>AG08</small>上下文：四个物理槽位与上下文物化</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG02-six-formats.html"></nav>
+<p class="disclaimer">原文：Agora 仓库 README.md（§六种节目格式、§切换主持人与自定义角色）、playbook.html、extensions/agora/formats.ts、learn.ts、debate.ts 与 prompts/moderator.md。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 出自 formats.ts FORMAT_META ---- */
+  const META = {
+    debate:    { single: false, def: 3, max: 10, unit: "轮" },
+    podcast:   { single: true,  def: 6, max: 20, unit: "问" },
+    boardroom: { single: false, def: 3, max: 10, unit: "议程" },
+    pitch:     { single: false, def: 2, max: 6,  unit: "问答轮" },
+    learn:     { single: true,  def: 8, max: 20, unit: "步" },
+    salon:     { single: false, def: 3, max: 10, unit: "轮" },
+  };
+  /* ---- learn.ts buildStagePlan() 的 JS 版本 ---- */
+  const STAGES = ["Intuition", "Fundamentals", "Mechanics", "Deep Dive", "Alternatives & Tradeoffs", "Misconceptions", "Application", "Recap"];
+  const SUBSET = { 2: [0, 7], 3: [0, 2, 7], 4: [0, 2, 6, 7], 5: [0, 1, 2, 6, 7], 6: [0, 1, 2, 4, 6, 7], 7: [0, 1, 2, 3, 4, 6, 7] };
+  function stagePlan(turns) {
+    if (turns === 1) return ["Intuition & Recap"];
+    if (turns < 8) return SUBSET[turns].map((i) => STAGES[i]);
+    if (turns === 8) return STAGES.slice();
+    const extras = []; let cs = 0, dd = 1;
+    for (let i = 0; i < turns - 8; i++) { if (i % 2 === 0) extras.push("Case Study " + (++cs)); else extras.push("Deep Dive " + (++dd)); }
+    return STAGES.slice(0, 5).concat(extras, STAGES.slice(5));
+  }
+  const boardroomAgenda = (r, n) => n <= 1 ? "界定问题、权衡取舍与最终表决" : r <= 1 ? "界定问题与核心目标" : r >= n ? "最终决策与表决" : "权衡取舍与风险辩论";
+  const salonPhase = (r, n) => r <= 1 ? "多元视角" : (n >= 2 && r >= n) ? "融会贯通" : "思想碰撞";
+
+  /* 生成分组：[{title, speakers:[label]}] */
+  function build(fmt, n, rounds) {
+    const people = "ABCDEFGHIJ".slice(0, n).split("");
+    const groups = [];
+    if (fmt === "debate") {
+      for (let r = 1; r <= rounds; r++) {
+        const k = (r - 1) % n, order = people.slice(k).concat(people.slice(0, k));
+        groups.push({ title: "第 " + r + "/" + rounds + " 轮" + (r === rounds ? "（最后一轮）" : ""), sp: order });
+      }
+    } else if (fmt === "boardroom") {
+      for (let r = 1; r <= rounds; r++) groups.push({ title: "第 " + r + "/" + rounds + " 议程 · " + boardroomAgenda(r, rounds), sp: people });
+    } else if (fmt === "salon") {
+      for (let r = 1; r <= rounds; r++) groups.push({ title: salonPhase(r, rounds) + " · 第 " + r + "/" + rounds + " 轮", sp: people });
+    } else if (fmt === "pitch") {
+      const inv = people.slice(1).map((p, i) => "投资人 I" + (i + 1));
+      groups.push({ title: "创始人路演", sp: ["创始人 F"], f: true });
+      for (let q = 1; q <= rounds; q++) groups.push({ title: "投资人问答第 " + q + "/" + rounds + " 轮", sp: inv.concat(["创始人 F 回应"]) });
+      groups.push({ title: "最终投资表决", sp: inv });
+    } else if (fmt === "podcast") {
+      const sp = []; for (let t = 1; t <= rounds; t++) sp.push("第 " + t + " 问");
+      groups.push({ title: "嘉宾逐问回答（共 " + rounds + " 问）", sp });
+    } else {
+      stagePlan(rounds).forEach((s, i) => groups.push({ title: s + " · 第 " + (i + 1) + "/" + rounds + " 步", sp: ["专家"] }));
+    }
+    return groups;
+  }
+
+  let pos = 0;
+  function sync() {
+    const fmt = CL.$("#d1-fmt").value, m = META[fmt];
+    CL.$("#d1-nwrap").hidden = m.single;
+    CL.$("#d1-durwrap").hidden = fmt !== "learn";
+    const r = CL.$("#d1-r"); r.max = m.max;
+    if (+r.value > m.max) r.value = m.max;
+  }
+  function draw1() {
+    const fmt = CL.$("#d1-fmt").value, m = META[fmt];
+    const n = m.single ? 1 : +CL.$("#d1-n").value, rounds = +CL.$("#d1-r").value;
+    CL.$("#d1-nv").textContent = n; CL.$("#d1-rv").textContent = rounds;
+    const groups = build(fmt, n, rounds);
+    const total = groups.reduce((s, g) => s + g.sp.length, 0);
+    pos = Math.min(pos, total);
+    let idx = 0, curGroup = "";
+    CL.$("#d1-flow").innerHTML = groups.map((g) => {
+      const start = idx;
+      const chips = g.sp.map((s) => { const k = idx++; const cls = k < pos ? "done" : k === pos ? "next" : ""; if (k === pos) curGroup = g.title; return "<span class=\"chip " + cls + (g.f ? " f" : "") + "\">" + CL.esc(s) + "</span>"; }).join("");
+      const dim = start > pos ? " dim" : "";
+      return "<div class=\"grp" + dim + "\"><div class=\"gh\"><b>" + CL.esc(g.title) + "</b> · " + g.sp.length + " 次发言</div><div class=\"chips\">" + chips + "</div></div>";
+    }).join("");
+    const seq = groups.map((g) => g.title.replace(/ · 第.*$/, "").replace(/（.*）$/, "")).filter((t, i, a) => a.indexOf(t) === i);
+    let formula = "";
+    if (fmt === "pitch") formula = "（1 + " + rounds + " × (" + (n - 1) + " + 1) + " + (n - 1) + "）";
+    else if (!m.single) formula = "（" + rounds + " × " + n + "）";
+    const status = pos >= total ? "已播完：全部 " + total + " 次发言结束，状态机提示主持人直接总结，不再调用 speak。" : "已发言 " + pos + " / " + total + " 次；下一次属于「" + curGroup + "」。";
+    CL.$("#d1-out").textContent = fmt + "：共 " + total + " 次发言" + formula + "，" + groups.length + " 组。\n阶段顺序：" + seq.join(" → ") + "\n" + status;
+    CL.$("#d1-step").disabled = pos >= total;
+  }
+  function reset() { pos = 0; draw1(); }
+  CL.$("#d1-fmt").addEventListener("change", () => {
+    const fmt = CL.$("#d1-fmt").value; CL.$("#d1-r").value = fmt === "learn" ? { 10: 4, 30: 8, 60: 12 }[CL.$("#d1-dur").value] : META[fmt].def;
+    sync(); reset();
+  });
+  CL.$("#d1-dur").addEventListener("change", () => { CL.$("#d1-r").value = { 10: 4, 30: 8, 60: 12 }[CL.$("#d1-dur").value]; reset(); });
+  ["#d1-n", "#d1-r"].forEach((id) => CL.$(id).addEventListener("input", reset));
+  CL.$("#d1-step").addEventListener("click", () => { pos++; draw1(); });
+  CL.$("#d1-all").addEventListener("click", () => { pos = 1e9; draw1(); });
+  CL.$("#d1-reset").addEventListener("click", reset);
+  sync(); draw1();
+
+  /* ---- 2. 格式选择器 ---- */
+  const RULE = {
+    clash:     { f: "debate",    cmd: 'just cast=huang,amodei voice=off debate "Open weights vs closed frontier models" 2', why: "debate 让 2–6 位辩手轮流回应同一组问题，主持人追问回避和矛盾。" },
+    decide:    { f: "boardroom", cmd: 'just cast=huang,nadella,amodei voice=off boardroom "Should we double next-gen compute capex?" 3', why: "boardroom 按界定问题 → 权衡取舍 → 最终表决推进，最后一项要求每人给出表决立场与执行条件。" },
+    invest:    { f: "pitch",     cmd: 'just cast=huang,palihapitiya,gates voice=off pitch "AI-native ERP for mid-market manufacturers" 2', why: "pitch 让 cast[0] 当创始人路演，投资人多轮质询，最后逐个投资或放弃。" },
+    interview: { f: "podcast",   cmd: 'just guest=huang voice=off podcast "What happens when computing becomes cheap?" 6', why: "podcast 是一对一访谈，主持人围绕一位嘉宾连续追问。" },
+    learn:     { f: "learn",     cmd: 'just guest=hassabis level=intermediate duration=30 voice=off record=on learn "Reinforcement learning from first principles"', why: "learn 按 Intuition 到 Recap 的阶段循序渐进，结束时总结 5 条要点；record=on 时生成学习笔记和测验。" },
+    cocreate:  { f: "salon",     cmd: 'just cast=hassabis,huang,gates voice=off salon "The future of scientific discovery with AI collaborators" 3', why: "salon 是跨学科协作，按多元视角 → 思想碰撞 → 融会贯通推进，不对抗也不表决。" },
+  };
+  function val(name) { const el = document.querySelector("#demo2 input[name=" + name + "]:checked"); return el ? el.value : ""; }
+  function draw2() {
+    const goal = val("goal"), src = val("src") === "yes", score = val("score") === "yes";
+    const r = RULE[goal];
+    let cmd = r.cmd;
+    const notes = [];
+    if (src) {
+      if (r.f === "learn") { cmd = cmd.replace(" learn ", " source=./papers/ learn "); notes.push("learn 直接读资料，发言和笔记里用 [S1]、[S2] 引用。"); }
+      else notes.push("只有 learn 支持 source= 资料研读。想让讨论紧扣资料，可以先用 learn 研读，或把资料要点写进主题和剧本。");
+    }
+    if (score) {
+      if (r.f === "learn" || r.f === "podcast") notes.push("judge=on 会给每位参与者打分。一对一节目打分意义不大，可以改看 quiz.md 自测。");
+      else { cmd = cmd.replace("voice=off", "voice=off judge=on"); notes.push("加 judge=on：节目结束后独立 AI 裁判按 4 个维度 1–10 分打分并宣布胜出者。"); }
+    }
+    CL.$$("#d2-tbl tr[data-f]").forEach((tr) => tr.classList.toggle("hl", tr.dataset.f === r.f));
+    CL.$$("#fmt-table tr[data-f]").forEach((tr) => tr.classList.toggle("hl", tr.dataset.f === r.f));
+    CL.$("#d2-out").textContent = "推荐格式：" + r.f + "。" + r.why + "\n命令：" + cmd + (notes.length ? "\n提示：" + notes.join(" ") : "");
+  }
+  CL.$$("#demo2 input").forEach((el) => el.addEventListener("change", draw2));
+  draw2();
+});
+</script>
+</body>
+</html>

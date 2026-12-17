@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>全景与启动：从 just 到 pi · AG01</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/course-theme.css">
+<script src="assets/glossary-data.js"></script>
+<script src="assets/course-config.js"></script>
+<script src="assets/course-lib.js"></script>
+<style>
+  .builder { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px 14px; margin-bottom: 12px; }
+  .builder label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-3); }
+  .builder select, .builder input { font: inherit; font-size: 13.5px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+  .cmdline { font-family: var(--mono); font-size: 13px; background: var(--code-bg, var(--surface-2)); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; word-break: break-all; color: var(--ink); margin: 8px 0; }
+  .checks { list-style: none; padding: 0; margin: 6px 0; font-size: 13.5px; }
+  .checks li { padding: 3px 0; }
+  .checks .ok::before { content: "✓ "; color: var(--good, #2e9d5b); font-weight: 700; }
+  .checks .bad::before { content: "✗ "; color: var(--bad, #d64541); font-weight: 700; }
+  .stepper { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; align-items: center; font-size: 13.5px; color: var(--ink-3); }
+  .btn.on { background: var(--brand); color: var(--surface); border-color: var(--brand); }
+  .pipe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 10px; }
+  .pipe .st { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--ink-3); background: var(--surface); }
+  .pipe .st b { display: block; color: var(--ink); font-size: 13.5px; margin-bottom: 2px; }
+  .pipe .st.cur { border-color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 30%, transparent); }
+  .pipe .st.done { opacity: .75; }
+  .pipe .st.fail { border-color: #d64541; }
+  .pipe .st.skip { opacity: .35; }
+  @media (max-width: 700px) { .pipe { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<header id="cl-topbar"></header>
+
+<div class="layout">
+<aside class="toc">
+  <h4>本课目录</h4>
+  <ol>
+    <li><a href="#s1">Agora 是什么</a></li>
+    <li><a href="#s2">运行前准备</a></li>
+    <li><a href="#s3">justfile 的写法</a></li>
+    <li><a href="#s4">从 just 到 pi：四项准备</a></li>
+    <li><a href="#s5">命令全景</a></li>
+    <li><a href="#s6">自测与速记</a></li>
+  </ol>
+</aside>
+
+<main>
+<div class="hero">
+  <div class="kicker">AG01 · 功能篇：上手使用</div>
+  <h1>全景与启动：从 just 到 pi</h1>
+  <p>Agora 的每一次运行都从一条 <code>just</code> 命令开始。这一课讲三件事：Agora 能做什么、一条命令怎么写、justfile 在启动 pi 之前做哪些检查。</p>
+  <div class="meta"><span>原文：README §快速开始 · 白皮书 §1、§1.1</span><span>阅读约 15 分钟</span><span>含 2 个互动演示</span></div>
+</div>
+
+<div class="objectives">
+  <h4>学完本课，你能够：</h4>
+  <ul>
+    <li>用一句话说出 <a class="term" href="glossary.html#agora">Agora</a> 是什么，以及它的六种格式、课程生成器和自主演播室。</li>
+    <li>写出带 <a class="term" href="glossary.html#just-variable">just 变量</a>的启动命令，并说出每个变量导出成哪个环境变量。</li>
+    <li>按顺序说出 <a class="term" href="glossary.html#justfile">justfile</a> 在 <a class="term" href="glossary.html#exec-pi">exec pi</a> 之前做的四项准备。</li>
+    <li>判断一条命令会在哪一步失败，并说出原因。</li>
+  </ul>
+</div>
+
+<!-- ============ 1 ============ -->
+<section class="lesson-sec" id="s1">
+  <h2><span class="num">01</span>Agora 是什么</h2>
+  <p>先说结论：Agora 是一个在你自己 Mac 上运行的多角色 AI 节目演播室。你给一个主题，它让一位 AI 主持人请几位 AI 角色轮流发言，最后总结。所有角色和发言都是 AI 模拟。</p>
+  <blockquote class="src">Agora 是一个基于 Pi 编程智能体运行时（pi）、Bun、TypeScript 以及本地 Apple Silicon MLX 语音合成构建的本地优先（local-first）多智能体对话、推演与自主研究演播室。<cite>白皮书 · 摘要</cite></blockquote>
+  <p>它有三类玩法。</p>
+  <div class="grid-3">
+    <div class="kp"><div class="k">玩法 1</div><div class="v">六种节目格式</div><p>辩论、播客、董事会、路演、学习播客、圆桌沙龙。一条命令开一期节目。详见 <a href="AG02-six-formats.html">AG02</a>。</p></div>
+    <div class="kp"><div class="k">玩法 2</div><div class="v">多集课程</div><p><code>just course</code> 先规划 2–12 集大纲，再依次录制学习播客，可以断点续跑。详见 <a href="AG03-live-controls-course-studio.html">AG03</a>。</p></div>
+    <div class="kp"><div class="k">玩法 3</div><div class="v">自主演播室</div><p><code>just studio "目标"</code> 自动选格式、选角色、调研、录制，最后产出一份交付物。详见 <a href="AG03-live-controls-course-studio.html">AG03</a>。</p></div>
+  </div>
+  <p>角色方面，Agora 内置 4 位专职主持人和 13 位发言人。默认主持人是 Andrew Ross Sorkin（<code>sorkin</code>）。你也可以用 <code>personas.json</code> 加自己的角色。</p>
+  <div class="callout rule"><span class="ttl">语言规则</span>主题可以用任何语言写。节目里的开场、提问、回答和总结都用英语。界面和提示用中文。主持人在开场时说明所有发言均为 AI 模拟。</div>
+  <div class="callout note"><span class="ttl">补充：这门课怎么学</span>功能篇（AG01–AG05）教你用 Agora。技术篇（AG06–AG12）用 Agora 当教材，讲智能体的四大基石和三种工程。先学功能篇，技术篇里的例子才有画面感。</div>
+</section>
+
+<!-- ============ 2 ============ -->
+<section class="lesson-sec" id="s2">
+  <h2><span class="num">02</span>运行前准备</h2>
+  <div class="callout warn"><span class="ttl">先看计费</span>每条节目命令都会真实调用 Pi 配置的大模型。主持人默认用 <code>openai-codex/gpt-6.3-astra</code>，部分发言人默认用 <code>deepseek/deepseek-flash</code>。先确认这些 provider 怎么计费，再运行。练习时加 <code>voice=off</code>，少一个变量。</div>
+  <p>Agora 只在 Apple Silicon Mac 上测试过。按下面的顺序准备环境。</p>
+  <ol class="steps">
+    <li>配置 Pi 的模型访问权限。</li>
+    <li>安装 <code>just</code>、Bun、FFmpeg 和 uv。</li>
+    <li>如果要用默认语音，安装 <code>edge-tts</code>。交互模式用 macOS 自带的 <code>afplay</code> 播放。</li>
+    <li>进入项目目录，运行 <code>just speakers</code>，确认能列出全部角色。</li>
+    <li>运行 <code>just test</code>。测试不调用模型，也不下载语音模型。</li>
+  </ol>
+  <div class="cmdline">cd ~/Python/Playground/Agora
+just speakers
+just cast=huang,rubio voice=off record=on debate "Should schools set aside one day a week for student projects?" 1</div>
+  <p>第三行开一场 1 轮辩论：黄仁勋对卢比奥，不出声，录制文字稿。节目结束后，界面会显示 <code>episodes/</code> 下的保存路径。</p>
+</section>
+
+<!-- ============ 3 ============ -->
+<section class="lesson-sec" id="s3">
+  <h2><span class="num">03</span>justfile 的写法</h2>
+  <p>一条 Agora 命令有三个部分：命令名前的变量、命令名、命令名后的位置参数。</p>
+  <div class="cmdline">just <b>host=dwarkesh guest=hassabis voice=off</b> <b>learn</b> <b>"Reinforcement learning from first principles" 4</b>
+     └──────── just 变量（key=value）───────┘ └命令┘ └──────────── 位置参数：主题、轮数 ────────────┘</div>
+  <p>变量必须写在命令名<b>前面</b>。justfile 顶部给每个变量一个默认值，再用 <code>export</code> 把它导出成环境变量。扩展和子进程读的是环境变量。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>just 变量</th><th>导出为</th><th>默认值</th><th>作用</th></tr>
+    <tr><td><code>host</code></td><td><code>AGORA_HOST</code></td><td><code>sorkin</code></td><td>主持人 ID</td></tr>
+    <tr><td><code>cast</code></td><td><code>AGORA_CAST</code></td><td><code>trump,obama</code></td><td>多人格式的参与者</td></tr>
+    <tr><td><code>guest</code></td><td><code>AGORA_GUEST</code></td><td><code>huang</code></td><td>podcast、learn 的嘉宾</td></tr>
+    <tr><td><code>voice</code></td><td><code>AGORA_VOICE</code></td><td><code>on</code></td><td>on / edge / qwen / off</td></tr>
+    <tr><td><code>record</code></td><td><code>AGORA_RECORD</code></td><td>空（course 视为 on，其他命令视为 off）</td><td>是否导出到 <code>episodes/</code></td></tr>
+    <tr><td><code>judge</code>、<code>factcheck</code></td><td><code>AGORA_JUDGE</code>、<code>AGORA_FACTCHECK</code></td><td><code>off</code></td><td>AI 裁判、实时事实核查</td></tr>
+    <tr><td><code>personas</code>、<code>models</code>、<code>scenario</code></td><td><code>AGORA_PERSONAS</code>、<code>AGORA_MODELS</code>、<code>AGORA_SCENARIO</code></td><td>空</td><td>自定义角色、模型覆盖、剧本</td></tr>
+    <tr><td><code>level</code>、<code>duration</code>、<code>style</code>、<code>background</code>、<code>source</code></td><td><code>AGORA_LEVEL</code> 等</td><td><code>intermediate</code>、<code>30</code>、<code>socratic</code></td><td>learn 和 course 专用</td></tr>
+    <tr><td><code>max_cast</code>、<code>plan_only</code></td><td><code>AGORA_MAX_CAST</code>、<code>AGORA_PLAN_ONLY</code></td><td>空、<code>off</code></td><td>辩论人数上限、只规划不录制</td></tr>
+    <tr><td><code>moderator_model</code></td><td>直接写进 <code>--model</code></td><td><code>openai-codex/gpt-6.3-astra</code></td><td>主持人模型</td></tr>
+  </table></div>
+  <div class="callout tip"><span class="ttl">统一的前缀</span>所有 just 变量都导出成 <code>AGORA_</code> 开头的环境变量。语音变量 <code>voice</code> 导出成 <code>AGORA_VOICE</code>。早期版本叫 <code>DEBATE_VOICE</code>，现在已经改名。旧名字不再生效，shell 里还设着它时要改掉。</div>
+  <p>下面的拼装器按 justfile 和 <code>speakers.ts</code> 的规则检查你的选择。它只在页面里计算，不运行任何命令。</p>
+
+  <div class="chart-card" id="demo1">
+    <div class="chart-head">
+      <div class="chart-title">命令拼装器：一条命令导出什么、在哪一步失败</div>
+    </div>
+    <div class="demo">
+      <div class="builder">
+        <label>格式 <select id="d1-fmt">
+          <option value="debate">debate 辩论</option><option value="podcast">podcast 播客</option><option value="boardroom">boardroom 董事会</option>
+          <option value="pitch">pitch 路演</option><option value="learn">learn 学习播客</option><option value="salon">salon 圆桌沙龙</option></select></label>
+        <label>host 主持人 <select id="d1-host">
+          <option>sorkin</option><option>dwarkesh</option><option>fridman</option><option>rogan</option><option>huang</option><option>obama</option></select></label>
+        <label><span id="d1-plabel">cast 参与者（逗号分隔）</span><input id="d1-people" value="huang,amodei"></label>
+        <label>voice 语音 <select id="d1-voice"><option>off</option><option>on</option><option>edge</option><option>qwen</option><option>loud</option></select></label>
+        <label>record 录制 <select id="d1-rec"><option>off</option><option>on</option></select></label>
+        <label>max_cast <select id="d1-max"><option value="">（默认 6）</option><option>8</option><option>unlimited</option></select></label>
+        <label>轮数（留空 = 默认）<input id="d1-rounds" value="2"></label>
+        <label>主题 <input id="d1-topic" value="Open weights vs closed frontier models"></label>
+      </div>
+      <div class="cmdline" id="d1-cmd"></div>
+      <ul class="checks" id="d1-checks"></ul>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d1-out"></div></div>
+    <div class="chart-foot">试三件事：把 host 改成 <code>huang</code>（他同时在 cast 里）；把 voice 改成 <code>loud</code>；在 debate 里填 7 个人。voice 写错时，第 1 步失败。另外两种错误在第 2 步失败。<br><span class="data-note">简化模型：只模拟 justfile 的 case 校验和 speakers.ts 的人数、重名、主持人冲突校验。角色 ID 只认 13 位内置发言人和 4 位内置主持人；真实运行时还会加载 personas.json。轮数范围出自 formats.ts 的 FORMAT_META，由扩展在斜杠命令里校验。</span></div>
+  </div>
+</section>
+
+<!-- ============ 4 ============ -->
+<section class="lesson-sec" id="s4">
+  <h2><span class="num">04</span>从 just 到 pi：四项准备</h2>
+  <p>结论：justfile 不只是快捷方式。六个格式入口在启动 pi 之前，都按固定顺序做四项确定性准备。任何一项失败，pi 就不会启动，也就不会产生模型费用。</p>
+  <blockquote class="src">六个节目格式入口……在启动 pi 之前完成四项确定性准备。<cite>白皮书 §1.1</cite></blockquote>
+  <ol class="steps">
+    <li><b>环境变量校验。</b>用 Bash 的 <code>case</code> 检查 <code>AGORA_VOICE</code>、<code>AGORA_RECORD</code>、<code>AGORA_JUDGE</code>、<code>AGORA_FACTCHECK</code>。learn 和 course 还检查 <code>AGORA_LEVEL</code>、<code>AGORA_DURATION</code>、<code>AGORA_STYLE</code>。</li>
+    <li><b>主持人身份解析。</b>用一行 <code>bun -e</code> 导入 <code>speakers.ts</code>。导入时它解析 cast 或 guest，并检查主持人冲突。host 不是 sorkin 时，<code>buildHostAppendPrompt()</code> 生成身份覆盖指令。</li>
+    <li><b>交互式补全。</b>命令行没给主题时，Bash 用 <code>read -p</code> 在终端问你主题和轮数。</li>
+    <li><b>进程替换 exec pi。</b>锁定扩展、工具白名单、模型和格式主持提示词，把初始斜杠命令（如 <code>/debate 3 Topic</code>）作为第一条输入。</li>
+  </ol>
+  <p>第 4 步的完整参数如下（以辩论为例）。后面的技术篇会逐个拆开这些参数。</p>
+  <div class="cmdline">AGORA_FORMAT=debate exec pi \
+    --no-extensions --extension extensions/agora/index.ts \
+    --no-skills --no-prompt-templates --no-mcp \
+    --tools speak,search_source,stage_control,whiteboard,verify_claim \
+    --model "openai-codex/gpt-6.3-astra" --thinking medium \
+    --system-prompt prompts/moderator.md \
+    [--append-system-prompt "&lt;主持人身份覆盖&gt;"] \
+    "/debate 3 Topic"</div>
+
+  <div class="chart-card" id="demo2">
+    <div class="chart-head">
+      <div class="chart-title">逐步播放：五条命令分别走到哪一步</div>
+    </div>
+    <div class="demo">
+      <div class="stepper" id="d2-cases">选一条命令：</div>
+      <div class="cmdline" id="d2-cmd"></div>
+      <div class="pipe" id="d2-pipe"></div>
+      <div class="stepper"><button class="btn" id="d2-next">下一步 ▶</button><button class="btn" id="d2-reset">重来</button></div>
+    </div>
+    <div class="chart-body" style="padding:0 16px"><div class="readout" id="d2-out"></div></div>
+    <div class="chart-foot">每条命令按“下一步”走完四项准备。注意第 2 步：主持人冲突在 <code>bun -e</code> 导入 speakers.ts 时就报错，这时 pi 还没启动。<br><span class="data-note">简化模型：五条命令是演示用例子。步骤和报错位置依据 justfile 与 speakers.ts；报错文字为中文意译。</span></div>
+  </div>
+  <div class="callout note"><span class="ttl">补充：为什么用 exec</span><code>exec</code> 让 pi 直接替换 Bash 进程，不留一层外壳。好处有两个：Ctrl+C 直接送到 pi；进程树里只有一个主持人进程，后面派生的发言人子进程都挂在它下面。</div>
+</section>
+
+<!-- ============ 5 ============ -->
+<section class="lesson-sec" id="s5">
+  <h2><span class="num">05</span>命令全景</h2>
+  <p>运行 <code>just</code> 或 <code>just --list</code> 列出全部命令。按用途分成五组。</p>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>用途</th><th>命令</th><th>它启动什么</th><th>本课程</th></tr>
+    <tr><td>查看角色</td><td><code>just speakers</code></td><td>用 bun 列出内置主持人、内置发言人和自定义角色及其模型</td><td>本课</td></tr>
+    <tr><td>六种节目</td><td><code>debate</code> <code>podcast</code> <code>boardroom</code> <code>pitch</code> <code>learn</code> <code>salon</code></td><td><code>exec pi</code>，交互式主持人会话</td><td><a href="AG02-six-formats.html">AG02</a></td></tr>
+    <tr><td>多集课程</td><td><code>course</code> <code>course-plan</code> <code>course-resume</code></td><td><code>bun scripts/run-course.ts</code></td><td><a href="AG03-live-controls-course-studio.html">AG03</a></td></tr>
+    <tr><td>自主演播室</td><td><code>studio</code> <code>studio-plan</code></td><td><code>bun scripts/run-studio.ts</code></td><td><a href="AG03-live-controls-course-studio.html">AG03</a></td></tr>
+    <tr><td>语音与测试</td><td><code>voice-prep</code> <code>test</code></td><td><code>scripts/voice-prep.py</code>；<code>bun test</code> + 两个 Python 测试</td><td><a href="AG04-voice.html">AG04</a>、<a href="AG12-harness.html">AG12</a></td></tr>
+  </table></div>
+  <p>注意两类入口的区别。六个节目命令用 <code>exec pi</code> 打开一个你能交互的主持人会话。课程和演播室命令用 <code>exec bun</code> 运行编排脚本，脚本再以无头 RPC 方式启动主持人。</p>
+  <div class="callout note"><span class="ttl">补充：本课程自己的命令</span>这门互动课程也挂在 Agora 的 justfile 里：<code>just lessons</code> 打开课程，<code>just lessons --lecture AG01</code> 让 AI 讲师开讲。因为 Agora 已经有 <code>course</code> 命令，课程入口改名叫 <code>lessons</code>。</div>
+</section>
+
+<!-- ============ 6 ============ -->
+<section class="lesson-sec" id="s6">
+  <h2><span class="num">06</span>自测与速记</h2>
+  <div class="quiz" data-answer="1">
+    <div class="q">命令 <code>just debate voice=off "AI 监管"</code> 有什么问题？</div>
+    <div class="opts"><button>voice 没有 off 这个值</button><button>变量必须写在命令名前面</button><button>debate 必须写轮数</button><button>主题不能用中文</button></div>
+    <div class="explain">just 变量写在命令名前：<code>just voice=off debate "AI 监管"</code>。主题可以用任何语言；轮数不写时默认 3 轮。</div>
+  </div>
+  <div class="quiz" data-answer="2">
+    <div class="q"><code>just host=huang cast=huang,amodei debate "Topic"</code> 在哪一步失败？</div>
+    <div class="opts"><button>第 1 步：环境变量校验</button><button>第 3 步：交互式补全</button><button>第 2 步：bun -e 导入 speakers.ts 时检查主持人冲突</button><button>pi 启动后，主持人第一次调用 speak 时</button></div>
+    <div class="explain">speakers.ts 在导入时调用 <code>assertHostNotInParticipants</code>。主持人 huang 同时在 cast 里，所以第 2 步报错，pi 没有启动。</div>
+  </div>
+  <div class="quiz" data-answer="1">
+    <div class="q">voice 变量导出成哪个环境变量？</div>
+    <div class="opts"><button>DEBATE_VOICE</button><button>AGORA_VOICE</button><button>VOICE</button><button>它不导出，直接写进 pi 参数</button></div>
+    <div class="explain">justfile 里写的是 <code>export AGORA_VOICE := voice</code>。<code>DEBATE_VOICE</code> 是早期只有辩论时的旧名字，已经改名，代码不再读它。</div>
+  </div>
+  <div class="quiz" data-answer="3">
+    <div class="q">关于默认最多 6 人的限制，下面哪句对？</div>
+    <div class="opts"><button>六种格式都最多 6 人</button><button>只有 salon 最多 6 人</button><button>max_cast 只能调小</button><button>它只约束辩论的 cast，可用 max_cast=8 或 unlimited 放宽</button></div>
+    <div class="explain">debate 用 <code>parseCast</code>，上限来自 <code>AGORA_MAX_CAST</code>（默认 6）。boardroom、pitch、salon 用 <code>parseParticipants</code>，只要求至少 2 人。</div>
+  </div>
+
+  <h3>速记表</h3>
+  <div class="tbl-wrap"><table class="tbl">
+    <tr><th>要点</th><th>一句话</th></tr>
+    <tr><td>Agora</td><td>本地优先的多角色 AI 节目演播室；所有发言都是 AI 模拟</td></tr>
+    <tr><td>三类玩法</td><td>六种节目格式、多集课程、自主演播室</td></tr>
+    <tr><td>命令写法</td><td><code>just 变量=值 命令 "主题" 轮数</code>；变量在前</td></tr>
+    <tr><td>四项准备</td><td>环境变量校验 → 主持人身份解析 → 交互式补全 → exec pi</td></tr>
+    <tr><td>失败成本</td><td>前三步失败时 pi 不启动，不产生模型费用</td></tr>
+    <tr><td>两类入口</td><td>节目命令 exec pi（交互）；课程、演播室命令 exec bun（无头 RPC）</td></tr>
+  </table></div>
+
+  <h3>相关课程</h3>
+  <div class="related">
+    <a href="AG02-six-formats.html"><small>下一课 · AG02</small>六种节目格式</a>
+    <a href="AG06-agents-models.html"><small>AG06</small>三类 Pi Agent 与大模型</a>
+    <a href="AG12-harness.html"><small>AG12</small>Harness 工程与全课复盘</a>
+  </div>
+</section>
+
+<nav id="cl-pager" data-current="AG01-overview-justfile.html"></nav>
+<p class="disclaimer">原文：Agora 仓库 README.md、justfile、extensions/agora/speakers.ts，以及《Agora：多智能体 Pi 演播室架构与工程白皮书》§1（v2.0）。标为“补充”的内容和模拟演示是课程作者的解释，不是原文观点。</p>
+</main>
+</div>
+
+<script>
+CL.onReady(function () {
+  /* ---- 共用数据：出自 speakers.ts 与 formats.ts ---- */
+  const SPEAKERS = ["trump","obama","amodei","pichai","hassabis","huang","nadella","zuckerberg","gates","gu","palihapitiya","rubio","vance"];
+  const HOSTS = ["sorkin","dwarkesh","fridman","rogan"];
+  const META = {
+    debate:    { single: false, def: 3, max: 10, prompt: "prompts/moderator.md" },
+    podcast:   { single: true,  def: 6, max: 20, prompt: "prompts/podcast-host.md" },
+    boardroom: { single: false, def: 3, max: 10, prompt: "prompts/boardroom-host.md" },
+    pitch:     { single: false, def: 2, max: 6,  prompt: "prompts/pitch-host.md" },
+    learn:     { single: true,  def: null, max: 20, prompt: "prompts/learn-host.md" },
+    salon:     { single: false, def: 3, max: 10, prompt: "prompts/salon-host.md" },
+  };
+  const TOOLS = "speak,search_source,stage_control,whiteboard,verify_claim";
+
+  /* 模拟四项准备，返回每一步的结果。stopAt = 失败的步骤号（1–4），0 = 全部通过 */
+  function evaluate(o) {
+    const m = META[o.fmt], steps = [], checks = [];
+    // 第 1 步：justfile 的 case 校验
+    const voiceOk = ["on","edge","qwen","off"].includes(o.voice);
+    checks.push([voiceOk, voiceOk ? "voice=" + o.voice + " 通过 justfile 校验" : "justfile：voice 请选择 on、edge、qwen 或 off（第 1 步）"]);
+    if (!voiceOk) return { stopAt: 1, checks, why: "voice=" + o.voice + " 不在 on/edge/qwen/off 里。" };
+    // 第 2 步：speakers.ts 导入时解析参与者 + 主持人冲突
+    const ids = o.people.split(",").map((s) => s.trim());
+    const known = SPEAKERS;
+    let err = "";
+    if (ids.some((s) => !s)) err = "参与者名单包含空项";
+    else if (m.single && ids.length !== 1) err = "podcast / learn 只能选 1 位 guest";
+    else if (!m.single && ids.length < 2) err = "请至少选择 2 位参与者";
+    else if (o.fmt === "debate") {
+      const cap = o.max === "unlimited" ? Infinity : o.max ? +o.max : 6;
+      if (ids.length > cap) err = "请选择 2 到 " + cap + " 位参与者（debate 的上限来自 AGORA_MAX_CAST）";
+    }
+    if (!err && new Set(ids).size !== ids.length) err = "请勿重复选择同一位参与者";
+    if (!err) { const bad = ids.find((id) => !known.includes(id)); if (bad) err = "未知角色 \"" + bad + "\"（本演示只认 13 位内置发言人）"; }
+    if (!err && o.host !== "sorkin" && ids.includes(o.host)) err = "主持人 \"" + o.host + "\" 不能同时作为参与者/嘉宾";
+    checks.push([!err, err ? "speakers.ts：" + err + "（第 2 步）" : (m.single ? "guest" : "cast") + "=" + ids.join(",") + " 通过 speakers.ts 校验"]);
+    if (err) return { stopAt: 2, checks, why: err + "。" };
+    const append = o.host !== "sorkin";
+    checks.push([true, append ? "host=" + o.host + "：buildHostAppendPrompt() 生成身份覆盖，追加 --append-system-prompt" : "host=sorkin：不追加 --append-system-prompt"]);
+    // 第 3 步：交互式补全
+    const topic = o.topic.trim();
+    checks.push([true, topic ? "主题已给出，跳过交互式补全" : "没给主题：终端会用 read -p 询问主题和轮数（第 3 步）"]);
+    // 轮数：由扩展在斜杠命令里校验
+    let rounds = o.rounds.trim();
+    let roundsNote = "";
+    if (rounds) {
+      const r = +rounds;
+      if (!Number.isInteger(r) || r < 1 || r > m.max) roundsNote = "轮数 " + rounds + " 超出 1–" + m.max + "：pi 会启动，但扩展在处理 /" + o.fmt + " 时报错";
+    }
+    checks.push([!roundsNote, roundsNote || "轮数 " + (rounds || (m.def === null ? "按 duration 自动（30 分钟 = 8 轮）" : m.def + "（默认）")) + " 在 1–" + m.max + " 范围内"]);
+    return { stopAt: 0, checks, append, topic, rounds, roundsNote, why: "" };
+  }
+
+  function piCommand(o, res) {
+    const m = META[o.fmt];
+    const slash = "/" + o.fmt + (o.rounds.trim() ? " " + o.rounds.trim() : (m.def !== null ? " " + m.def : "")) + " " + (o.topic.trim() || "<终端里输入的主题>");
+    return "AGORA_FORMAT=" + o.fmt + " exec pi \\\n    --no-extensions --extension extensions/agora/index.ts \\\n    --no-skills --no-prompt-templates --no-mcp \\\n    --tools " + TOOLS + " \\\n    --model \"openai-codex/gpt-6.3-astra\" --thinking medium \\\n    --system-prompt " + m.prompt + " \\\n" +
+      (res.append ? "    --append-system-prompt \"<" + o.host + " 的身份覆盖指令>\" \\\n" : "") + "    \"" + slash + "\"";
+  }
+
+  /* ---- 1. 命令拼装器 ---- */
+  function readForm() {
+    return { fmt: CL.$("#d1-fmt").value, host: CL.$("#d1-host").value, people: CL.$("#d1-people").value, voice: CL.$("#d1-voice").value,
+      rec: CL.$("#d1-rec").value, max: CL.$("#d1-max").value, rounds: CL.$("#d1-rounds").value, topic: CL.$("#d1-topic").value };
+  }
+  let lastFmt = "debate";
+  function draw1() {
+    const o = readForm(), m = META[o.fmt];
+    if (o.fmt !== lastFmt) {
+      if (m.single !== META[lastFmt].single) CL.$("#d1-people").value = m.single ? "hassabis" : "huang,amodei";
+      lastFmt = o.fmt; o.people = CL.$("#d1-people").value;
+    }
+    CL.$("#d1-plabel").textContent = m.single ? "guest 嘉宾（1 位）" : "cast 参与者（逗号分隔）";
+    const key = m.single ? "guest" : "cast";
+    const vars = [o.host !== "sorkin" ? "host=" + o.host : "", key + "=" + o.people.replace(/\s/g, ""), "voice=" + o.voice, o.rec === "on" ? "record=on" : "", o.max && o.fmt === "debate" ? "max_cast=" + o.max : ""].filter(Boolean);
+    const just = "just " + vars.join(" ") + " " + o.fmt + (o.topic.trim() ? " \"" + o.topic.trim() + "\"" : "") + (o.rounds.trim() ? " " + o.rounds.trim() : "");
+    const res = evaluate(o);
+    const env = ["AGORA_HOST=" + o.host, "AGORA_" + key.toUpperCase() + "=" + o.people.replace(/\s/g, ""), "AGORA_VOICE=" + o.voice, "AGORA_RECORD=" + o.rec].concat(o.max && o.fmt === "debate" ? ["AGORA_MAX_CAST=" + o.max] : []);
+    CL.$("#d1-cmd").textContent = "$ " + just + "\n\n# 导出的环境变量（节选）\n" + env.join("  ") + (res.stopAt ? "" : "\n\n# 第 4 步实际执行\n" + piCommand(o, res));
+    CL.$("#d1-checks").innerHTML = res.checks.map(([ok, t]) => "<li class=\"" + (ok ? "ok" : "bad") + "\">" + CL.esc(t) + "</li>").join("");
+    CL.$("#d1-out").textContent = res.stopAt
+      ? "结果：在第 " + res.stopAt + " 步失败，pi 不会启动，不产生模型费用。原因：" + res.why
+      : res.roundsNote
+        ? "结果：四项准备全部通过，pi 会启动。但" + res.roundsNote + "。"
+        : "结果：四项准备全部通过。pi 以 " + META[o.fmt].prompt + " 为系统提示词启动" + (res.append ? "，并追加 " + o.host + " 的身份覆盖" : "") + "；主持人只有 5 个工具。";
+  }
+  ["#d1-fmt","#d1-host","#d1-people","#d1-voice","#d1-rec","#d1-max","#d1-rounds","#d1-topic"].forEach((id) => {
+    CL.$(id).addEventListener("input", draw1); CL.$(id).addEventListener("change", draw1);
+  });
+  draw1();
+
+  /* ---- 2. 逐步播放 ---- */
+  const CASES = [
+    { name: "默认辩论", o: { fmt: "debate", host: "sorkin", people: "trump,obama", voice: "on", rec: "off", max: "", rounds: "", topic: "Does a four-day work week work?" } },
+    { name: "换主持人", o: { fmt: "learn", host: "dwarkesh", people: "hassabis", voice: "off", rec: "on", max: "", rounds: "4", topic: "Reinforcement learning from first principles" } },
+    { name: "主持人冲突", o: { fmt: "debate", host: "huang", people: "huang,amodei", voice: "off", rec: "off", max: "", rounds: "2", topic: "Open weights?" } },
+    { name: "voice 写错", o: { fmt: "podcast", host: "sorkin", people: "huang", voice: "loud", rec: "off", max: "", rounds: "6", topic: "Cheap computing" } },
+    { name: "没写主题", o: { fmt: "salon", host: "fridman", people: "hassabis,huang,gates", voice: "off", rec: "off", max: "", rounds: "", topic: "" } },
+  ];
+  const STEP_NAMES = ["环境变量校验", "主持人身份解析", "交互式补全", "exec pi"];
+  let ci = 0, pos = 0;
+  CL.$("#d2-cases").innerHTML = "选一条命令：" + CASES.map((c, i) => "<button class=\"btn\" data-ci=\"" + i + "\">" + c.name + "</button>").join("");
+  function justLine(o) {
+    const m = META[o.fmt], key = m.single ? "guest" : "cast";
+    return "$ just " + [o.host !== "sorkin" ? "host=" + o.host : "", key + "=" + o.people, "voice=" + o.voice, o.rec === "on" ? "record=on" : ""].filter(Boolean).join(" ") + " " + o.fmt + (o.topic ? " \"" + o.topic + "\"" : "") + (o.rounds ? " " + o.rounds : "");
+  }
+  function stepText(k, c, res) {
+    const o = c.o;
+    if (k === 0) return o.voice === "loud" ? "case \"$AGORA_VOICE\" 不匹配 on|edge|qwen|off → 打印“voice 请选择 on、edge、qwen 或 off”，exit 2。" : "case 校验 AGORA_VOICE=" + o.voice + "、AGORA_RECORD=" + o.rec + "、AGORA_JUDGE、AGORA_FACTCHECK" + (o.fmt === "learn" ? "，以及 level、duration、style" : "") + "：通过。";
+    if (k === 1) return res.stopAt === 2 ? "bun -e 导入 speakers.ts → " + res.why + " 进程以非 0 退出，justfile 停止。" : "bun -e 导入 speakers.ts：参与者合法。" + (o.host === "sorkin" ? "host=sorkin，host_append 为空。" : "host=" + o.host + "，buildHostAppendPrompt() 返回身份覆盖指令，放进 extra_args。");
+    if (k === 2) return o.topic ? "命令行已给主题，跳过 read -p。" : "主题为空 → 终端提示“" + (o.fmt === "learn" ? "学习主题或资料路径/URL：" : "主题：") + "”，等待你输入主题和轮数。";
+    return "exec pi：Bash 进程被 pi 替换。初始输入是 /" + o.fmt + (o.rounds ? " " + o.rounds : "") + " " + (o.topic || "<你输入的主题>") + "。主持人开场。";
+  }
+  function draw2() {
+    const c = CASES[ci], res = evaluate(c.o);
+    CL.$$("#d2-cases [data-ci]").forEach((b) => b.classList.toggle("on", +b.dataset.ci === ci));
+    CL.$("#d2-cmd").textContent = justLine(c.o);
+    const failAt = res.stopAt ? res.stopAt - 1 : -1;
+    CL.$("#d2-pipe").innerHTML = STEP_NAMES.map((n, k) => {
+      let cls = "st";
+      if (failAt >= 0 && k > failAt) cls += " skip";
+      else if (k < pos) cls += k === failAt ? " fail" : " done";
+      else if (k === pos) cls += " cur";
+      return "<div class=\"" + cls + "\"><b>" + (k + 1) + ". " + n + "</b>" + (k < pos ? CL.esc(stepText(k, c, res)) : "…") + "</div>";
+    }).join("");
+    const lastShown = pos - 1;
+    const end = failAt >= 0 ? failAt : 3;
+    let msg;
+    if (pos === 0) msg = "命令「" + c.name + "」：按“下一步”开始。";
+    else if (lastShown >= end) msg = failAt >= 0
+      ? "结束：在第 " + (failAt + 1) + " 步（" + STEP_NAMES[failAt] + "）失败。后续步骤没有执行，pi 没有启动。"
+      : "结束：四步全部完成，主持人会话已启动" + (c.o.topic ? "。" : "（第 3 步等过你输入主题）。");
+    else msg = "第 " + pos + " 步完成：" + stepText(lastShown, c, res);
+    CL.$("#d2-out").textContent = msg;
+    CL.$("#d2-next").disabled = lastShown >= end;
+  }
+  CL.$$("#d2-cases [data-ci]").forEach((b) => b.addEventListener("click", () => { ci = +b.dataset.ci; pos = 0; draw2(); }));
+  CL.$("#d2-next").addEventListener("click", () => { pos = Math.min(pos + 1, 4); draw2(); });
+  CL.$("#d2-reset").addEventListener("click", () => { pos = 0; draw2(); });
+  draw2();
+});
+</script>
+</body>
+</html>

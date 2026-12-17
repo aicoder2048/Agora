@@ -1,0 +1,318 @@
+{
+  "lesson": "AG05-directories-data.html",
+  "title": "目录结构与数据流",
+  "steps": [
+    {
+      "id": "s0-01",
+      "section": "s0",
+      "kind": "say",
+      "target": ".hero",
+      "say": "欢迎来到第五课，也是功能篇的最后一课。上一课我们让节目开口说话。这一课画一张目录地图，回答三个问题：命令从哪里读输入，结果写到哪里，导出的文件里有什么。"
+    },
+    {
+      "id": "s0-02",
+      "section": "s0",
+      "kind": "say",
+      "target": ".objectives",
+      "say": "学完这一课，你应该能做到四件事。说出哪些目录进版本控制、哪四个被忽略。看到一条命令，说出它读什么、写什么。按规则写出单期目录名。读懂 meta 点 json 和 transcript 点 md 的结构。"
+    },
+    {
+      "id": "s1-01",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 h2",
+      "say": "第一个重点，一句话：仓库跟踪怎么做节目，不跟踪做出来的节目。你可以把它想成一本菜谱。菜谱可以送人，但你家冰箱里的食材和做好的菜，不跟着菜谱走。"
+    },
+    {
+      "id": "s1-02",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .grid-2",
+      "say": "左边进版本控制：justfile、prompts、extensions、scripts、tests、scenarios、docs，还有示例文件和文档。右边被忽略：voices、episodes、courses、studio 四个目录，另外还有 .env 这类本地文件。"
+    },
+    {
+      "id": "s1-03",
+      "section": "s1",
+      "kind": "say",
+      "target": "#s1 .callout.warn",
+      "say": "这里有一条提醒。不要把 voices 里的录音提交或上传，它们可能是真人的声音。这样分的好处是，别人克隆仓库能拿到全部能力，但拿不到你的声音、资料和节目。"
+    },
+    {
+      "id": "s2-01",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .tbl",
+      "say": "一期节目的输入有五类。启动参数在 justfile，系统提示词在 prompts，仓库契约是 AGENTS 点 md，角色和剧本在 personas 和 scenarios。前三类在仓库里。最后一类，资料和录音，由你自己提供。"
+    },
+    {
+      "id": "s2-02",
+      "section": "s2",
+      "kind": "say",
+      "target": "#s2 .callout.note",
+      "say": "课程在这里补充了一点。Agora 用参数关掉了 Pi 的大部分默认加载，但 Pi 仍会读根目录的 AGENTS 点 md。每个 Agent 的每一次调用都带着它，所以它要保持精简。这一点在技术篇还会再讲。"
+    },
+    {
+      "id": "s3-01",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 h2",
+      "say": "第二个重点：一条命令读什么、写什么。结论是，节目命令只写 episodes。课程命令多写一份 courses。演播室命令多写一份 studio。voice-prep 只写 voices。"
+    },
+    {
+      "id": "s3-02",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "打开交互式目录树，先点 debate。读的是 justfile、AGENTS 点 md、prompts、extensions 和 voices。写的是 episodes 下的一个单期目录，里面有文字稿、meta 点 json 和 MP3。语音片段先进临时目录。",
+      "actions": [
+        {
+          "click": "#d1-cmds [data-ci=\"0\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s3-03",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "换成 studio。它写两处：studio 目录下放方案、调研和交付物；episodes 下放节目和交付物的副本。还要注意一句：run-studio 点 ts 固定把录制打开。",
+      "actions": [
+        {
+          "click": "#d1-cmds [data-ci=\"3\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s3-04",
+      "section": "s3",
+      "kind": "demo",
+      "target": "#demo1",
+      "say": "再点 test。它只读不写：读 tests、extensions 和 scripts，只往系统临时目录写东西，不碰 episodes 这些项目目录，也不调用模型。所以 just test 可以放心随时跑。",
+      "actions": [
+        {
+          "click": "#d1-cmds [data-ci=\"5\"]"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s3-05",
+      "section": "s3",
+      "kind": "say",
+      "target": "#s3 .callout.warn",
+      "say": "这条要记住。justfile 里 record 默认留空。六种格式把空值当成不录，课程脚本把空值当成录制。所以 just course 不写 record 也会留下每集的文字稿和笔记。不想留档就写 record 等于 off。演播室总是录制。"
+    },
+    {
+      "id": "s4-01",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .cmdline",
+      "say": "第三个重点：单期目录。record 等于 on 时，每期节目在 episodes 下新建一个目录，名字是本地时间、格式、主题缩写三段。里面 transcript 点 md 一定有，其他文件各有出现条件。"
+    },
+    {
+      "id": "s4-02",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .steps",
+      "say": "主题缩写的规则写在 episode 点 ts 里。转成小写，标点和空格换成一个横线，去掉首尾横线，截到 40 个字符。结果为空就用 episode。目录已经存在，就在后面加横线 2、横线 3。"
+    },
+    {
+      "id": "s4-03",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "看生成器。learn 格式，主题是强化学习那个英文长句，勾上带资料。目录名是日期时间、learn，再加主题缩写，principles 只剩 princi，因为截到了 40 个字符。会生成 4 个文件，文字稿有 1 个附录，就是资料索引。",
+      "actions": [
+        {
+          "set": "#d2-time",
+          "value": "2026-12-17T09:05"
+        },
+        {
+          "set": "#d2-fmt",
+          "value": "learn"
+        },
+        {
+          "set": "#d2-topic",
+          "value": "Reinforcement Learning: from first principles!"
+        },
+        {
+          "set": "#d2-dup",
+          "value": "0"
+        },
+        {
+          "set": "#d2-voice",
+          "value": "false"
+        },
+        {
+          "set": "#d2-judge",
+          "value": "false"
+        },
+        {
+          "set": "#d2-fc",
+          "value": "false"
+        },
+        {
+          "set": "#d2-ask",
+          "value": "false"
+        },
+        {
+          "set": "#d2-wb",
+          "value": "false"
+        },
+        {
+          "set": "#d2-src",
+          "value": "true"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s4-04",
+      "section": "s4",
+      "kind": "demo",
+      "target": "#demo2",
+      "say": "换成辩论，主题改成中文：AI 监管，谁来买单。再设已有 1 个同名目录，勾上语音、裁判、观众提问和白板。汉字保留，标点变横线，末尾加了横线 2。这次生成 3 个文件，多了 MP3，但没有学习包；附录有 3 个。",
+      "actions": [
+        {
+          "set": "#d2-time",
+          "value": "2026-12-17T09:05"
+        },
+        {
+          "set": "#d2-fmt",
+          "value": "debate"
+        },
+        {
+          "set": "#d2-topic",
+          "value": "AI 监管：谁来买单？"
+        },
+        {
+          "set": "#d2-dup",
+          "value": "1"
+        },
+        {
+          "set": "#d2-voice",
+          "value": "true"
+        },
+        {
+          "set": "#d2-judge",
+          "value": "true"
+        },
+        {
+          "set": "#d2-fc",
+          "value": "false"
+        },
+        {
+          "set": "#d2-ask",
+          "value": "true"
+        },
+        {
+          "set": "#d2-wb",
+          "value": "true"
+        },
+        {
+          "set": "#d2-src",
+          "value": "false"
+        },
+        {
+          "wait": 400
+        }
+      ]
+    },
+    {
+      "id": "s4-05",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4",
+      "say": "transcript 点 md 的附录有固定顺序：资料索引、观众提问、事实核查、AI 裁判、白板。没有内容的附录不写。meta 点 json 是运行清单，记节目信息、汇总的 token 和费用，以及每一次发言的明细。"
+    },
+    {
+      "id": "s4-06",
+      "section": "s4",
+      "kind": "say",
+      "target": "#s4 .callout.note",
+      "say": "课程在这里补充一个设计理由。只要有一段没有音频，就不导出 MP3。拼一个缺段的 MP3，听的人会以为某人没说话。宁可没有音频，也不给出和文字稿对不上的音频。"
+    },
+    {
+      "id": "s4-07",
+      "section": "s4",
+      "kind": "proxy",
+      "target": "#s4",
+      "say": "讲到这儿，有同学可能会问：目录名为什么用本地时间，而不是带时区的 ISO 时间戳？我们请助教来说说。",
+      "question": "Agora 的单期目录名为什么用本地时间 YYYY-MM-DD_HH-MM，而课程和演播室目录用 ISO 时间戳？各有什么取舍？请用 3 句话、120 字以内回答，先给结论，不要列表和表格。"
+    },
+    {
+      "id": "s5-01",
+      "section": "s5",
+      "kind": "say",
+      "target": "#s5 .grid-2",
+      "say": "多集课程和演播室，各有一个项目目录。courses 下放 course 点 json 和 syllabus 点 md，记大纲和每集进度，中断后用 course-resume 接着跑。studio 下放方案、调研、剧本和交付物。每一集的节目本身，仍然写进 episodes。"
+    },
+    {
+      "id": "s6-01",
+      "section": "s6",
+      "kind": "say",
+      "target": "#s6 .tbl",
+      "say": "最后看文档体系，它按读者分工。用户读 README 和 playbook。工程师读 HANDOFF、白皮书、专文和 ADR。智能体读 AGENTS 点 md。这门互动课程自己在 lessons 目录下，它的 key 放在 lessons 下的 .env，Git 不跟踪。"
+    },
+    {
+      "id": "s7-01",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第一题。下面哪个目录进版本控制？A，voices。B，episodes。C，studio。D，scenarios。选完按空格。",
+      "nth": 0,
+      "explain": "答案是 D。scenarios 放剧本示例，属于配置。voices、episodes、studio 都被 gitignore 忽略，其中 voices 最需要小心，它可能是真人录音。"
+    },
+    {
+      "id": "s7-02",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第二题。2026 年 12 月 17 日 9 点 05 分开始一期 learn，主题是强化学习那个英文长句。目录名是？A，ISO 时间戳加 learn。B，日期下划线时间、learn、小写缩写，截到 princi。C，保留大写的缩写。D，learn 子目录下再按时间分。选完按空格。",
+      "nth": 1,
+      "explain": "答案是 B。时间用本地时间，缩写转小写、标点换横线、截到 40 个字符。A 是课程和演播室目录的写法，不是单期目录。"
+    },
+    {
+      "id": "s7-03",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第三题。一期辩论开着语音录制，但有一段合成失败了。导出结果是？A，有文字稿，没有 MP3。B，有 MP3，缺的那段是静音。C，什么都不导出。D，重新合成那一段后导出 MP3。选完按空格。",
+      "nth": 2,
+      "explain": "答案是 A。只有每一段都有音频才拼 MP3，否则只写文字稿。B 正是 Agora 刻意避免的情况：静音会让人以为某人没说话。"
+    },
+    {
+      "id": "s7-04",
+      "section": "s7",
+      "kind": "quiz",
+      "target": "#s7 .quiz",
+      "say": "第四题。just course 后面跟主题和 4 集，没写 record 等于 on，会怎样？A，报错，必须写 record。B，和 record 等于 on 一样。C，各集照常运行，但不在 episodes 留下文字稿。D，只生成大纲，不运行各集。选完按空格。",
+      "nth": 3,
+      "explain": "答案是 B。justfile 里 record 默认留空，课程脚本把空值当成录制。C 是旧版本的行为：那时 justfile 默认导出 off，课程不写 record 就不留文字稿。"
+    },
+    {
+      "id": "s7-05",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .tbl",
+      "say": "收个尾。这一课的主线还是那本菜谱：仓库跟踪做法，产出留在本机。每条命令有固定的读写路径。单期目录按时间、格式、主题命名，文件各有出现条件。课程默认留档，其他命令要留档就写 record 等于 on。"
+    },
+    {
+      "id": "s7-06",
+      "section": "s7",
+      "kind": "say",
+      "target": "#s7 .related",
+      "say": "功能篇到这里就学完了。下一课进入技术篇，从智能体的四大基石讲起：三类 Pi Agent，以及每类 Agent 的大模型是怎么决定的。"
+    }
+  ]
+}
